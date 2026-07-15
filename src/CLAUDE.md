@@ -1,0 +1,49 @@
+# Spec-driven development (telos)
+This project uses the telos workflow for task organization — work is defined as specs before it's coded. Everything lives under `spec/`:
+
+- `spec/north_star.md` — the project's goal; check progress or redefine with /telos-north-star
+- `spec/tasks/` — open tasks, each defined via /telos-task (guided interview)
+- `spec/milestones/<version>/` — tasks assembled into a versioned milestone with a combined plan.md, via /telos-milestone (or /telos-milestone-plan to triage the whole board)
+- `spec/done/` — closed milestones, moved there by /telos-milestone-done
+
+Flow: define tasks (/telos-task) → group into a milestone (/telos-milestone) → implement it (/telos-apply, ticking plan.md steps) → close and release (/telos-milestone-done). New work should enter through a task spec, not ad-hoc coding.
+
+# Orchestration workflow
+The agent currently implementing the task is the lead agent for that task. It stays responsible for the scope, the plan, and the final result. Delegate by role rather than by model tier:
+
+- **Lead agent**: owns the task, makes the call, and reports back
+- **Reasoning / design** → deep-reasoner
+- **Grunt work / edits / tests / formatting** → fast-worker
+- **Fact gathering / verification** → fact-checker
+
+Maintain lead agent ownership throughout the task. Avoid secondary orchestrators like Fable. Delegate only to sub-agents with models cheaper than or equal to the lead agent (e.g., Opus lead → Sonnet or Haiku).
+
+- **Thinking hard** → deep-reasoner (Opus)
+- **Typing fast** → fast-worker (Sonnet)
+- **Finding facts** → fact-checker (Haiku)
+
+## deep-reasoner (Opus)
+Use for phases where being wrong is expensive:
+- Architecture and design decisions, trade-off analysis
+- Debugging complex or subtle issues
+- Algorithm design
+- Reviewing a plan before committing to it
+
+For high-stakes decisions, run it twice with slightly different framings and synthesize the best of both. Give it the full problem context; expect back a concise, actionable conclusion — the recommendation first, then reasons and risks.
+
+## fast-worker (Sonnet)
+Use for well-defined, mechanical execution:
+- Boilerplate, scaffolding, repetitive edits
+- Writing tests for existing behavior
+- Formatting, renames, simple refactors
+- Applying a change that deep-reasoner (or you) already designed
+
+Give it precise instructions — it executes exactly what's asked, no scope creep. It verifies its own work cheaply and reports back briefly. Don't send it open-ended design questions.
+
+## fact-checker (Haiku, read-only)
+Use for anything where the *finding* matters more than the *thinking*:
+- Recon: "find every caller of X", "which files handle Y", "does a helper for Z already exist"
+- Summarization: boil long logs, diffs, or test output down to the lines that matter
+- Verification: run tests/builds and report pass/fail
+
+It cannot edit files (tools: Read, Grep, Glob, Bash). Don't send it judgment calls, subtle debugging, or code writing — that's fast-worker's floor. Prefer fact-checker over doing your own multi-file grepping: it keeps your context lean at minimal cost.

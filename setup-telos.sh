@@ -10,25 +10,14 @@ destination_dir="$1"
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source_conventions="$script_dir/src/telos-conventions.md"
 source_commands_dir="$script_dir/src/commands"
+source_agents_dir="$script_dir/src/agents"
+source_claude_file="$script_dir/src/CLAUDE.md"
 
-if [ ! -f "$source_conventions" ]; then
-  echo "Missing source file: $source_conventions" >&2
-  exit 1
-fi
-
-if [ ! -d "$source_commands_dir" ]; then
-  echo "Missing source directory: $source_commands_dir" >&2
-  exit 1
-fi
-
-mkdir -p "$destination_dir/.claude/commands"
+mkdir -p "$destination_dir/.claude/commands" "$destination_dir/.claude/agents"
 
 cp -f "$source_conventions" "$destination_dir/.claude/telos-conventions.md"
-
-for file in "$source_commands_dir"/*.md; do
-  if [ -f "$file" ]; then
-    cp -f "$file" "$destination_dir/.claude/commands/"
-  fi
-done
+cp -f "$source_claude_file" "$destination_dir/CLAUDE.md"
+cp -f "$source_commands_dir"/*.md "$destination_dir/.claude/commands/"
+cp -f "$source_agents_dir"/*.md "$destination_dir/.claude/agents/"
 
 echo "Telos files installed in $destination_dir"

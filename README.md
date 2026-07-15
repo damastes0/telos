@@ -6,19 +6,23 @@ Telos is a lightweight workflow package for introducing structured planning and 
 
 - A shared conventions file in [src/telos-conventions.md](src/telos-conventions.md) defining the task and milestone structure.
 - Slash-command prompt files in [src/commands](src/commands) that can be copied into a repository for use with Claude Code.
+- Agent definition files in [src/agents](src/agents) that can be installed as Claude Code subagents.
+- Project instructions in [src/CLAUDE.md](src/CLAUDE.md) that describe the workflow and agent-routing guidance for a repository.
 - A generic workflow that focuses on planning, verification, and delivery rather than any specific framework, language, or product domain.
 
 ## How to use this in a new repository
 
-1. Copy the shared conventions file to the target repository:
+1. Copy the shared conventions, command prompts, agent definitions, and project instructions into the target repository:
 
 ```bash
-mkdir -p .claude/commands
+mkdir -p .claude/commands .claude/agents
 cp src/telos-conventions.md .claude/telos-conventions.md
 cp src/commands/*.md .claude/commands/
+cp src/agents/*.md .claude/agents/
+cp src/CLAUDE.md CLAUDE.md
 ```
 
-2. Add repository-specific guidance in your own project files, such as CLAUDE.md or a rules directory, if you want to define test commands, coding conventions, or guardrails for that repository.
+2. Review the copied [src/CLAUDE.md](src/CLAUDE.md) file and adapt it to your repository’s workflow, test commands, coding conventions, or guardrails.
 
 3. Keep the slash-command prompts generic and use the repository-specific files for implementation details.
 
