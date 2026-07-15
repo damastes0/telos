@@ -1,0 +1,46 @@
+# Telos for Claude Code
+
+Telos is a lightweight workflow package for introducing structured planning and delivery practices to a repository that is used with Claude Code. It provides a small set of slash-command prompts plus a shared conventions file that help a team define direction, break work into tasks, plan milestones, and verify completion.
+
+## What is included
+
+- A shared conventions file in [src/telos-conventions.md](src/telos-conventions.md) defining the task and milestone structure.
+- Slash-command prompt files in [src/commands](src/commands) that can be copied into a repository for use with Claude Code.
+- A generic workflow that focuses on planning, verification, and delivery rather than any specific framework, language, or product domain.
+
+## How to use this in a new repository
+
+1. Copy the shared conventions file to the target repository:
+
+```bash
+mkdir -p .claude/commands
+cp src/telos-conventions.md .claude/telos-conventions.md
+cp src/commands/*.md .claude/commands/
+```
+
+2. Add repository-specific guidance in your own project files, such as CLAUDE.md or a rules directory, if you want to define test commands, coding conventions, or guardrails for that repository.
+
+3. Keep the slash-command prompts generic and use the repository-specific files for implementation details.
+
+## Command reference
+
+- /telos-north-star: define or review the project direction and finish line. This produces a north-star document that becomes the reference for future work.
+- /telos-task: turn an idea into a scoped task with a priority, acceptance criteria, and dependencies.
+- /telos-milestone: group related tasks into a milestone, derive a version, and create a shared implementation plan.
+- /telos-milestone-update: add tasks to an existing milestone without changing its version.
+- /telos-milestone-plan: review the open task board and propose a roadmap across milestones.
+- /telos-apply: execute an approved plan, tick progress in place, and verify the work against the project’s tests.
+- /telos-milestone-done: verify that a milestone is complete and archive it.
+
+
+## Recommended usage pattern
+
+A practical way to adopt this package is:
+
+1. Define the north star first.
+2. Capture concrete tasks.
+3. Group tasks into milestones.
+4. Implement the plan and verify it.
+5. Close the milestone only after the evidence is present.
+
+That sequence keeps the workflow consistent while leaving the actual implementation details to the repository itself.
