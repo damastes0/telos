@@ -12,12 +12,16 @@ source_conventions="$script_dir/src/telos-conventions.md"
 source_commands_dir="$script_dir/src/commands"
 source_agents_dir="$script_dir/src/agents"
 source_claude_file="$script_dir/src/CLAUDE.md"
+source_project_rules="$script_dir/src/rules/project.md"
 
-mkdir -p "$destination_dir/.claude/commands" "$destination_dir/.claude/agents"
+mkdir -p "$destination_dir/.claude/commands" "$destination_dir/.claude/agents" "$destination_dir/.claude/rules"
 
 cp -f "$source_conventions" "$destination_dir/.claude/telos-conventions.md"
 cp -f "$source_claude_file" "$destination_dir/CLAUDE.md"
 cp -f "$source_commands_dir"/*.md "$destination_dir/.claude/commands/"
 cp -f "$source_agents_dir"/*.md "$destination_dir/.claude/agents/"
+if [ ! -f "$destination_dir/.claude/rules/project.md" ]; then
+  cp "$source_project_rules" "$destination_dir/.claude/rules/project.md"
+fi
 
 echo "Telos files installed in $destination_dir"

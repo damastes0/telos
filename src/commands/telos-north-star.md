@@ -135,9 +135,10 @@ miss, say what's missing and help fill it:
   8. Footer — where things live (this file = direction; `spec/` = the work; `CLAUDE.md`
      and `.claude/rules/` = how to build). Keep the file short; "how" belongs elsewhere.
 - Show the final file, ask for a last read-through, and apply corrections.
-- Close by confirming the user is set up: the north star now guards every future request,
-  and the natural next step is `/telos-milestone` to turn the first tasks on the path
-  into a concrete milestone.
+- Close by confirming the user is set up: the north star now guards every future request.
+  Suggest `/telos-project-rules` as the next step — it fills `.claude/rules/project.md`
+  with the technical details and maintenance rules of the project; after that,
+  `/telos-milestone` turns the first tasks on the path into a concrete milestone.
 
 ## Ground rules
 

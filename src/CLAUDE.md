@@ -8,6 +8,8 @@ This project uses the telos workflow for task organization — work is defined a
 
 Flow: define tasks (/telos-task) → group into a milestone (/telos-milestone) → implement it (/telos-apply, ticking plan.md steps) → close and release (/telos-milestone-done). New work should enter through a task spec, not ad-hoc coding.
 
+Project-specific instructions live in `.claude/rules/project.md` — technical details and rules for project maintenance (stack, commands, conventions). Fill or update it with /telos-project-rules.
+
 # Orchestration workflow
 The agent currently implementing the task is the lead agent for that task. It stays responsible for the scope, the plan, and the final result. Delegate by role rather than by model tier:
 
