@@ -46,32 +46,7 @@ Nothing unticked left → say the milestone looks complete and suggest
 North-star guard applies: if executing the scope would drift off-path, flag it
 here per the guard protocol before writing code.
 
-### 3. Implement
-
-Follow `plan.md`'s tracks — they already encode the dependencies:
-
-- **One task or one track in scope** → implement it yourself, step by step, in
-  plan order.
-- **Multiple independent tracks/tasks (no cross-dependencies)** → launch one
-  agent per track/task, in parallel. Each agent gets: the plan steps it owns,
-  the task's `detail.md`/`design.md` paths, the repo rules pointer
-  (`CLAUDE.md` + `.claude/rules/`), and the instruction to tick its plan steps
-  in place and run the tests for what it touched.
-- **A group of interdependent tasks (one track, several tasks)** → one
-  **supervisor agent** for the track, instructed to work the steps in order
-  and delegate each individual task to its own sub-agent, integrating results
-  between steps.
-
-Cross-track "blocked by" markers are the only ordering constraints between
-agents — don't start a step whose blocker is unticked.
-
-Every agent (and you) obeys the repo rules: security and performance standards
-are non-negotiable, behavior changes ship with tests where the project's
-instructions say they live, and
-plan checkboxes are ticked in `plan.md` as steps finish — the plan stays the
-progress board.
-
-### 4. Verify
+### 3. Verify
 
 Run the project's full test suite after all agents finish — determine how to
 run it from the project itself (`CLAUDE.md`, README, tooling config), never
@@ -81,7 +56,7 @@ scoped plan steps (pre-existing, unrelated) is still fixed if trivial;
 otherwise report it explicitly as a blocker rather than expanding into it —
 but never tick a step or report the scope done over a red suite.
 
-### 5. Report
+### 4. Report
 
 Summarize: which steps/tasks were implemented (and by which agent, when
 parallel), test results, what remains unticked in the milestone, and the next
