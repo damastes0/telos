@@ -59,7 +59,18 @@ separate log file is written or created.
 
 → **Output**: milestone archived
 
-### 4. Report — and hand over the finish
+### 4. Update the changelog (if the project keeps one)
+
+Look for a changelog file at the repo root (`CHANGELOG.md`, `CHANGELOG`, or
+whatever casing/extension the project already uses — don't create one if
+none exists). If found, add an entry for `<version>` summarizing what shipped
+— one line per task, drawn from the milestone's `plan.md`/task titles —
+following the file's existing format and section conventions. Stage it with
+the rest of the release commit; never commit it yourself.
+
+→ **Output**: changelog updated (or skipped — no changelog file in the repo)
+
+### 5. Report — and hand over the finish
 
 Summarize: the version closed, the tasks that shipped, where it now lives, and
 what's next on the board (the next planned `spec/milestones/` version, or
@@ -76,8 +87,9 @@ git commit -m "release: close milestone v<version>"
 git tag v<version>
 ```
 
-plus whatever the project's own release process adds (push, changelog, publish
-script). Executing them is the user's job — suggest, never run.
+— add the changelog file to that `git add` if step 4 updated one — plus
+whatever else the project's own release process adds (push, publish script).
+Executing them is the user's job — suggest, never run.
 
 ## Ground rules
 
@@ -92,5 +104,8 @@ script). Executing them is the user's job — suggest, never run.
 - **Never commit or tag yourself**: move files, then stop — but always hand
   the user the concrete commit/tag commands so the release actually gets
   finished; the user reviews and runs them.
+- **Changelog is opt-in, never invented**: update one only if the project
+  already has a changelog file; don't create the convention for a project
+  that doesn't use it.
 
 $ARGUMENTS
