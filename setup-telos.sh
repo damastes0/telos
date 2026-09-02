@@ -18,6 +18,7 @@ mkdir -p "$destination_dir/.claude/commands" "$destination_dir/.claude/agents" "
 
 cp -f "$source_conventions" "$destination_dir/.claude/telos-conventions.md"
 cp -f "$source_claude_file" "$destination_dir/CLAUDE.md"
+rm -f "$destination_dir/.claude/commands"/telos-*.md
 cp -f "$source_commands_dir"/*.md "$destination_dir/.claude/commands/"
 cp -f "$source_agents_dir"/*.md "$destination_dir/.claude/agents/"
 if [ ! -f "$destination_dir/.claude/rules/project.md" ]; then

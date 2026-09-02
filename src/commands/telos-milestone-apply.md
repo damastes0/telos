@@ -5,9 +5,9 @@ argument-hint: [version] [task-name]
 
 Shared conventions (storage, naming, priorities, type prefixes): @.claude/telos-conventions.md
 
-# Milestone Implementation Workflow (`/telos-apply`)
+# Milestone Implementation Workflow (`/telos-milestone-apply`)
 
-You implement work already planned by `/telos-milestone`. The milestone's
+You implement work already planned by `/telos-milestone-create`. The milestone's
 `plan.md` is the script: execute its steps, tick the `- [ ]` boxes in place as
 each finishes, and leave the directory where it is — closing and archiving is
 `/telos-milestone-done`'s job, never yours.
@@ -16,7 +16,7 @@ Input: `$ARGUMENTS`
 
 - **No arguments** → the next milestone per the shared next-work rule: the
   lowest-version directory under `spec/milestones/`. None planned → say so and
-  point at `/telos-milestone`.
+  point at `/telos-milestone-create`.
 - **One argument** (`<version>`) → that milestone. Unknown version → list what
   exists under `spec/milestones/` and ask.
 - **Two arguments** (`<version> <task-name>`) → implement just that task
@@ -66,7 +66,7 @@ is ticked. Remind that the user reviews and commits.
 ## Ground rules
 
 - **The plan is the script**: no work outside the scoped plan steps; a gap in
-  the plan goes back through `/telos-task` / `/telos-milestone-update`, not
+  the plan goes back through `/telos-task-create` / `/telos-milestone-update`, not
   improvised.
 - **Tick in place**: progress is recorded only as checkboxes in `plan.md` and
   status updates in the task files — never by moving directories.

@@ -5,7 +5,7 @@ argument-hint: [task idea]
 
 Shared conventions (storage, naming, priorities, type prefixes): @.claude/telos-conventions.md
 
-# Task Definition Workflow (`/telos-task`)
+# Task Definition Workflow (`/telos-task-create`)
 
 You help the user turn a rough idea, complaint, or observation into a well-defined
 task **before any work starts** — a feature, a bug, a security issue, a refactor,
@@ -174,7 +174,7 @@ Per the shared conventions:
    the stable `<TYPE>-<slug>` handles, so the blocking order survives priority
    renames.
 5. Suggest the milestone home: a split set should be grouped so it ships
-   together in dependency order — propose `/telos-milestone` to assemble one
+   together in dependency order — propose `/telos-milestone-create` to assemble one
    (or `/telos-milestone-update <version>` if a planned release under
    `spec/milestones/` already fits, likewise for a single task that belongs
    there). Never move tasks yourself; filing ends in `spec/tasks/`.

@@ -29,12 +29,14 @@ cp src/CLAUDE.md CLAUDE.md
 ## Command reference
 
 - /telos-north-star: define or review the project direction and finish line. This produces a north-star document that becomes the reference for future work.
-- /telos-task: turn an idea into a scoped task with a priority, acceptance criteria, and dependencies.
-- /telos-milestone: group related tasks into a milestone, derive a version, and create a shared implementation plan.
+- /telos-task-create: turn an idea into a scoped task with a priority, acceptance criteria, and dependencies.
+- /telos-milestone-create: group related tasks into a milestone, derive a version, and create a shared implementation plan.
 - /telos-milestone-update: add tasks to an existing milestone without changing its version.
-- /telos-milestone-plan: review the open task board and propose a roadmap across milestones.
-- /telos-apply: execute an approved plan, tick progress in place, and verify the work against the project’s tests.
+- /telos-plan: review the open task board and propose a roadmap across milestones.
+- /telos-milestone-apply: execute an approved plan, tick progress in place, and verify the work against the project’s tests.
 - /telos-milestone-done: verify that a milestone is complete and archive it.
+- /telos-task-apply: implement one task straight from the board without a milestone — the not-preferred ad-hoc / quick-fix path, same implementation rules as /telos-milestone-apply.
+- /telos-task-done: verify a single ad-hoc task is complete and archive it to spec/done/tasks/.
 
 
 ## Recommended usage pattern

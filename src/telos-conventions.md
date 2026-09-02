@@ -12,10 +12,15 @@ fix it here, don't fork the convention elsewhere.
 | Open tasks — one directory per task | `spec/tasks/` |
 | Planned releases — one dir per version (its tasks + `plan.md`, which orders the work) | `spec/milestones/<version>/` |
 | Completed milestones (archived wholesale by `/telos-milestone-done`) | `spec/done/<version>/` |
+| Completed ad-hoc tasks (archived individually by `/telos-task-done`) | `spec/done/tasks/` |
 
-Tasks are never moved to `spec/done/` individually — a finished task is marked
-complete in place, and its milestone directory is archived whole once every
-task in it is verified done.
+A task assigned to a milestone is never moved to `spec/done/` individually — it
+is marked complete in place, and its milestone directory is archived whole once
+every task in it is verified done. The **exception** is the ad-hoc path: a task
+implemented directly with `/telos-task-apply` (no milestone) is closed on its
+own by `/telos-task-done`, which moves its directory to `spec/done/tasks/`.
+Milestone-first planning is still the preferred flow; the ad-hoc path is for
+small or never-versioned projects and deliberate quick fixes.
 
 ## Next-work rule (milestone-first)
 
@@ -76,7 +81,7 @@ When assembling or growing a milestone, close the task set over dependencies:
 - Distinguish *requires* (goes in) from *related* (mentioned only) — only pull
   in what the set cannot ship without.
 - A dependency that is itself unfinished design work (no clear `detail.md`)
-  blocks — it needs `/telos-task` first.
+  blocks — it needs `/telos-task-create` first.
 - Report every auto-added task with a one-line reason ("FEAT-avatars requires
   FEAT-file-storage: avatars are stored through it") — no silent scope growth.
 
@@ -95,7 +100,7 @@ silently — a wrong baseline poisons every version derived after it.
 ## Plan format (`plan.md`)
 
 One combined plan per milestone — never per-task copies. Whether written at
-creation (`/telos-milestone`) or merged into (`/telos-milestone-update`), the
+creation (`/telos-milestone-create`) or merged into (`/telos-milestone-update`), the
 plan follows these rules:
 
 - **Tracks**: tasks that depend on each other form one ordered track —
@@ -112,7 +117,7 @@ plan follows these rules:
   its tests, never a sweep across the whole codebase. A task too big for one
   step is split into several **substeps in the plan** (all referencing that
   task; the task is complete when all its substeps are ticked). A task that
-  turns out to be several deliverables goes back through `/telos-task`
+  turns out to be several deliverables goes back through `/telos-task-create`
   instead.
 - **Detailed steps**: each step names the files/modules touched, the tests
   that prove it, and which task's acceptance criteria it satisfies — pointing

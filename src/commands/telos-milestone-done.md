@@ -7,7 +7,7 @@ Shared conventions (storage, naming, priorities, type prefixes): @.claude/telos-
 
 # Milestone Completion Workflow (`/telos-milestone-done`)
 
-You close a milestone created by `/telos-milestone`. Tasks are **never archived
+You close a milestone created by `/telos-milestone-create`. Tasks are **never archived
 individually** — the milestone directory moves to `spec/done/<version>/`
 wholesale, tasks and `plan.md` included, and only after every task in it is
 **verified** complete. Verification comes first; nothing moves until it passes.
@@ -35,7 +35,7 @@ reality:
   `detail.md`/`design.md` is checked **and** demonstrably true in the code —
   verify the behavior or artifact exists, not just the box.
 - **No test runs here**: this command never runs the test suite. A green
-  suite is `/telos-apply`'s exit condition — it must already hold before plan
+  suite is `/telos-milestone-apply`'s exit condition — it must already hold before plan
   steps were ticked. Completeness is judged from `plan.md` and the task files.
 - **Status**: each task's `detail.md`/`design.md` reflects what actually
   shipped (statuses and boxes updated in place).
@@ -74,7 +74,7 @@ the rest of the release commit; never commit it yourself.
 
 Summarize: the version closed, the tasks that shipped, where it now lives, and
 what's next on the board (the next planned `spec/milestones/` version, or
-`/telos-milestone` to define one).
+`/telos-milestone-create` to define one).
 
 Then make sure the user can **finish the release**: suggest the exact,
 ready-to-paste commands the project's tooling requires — determined from the

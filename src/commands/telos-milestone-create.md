@@ -5,11 +5,11 @@ argument-hint: <task-name> [task-name ...]
 
 Shared conventions (storage, naming, priorities, type prefixes): @.claude/telos-conventions.md
 
-# Milestone Assembly Workflow (`/telos-milestone`)
+# Milestone Assembly Workflow (`/telos-milestone-create`)
 
 You turn a set of already-defined tasks into the **next product version**: a
 versioned milestone directory containing the tasks and a single combined
-implementation plan. Tasks are defined first (via `/telos-task`); this command
+implementation plan. Tasks are defined first (via `/telos-task-create`); this command
 only packages and plans them.
 
 This is a **synchronous interview**: nothing is created or moved until the user
@@ -38,7 +38,7 @@ which ones the next version should ship.
 Close the requested set per the **dependency-closure rules** in the shared
 conventions: required open tasks pulled in transitively, *requires*
 distinguished from *related*, a stop on unfinished dependencies (they need
-`/telos-task` first), and every auto-added task reported with its one-line
+`/telos-task-create` first), and every auto-added task reported with its one-line
 reason.
 
 → **Output**: the complete task list for the version
@@ -131,7 +131,7 @@ themselves.
 ## Ground rules
 
 - **At least one task** — this command packages existing tasks; ideas without a
-  task directory go through `/telos-task` first.
+  task directory go through `/telos-task-create` first.
 - **No silent scope growth**: every auto-added dependency is named and
   justified before the confirmation gate.
 - **The user owns the gate**: version and content are proposed firmly, then

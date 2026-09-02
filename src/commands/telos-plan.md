@@ -5,12 +5,12 @@ argument-hint: [constraints/notes]
 
 Shared conventions (storage, naming, priorities, type prefixes): @.claude/telos-conventions.md
 
-# Milestone Planning Workflow (`/telos-milestone-plan`)
+# Milestone Planning Workflow (`/telos-plan`)
 
 You plan the release roadmap: read **every** open task in `spec/tasks/` and
 decide *which task ships in which version*. That decision is this command's
 whole job — assembling the milestones reuses the existing workflows
-(`/telos-milestone` for new versions, `/telos-milestone-update` for growing an
+(`/telos-milestone-create` for new versions, `/telos-milestone-update` for growing an
 existing one), never a forked copy of their logic.
 
 This is a **synchronous interview**: nothing is created or moved until the
@@ -28,7 +28,7 @@ plan the whole open board.
   `design.md` where present).
 - Read every existing `spec/milestones/<version>/` — its `plan.md` and tasks —
   additions are judged against what's already planned, not in isolation.
-- Empty board → say so and point at `/telos-task`; nothing to plan.
+- Empty board → say so and point at `/telos-task-create`; nothing to plan.
 
 → **Output**: full picture — open tasks and current milestones
 
@@ -62,11 +62,11 @@ Work by priority (P1 → P2 → P3), security/data-integrity first within a tier
 Present in one message, in shipping order:
 
 - Each milestone: existing (grown) or new, its tentative bump level
-  (patch/minor/major per `/telos-milestone` step 3 — exact versions are
+  (patch/minor/major per `/telos-milestone-create` step 3 — exact versions are
   derived at assembly), its tasks one line each, and the grouping rationale.
 - Tasks left in the backlog, each with its one-line reason.
 - Anything notable: dependencies blocked on unfinished design work (they need
-  `/telos-task` first), or north-star drift in any group (guard protocol).
+  `/telos-task-create` first), or north-star drift in any group (guard protocol).
 
 **Nothing is created or moved until the user agrees.** If they regroup, cut,
 or add, redo step 2 for the change and confirm again.
@@ -80,7 +80,7 @@ baseline:
 
 - Growth of an existing milestone → run the `/telos-milestone-update` workflow
   for that version and task set.
-- Each new milestone → run the `/telos-milestone` workflow for its task set.
+- Each new milestone → run the `/telos-milestone-create` workflow for its task set.
 
 The roadmap approval settles *scope*; each workflow's own checks (dependency
 closure, version sanity, version derivation, plan writing, its gate) still
@@ -98,7 +98,7 @@ next-work rule. Remind that the user reviews and commits.
 ## Ground rules
 
 - **Distribution only**: this command decides the grouping; milestone
-  mechanics live in `/telos-milestone` and `/telos-milestone-update` — never
+  mechanics live in `/telos-milestone-create` and `/telos-milestone-update` — never
   fork their logic here.
 - **Right-sized releases**: a milestone too big to review and roll back as one
   unit is mis-grouped, not ambitious.

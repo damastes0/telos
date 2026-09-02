@@ -2,11 +2,13 @@
 This project uses the telos workflow for task organization — work is defined as specs before it's coded. Everything lives under `spec/`:
 
 - `spec/north_star.md` — the project's goal; check progress or redefine with /telos-north-star
-- `spec/tasks/` — open tasks, each defined via /telos-task (guided interview)
-- `spec/milestones/<version>/` — tasks assembled into a versioned milestone with a combined plan.md, via /telos-milestone (or /telos-milestone-plan to triage the whole board)
-- `spec/done/` — closed milestones, moved there by /telos-milestone-done
+- `spec/tasks/` — open tasks, each defined via /telos-task-create (guided interview)
+- `spec/milestones/<version>/` — tasks assembled into a versioned milestone with a combined plan.md, via /telos-milestone-create (or /telos-plan to triage the whole board)
+- `spec/done/` — closed milestones (`<version>/`) and closed ad-hoc tasks (`tasks/`), moved there by /telos-milestone-done and /telos-task-done
 
-Flow: define tasks (/telos-task) → group into a milestone (/telos-milestone) → implement it (/telos-apply, ticking plan.md steps) → close and release (/telos-milestone-done). New work should enter through a task spec, not ad-hoc coding.
+Flow: define tasks (/telos-task-create) → group into a milestone (/telos-milestone-create) → implement it (/telos-milestone-apply, ticking plan.md steps) → close and release (/telos-milestone-done). New work should enter through a task spec, not ad-hoc coding.
+
+Ad-hoc path (not preferred, for small or never-versioned projects and quick fixes): implement one task straight from `spec/tasks/` with /telos-milestone-apply's rules via /telos-task-apply, then close it on its own with /telos-task-done (moves it to `spec/done/tasks/`).
 
 Project-specific instructions live in `.claude/rules/project.md` — technical details and rules for project maintenance (stack, commands, conventions). Fill or update it with /telos-project-rules.
 

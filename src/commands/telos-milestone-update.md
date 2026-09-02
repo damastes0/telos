@@ -7,7 +7,7 @@ Shared conventions (storage, naming, priorities, type prefixes): @.claude/telos-
 
 # Milestone Update Workflow (`/telos-milestone-update`)
 
-You add tasks to an **existing** milestone created by `/telos-milestone`. Same
+You add tasks to an **existing** milestone created by `/telos-milestone-create`. Same
 rigor as creation — dependency closure, consistency checks, a confirmation
 gate — with one hard constraint: **the milestone version never changes**.
 
@@ -26,7 +26,7 @@ which to add.
 
 - The version must match an existing `spec/milestones/<version>/` directory —
   unknown version → show what exists and ask. Never create a milestone here;
-  that's `/telos-milestone`.
+  that's `/telos-milestone-create`.
 - **Misconfiguration check**: apply the **version-sanity rules** from the
   shared conventions — on any collision (version already tagged, invalid
   semver, …), stop and ask, offering the remedies listed there. Never grow a
@@ -34,7 +34,7 @@ which to add.
 - Read the milestone's `plan.md` and the `detail.md` of every task already in
   it — additions are planned against what's there, not in isolation.
 - Match each task argument against `spec/tasks/` exactly as in
-  `/telos-milestone` step 1: accept the stable handle, suggest closest matches
+  `/telos-milestone-create` step 1: accept the stable handle, suggest closest matches
   on a miss, note tasks already in this milestone (nothing to do), in another
   milestone, or in `spec/done/`.
 
@@ -49,14 +49,14 @@ which to add.
   in this milestone").
 - Identify **gaps**: work the additions require that no task covers, or
   conflicts with the existing plan (two tasks now touching the same seam with
-  different designs). A gap needs `/telos-task` first; a conflict needs a
+  different designs). A gap needs `/telos-task-create` first; a conflict needs a
   decision at the gate.
 - **Every blocker ships with an alternative.** Whenever something argues
   against adding a task — a gap, a conflict, a version mismatch (step 3), a
   blocked dependency, north-star drift — never just refuse: state the reason
   in one line and propose the concrete way forward (file the missing task via
-  `/telos-task` and retry; defer the task to the next milestone via
-  `/telos-milestone`; pick one of the conflicting designs; the on-path
+  `/telos-task-create` and retry; defer the task to the next milestone via
+  `/telos-milestone-create`; pick one of the conflicting designs; the on-path
   alternative per the guard protocol). The user chooses; the default
   recommendation comes first.
 
@@ -66,13 +66,13 @@ paired with an alternative
 ### 3. Version fit check (the constraint)
 
 - The version is **fixed**. Re-derive the bump level for the combined task set
-  per `/telos-milestone` step 3 and compare:
+  per `/telos-milestone-create` step 3 and compare:
   - Fits (additions don't exceed the bump the version already encodes) →
     proceed.
   - Exceeds it (e.g. a `FEAT-` into a patch release, a breaking change into a
     minor) → **stop and say so**. Offer the choices: drop the offending
     task(s) from this addition (recommended — it belongs in the next
-    milestone via `/telos-milestone`), or the user explicitly overrides.
+    milestone via `/telos-milestone-create`), or the user explicitly overrides.
     Never silently ship a version that lies about its content.
 
 → **Output**: confirmation the version still describes the milestone
@@ -106,7 +106,7 @@ unfinished update.
    already-completed plan steps as done (`- [x]`) rather than reshuffling
    them.
 3. Clarify open implementation decisions before writing, exactly as in
-   `/telos-milestone` step 6 — targeted multiple-choice questions,
+   `/telos-milestone-create` step 6 — targeted multiple-choice questions,
    recommendation first.
 
 → **Output**: tasks in the milestone directory, `plan.md` coherent again
@@ -123,7 +123,7 @@ themselves.
 - **Version is immutable** — a mismatch between content and version blocks the
   addition; resolving it is the user's explicit call, never a silent bump.
 - **At least one task, one existing milestone** — new milestones go through
-  `/telos-milestone`, new ideas through `/telos-task`.
+  `/telos-milestone-create`, new ideas through `/telos-task-create`.
 - **Same rigor as creation**: closure, gap check, and gate are never skipped
   because "it's just one task".
 - **No silent scope growth**: every auto-added dependency is named and

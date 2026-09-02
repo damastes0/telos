@@ -138,7 +138,7 @@ miss, say what's missing and help fill it:
 - Close by confirming the user is set up: the north star now guards every future request.
   Suggest `/telos-project-rules` as the next step — it fills `.claude/rules/project.md`
   with the technical details and maintenance rules of the project; after that,
-  `/telos-milestone` turns the first tasks on the path into a concrete milestone.
+  `/telos-milestone-create` turns the first tasks on the path into a concrete milestone.
 
 ## Ground rules
 

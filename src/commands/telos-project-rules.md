@@ -50,7 +50,7 @@ writing down.
   titled sections matching the areas above (omit empty ones).
 - Show the final file, ask for a last read-through, and apply corrections.
 - Close by pointing at the flow: with the north star and project rules in place, work
-  enters via `/telos-task` and gets grouped with `/telos-milestone`.
+  enters via `/telos-task-create` and gets grouped with `/telos-milestone-create`.
 
 ## Ground rules
 
