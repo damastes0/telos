@@ -35,6 +35,11 @@ TODO). Empty → I ask what's on your mind.
 - Explore before asking:
   - Grep the code the idea touches; identify the domain (database? UI? handler?
     infrastructure?).
+  - **Evaluate the issue**: for a bug/security/perf idea, confirm it is real
+    and current (reproduces, present in the code) and locate the **root
+    cause**, not just the reported symptom — check sibling call sites that
+    share it. For a feature/refactor/docs idea, confirm it isn't already
+    delivered or superseded.
   - Search `spec/tasks/` and `spec/done/` for duplicates or overlapping tasks.
   - Check the planned versions under `spec/milestones/` for a release it
     belongs to and `spec/north_star.md` for alignment (guard protocol on
@@ -94,7 +99,12 @@ questions** — not gotchas, but the questions whose answers change the task:
 - **Refactors / tests / docs**: what stays behavior-identical, what coverage or
   reader question proves it done, blast radius.
 
-→ **Output**: refined task statement with design decisions captured
+**Explore concrete solution / fix options**: sketch the viable approaches, name
+their trade-offs, and recommend one. If two approaches are genuinely balanced,
+present both (recommendation first) and let the user pick — never assume.
+
+→ **Output**: refined task statement with design decisions and a fix approach
+captured
 
 ### 4. Classify — category and priority (the decision, made together)
 
