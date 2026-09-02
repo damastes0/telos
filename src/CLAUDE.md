@@ -2,6 +2,7 @@
 This project uses the telos workflow for task organization — work is defined as specs before it's coded. Everything lives under `spec/`:
 
 - `spec/north_star.md` — the project's goal; check progress or redefine with /telos-north-star
+- `spec/ideas.md` — condensed idea backlog grouped by category, captured with /telos-idea; an idea becomes a task via /telos-task-create and gets its task handle appended
 - `spec/tasks/` — open tasks, each defined via /telos-task-create (guided interview)
 - `spec/milestones/<version>/` — tasks assembled into a versioned milestone with a combined plan.md, via /telos-milestone-create (or /telos-plan to triage the whole board)
 - `spec/done/` — closed milestones (`<version>/`) and closed ad-hoc tasks (`tasks/`), moved there by /telos-milestone-done and /telos-task-done

@@ -29,6 +29,7 @@ cp src/CLAUDE.md CLAUDE.md
 ## Command reference
 
 - /telos-north-star: define or review the project direction and finish line. This produces a north-star document that becomes the reference for future work.
+- /telos-idea: capture a raw idea as one line in spec/ideas.md, grouped by category, to be promoted into a task later.
 - /telos-task-create: turn an idea into a scoped task with a priority, acceptance criteria, and dependencies.
 - /telos-task-update: revise an existing task — re-evaluate the issue, explore the fix, and rewrite its spec, asking on any unresolved difference.
 - /telos-milestone-create: group related tasks into a milestone, derive a version, and create a shared implementation plan.

@@ -9,6 +9,7 @@ fix it here, don't fork the convention elsewhere.
 | What | Where |
 |---|---|
 | Direction & definition of done | `spec/north_star.md` |
+| Idea backlog — one line per idea, grouped by category | `spec/ideas.md` |
 | Open tasks — one directory per task | `spec/tasks/` |
 | Planned releases — one dir per version (its tasks + `plan.md`, which orders the work) | `spec/milestones/<version>/` |
 | Completed milestones (archived wholesale by `/telos-milestone-done`) | `spec/done/<version>/` |
