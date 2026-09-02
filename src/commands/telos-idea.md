@@ -34,6 +34,14 @@ Drop implementation detail — that belongs to the task, later.
 
 Multiple ideas in one input → one line each.
 
+**Detailed input is not thrown away.** When an input describes several distinct,
+well-described improvements that belong together, keep the headline as the one
+line and preserve each improvement as a **sub-bullet** under it — one line each,
+same ~15-word discipline. The rule is: nothing substantive the user wrote is
+lost to condensing. Sub-bullets are for real, separable points, not for
+restating the headline or for rambling detail — vague input still collapses to a
+single line.
+
 ### 3. Categorize
 
 Pick the category by looking at the existing groups **and** the new idea's
@@ -75,20 +83,30 @@ promote one with `/telos-task-create`, then link the task handle here.
 - Tooling page grouping all publicly available financial calculators — `FEAT-calculators-hub`
 - Deposit gains calculator
 - Monthly payment calculator for any credit or mortgage
+- Retirement projection suite — `FEAT-pension-forecast`
+  - Inflation-adjusted contribution schedule
+  - Side-by-side comparison of two pension plans
 
 ## Uncategorized
 
 - Dark mode for the public site
 ```
 
-- Lines are plain bullets. No priorities, no dates, no owners, no sub-bullets —
-  an idea that needs structure has outgrown this file and wants a task.
+- Lines are plain bullets. No priorities, no dates, no owners.
+- **Sub-bullets** are allowed only to hold the separable improvements of a
+  detailed idea (one line each, one level deep). An idea needing more structure
+  than that has outgrown this file and wants a task.
 - **Task link**: once a task covers an idea, append an em dash and the task's
   stable `<TYPE>-<slug>` handle in backticks (no priority prefix — the handle
   survives renames) to the line. The idea
   line stays; it is the trail from "someone thought of this" to "this is being
   built". An idea covered only in part keeps no link until a task covers it.
 - When several tasks cover one idea, list every handle on the line.
+- **Sub-bullets are consumed by tasks**: when a task covers a sub-bullet, delete
+  that sub-bullet and add the task handle to the parent line — the parent keeps
+  the trail, the sub-bullets track only what is still uncovered. Last sub-bullet
+  gone → the idea is fully covered and is back to a plain one-liner with its
+  handles.
 
 ## Ground rules
 
@@ -100,6 +118,6 @@ promote one with `/telos-task-create`, then link the task handle here.
 - **No north-star gate**: off-path ideas are still ideas — capture them. The
   guard protocol applies when one is promoted to a task, not here.
 - **The file is the source of truth** for what has been thought of; nothing is
-  deleted from it except a true duplicate.
+  deleted from it except a true duplicate or a sub-bullet a task now covers.
 
 $ARGUMENTS

@@ -189,7 +189,8 @@ Per the shared conventions:
    `spec/milestones/` already fits, likewise for a single task that belongs
    there). Never move tasks yourself; filing ends in `spec/tasks/`.
 6. If `spec/ideas.md` holds an idea this task covers, append the task's
-   `<TYPE>-<slug>` handle to that idea's line (see `/telos-idea`).
+   `<TYPE>-<slug>` handle to that idea's line and delete any sub-bullets the
+   task now covers — what stays is what is still uncovered (see `/telos-idea`).
 7. Report: the directories created, the classification rationale, the
    dependency order for a set, and where it lands on the board relative to the
    next-work rule.
