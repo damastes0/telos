@@ -1,5 +1,5 @@
 ---
-description: Assemble the next product version from named tasks — resolve dependencies, derive the semver bump, confirm scope, create spec/milestones/<version>/ with the tasks and a combined plan.md
+description: Assemble the next product version from named tasks — resolve dependencies, derive the semver bump, confirm scope, create spec/milestones/<version>/ with the tasks and one combined plan.md merged from their implementation plans
 argument-hint: <task-name> [task-name ...]
 ---
 
@@ -107,6 +107,27 @@ shared conventions — parallel tracks grouped by dependency, `- [ ]` checklist
 steps, small one-go steps (oversized tasks split into plan substeps), detailed
 steps tied to acceptance criteria, merged seams. In addition:
 
+- **Merge the tasks' implementation plans, don't restate them**: collect the
+  `## Implementation plan` steps from every task's `design.md` and combine
+  them into this one plan. **Interleaving is expected** — the milestone plan
+  is not task-by-task. Reorder freely so that:
+  - shared foundations (types, schema/storage, helpers, test fixtures) from
+    *any* task are built first, once, and every later step of every task
+    builds on them;
+  - two tasks needing the same seam get one step serving both, not two
+    near-duplicate steps that fight each other;
+  - each step lands on code that already exists — no step waits on something
+    planned later in the same track.
+  Every step keeps the `<TYPE>-slug` handle(s) of the task(s) it serves, so
+  the tasks' acceptance criteria stay traceable and a task is done when all
+  its steps are ticked.
+- **Name the reordering**: where the merged order departs from a task's own
+  plan (a step pulled forward, two steps fused, one split), say so in one line
+  in the report — the task's `design.md` plan stays as filed; the milestone
+  plan is the executed script.
+- A task whose steps are absorbed into other tracks still gets a one-line
+  "covered by" note under its handle, so nothing looks dropped.
+
 - **Clarify before writing, not after**: where the tasks leave a real
   implementation decision open (conflicting designs, an unspecified seam, a
   security or migration trade-off), **ask the user** — targeted
@@ -124,8 +145,9 @@ steps tied to acceptance criteria, merged seams. In addition:
 ### 7. Report
 
 Summarize: the version, the tasks in it (marking which were auto-added), where
-the plan lives, and the **first step to start on** — one per track when tracks
-can run in parallel. Remind that the user reviews and commits the moves
+the plan lives, how the tasks' own plans were reordered or fused in the merge,
+and the **first step to start on** — one per track when tracks can run in
+parallel. Point at `/telos-milestone-apply` to execute it. Remind that the user reviews and commits the moves
 themselves.
 
 ## Ground rules
@@ -138,6 +160,10 @@ themselves.
   deferred — nothing moves without explicit agreement.
 - **Semver honestly**: when in doubt between two bump levels, present both with
   the deciding question rather than picking the flattering one.
+- **One merged plan, optimized for implementation**: the milestone plan is
+  built from the tasks' implementation plans and is free to reorder and
+  interleave them — foundations first, seams shared, every step standing on
+  finished code. Task-by-task execution order is never the goal in itself.
 - **North star first**: if the combined scope drifts, flag it at the gate per
   the guard protocol.
 - **Never commit**: create and move files, then stop — the user commits.

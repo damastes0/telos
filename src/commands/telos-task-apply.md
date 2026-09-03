@@ -1,5 +1,5 @@
 ---
-description: Implement one task directly from spec/tasks/ without assigning it to a milestone — the ad-hoc / quick-fix path; execute the task's steps, tick acceptance criteria in place, verify against the project's tests
+description: Implement one task directly from spec/tasks/ without assigning it to a milestone — the ad-hoc / quick-fix path; execute its implementation plan step by step (subagents where they help), pausing for review when the diff grows, tick criteria in place, verify against the project's tests
 argument-hint: [task-name]
 ---
 
@@ -36,9 +36,14 @@ Input: `$ARGUMENTS`
 ### 1. Load the task
 
 Read the task's `detail.md` (and `design.md` where present). The work is the
-implementation steps in `design.md`, or — for a task with no `design.md` — the
-minimal change its `detail.md` describes. The acceptance criteria are the
+`## Implementation plan` steps in `design.md`, or — for a single-step task with
+no `design.md` — the minimal change its `detail.md` describes. Note which steps
+are already ticked; only unticked ones are work. The acceptance criteria are the
 definition of done.
+
+A task filed before plans existed (or one whose plan no longer matches the
+code) has no script: propose a step split here, get it confirmed, and write it
+into `design.md` before implementing — don't improvise step by step.
 
 ### 2. Choose scope (the gate)
 
@@ -50,12 +55,32 @@ definition of done.
 - North-star guard applies: if implementing the scope would drift off-path,
   flag it here per the guard protocol before writing code.
 
-### 3. Implement
+### 3. Implement — step by step
 
-Execute the scoped steps. A gap in the task's definition goes back through
-`/telos-task-create`, not improvised. Tick acceptance-criteria boxes and update
-status **in place** in `detail.md`/`design.md` as each is met — never by moving
-the directory.
+Work the plan **one step at a time, in order**. Per step:
+
+1. Say which step is starting (one line).
+2. Implement it — in-line, or in a subagent per the **step execution with
+   agents** rules in the shared conventions (independent steps in parallel, a
+   large-exploration/small-diff step delegated; small or same-file steps stay
+   in-line, dependent chains stay in one agent).
+3. Run the tests that step names, and tick its `- [ ]` box in `design.md`
+   **in place**. Tick acceptance criteria in `detail.md` as they become true —
+   never by moving the directory.
+
+**Stop for review** per the **review checkpoints** rules in the shared
+conventions — roughly every ~5 files / ~300 lines / 3 steps, at a finished
+track, or after anything touching auth, security, migrations, or deletions.
+At a checkpoint report the files changed and steps ticked, name the next step,
+and wait for the user.
+
+If the review says the work is going the wrong way, the fix is
+`/telos-task-update` — it re-evaluates the design and rewrites this task's
+implementation plan (and its milestone plan step, if the task lives in a
+milestone). Resume from the rewritten plan afterwards; don't patch the plan
+here. A gap in the task's definition likewise goes back through
+`/telos-task-update` (or `/telos-task-create` for a genuinely new concern),
+not improvised.
 
 ### 4. Verify
 
@@ -68,14 +93,22 @@ expanding into it.
 
 ### 5. Report
 
-Summarize: what was implemented, test results, any acceptance criteria still
-unmet, and the next step — `/telos-task-done <task-name>` once every criterion
+Summarize: which steps were ticked (and by which agent, when delegated), test
+results, any acceptance criteria still unmet, and the next step — `/telos-task-done <task-name>` once every criterion
 is met and demonstrably true. Remind that the user reviews and commits.
 
 ## Ground rules
 
-- **The task is the script**: no work outside the task's scope; a gap goes back
-  through `/telos-task-create`, not improvised.
+- **The plan is the script**: the task's `## Implementation plan` is executed
+  step by step, in order; no work outside it. A gap goes back through
+  `/telos-task-update` (or `/telos-task-create` for a new concern), never
+  improvised mid-run.
+- **Stop before the user drowns**: review checkpoints are honored — a long run
+  of unreviewed change is paused and handed to the user, not pushed through
+  because the plan had more steps.
+- **Agents serve the plan**: a subagent is used when it helps (parallel
+  independent steps, noisy exploration) and skipped when it doesn't; it gets
+  the task spec and its step verbatim and invents no scope.
 - **Tick in place**: progress is recorded only as checkboxes and status updates
   in the task files — never by moving the directory.
 - **Tests are part of done**: nothing reported finished with a red suite, and

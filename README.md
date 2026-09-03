@@ -30,12 +30,12 @@ cp src/CLAUDE.md CLAUDE.md
 
 - /telos-north-star: define or review the project direction and finish line. This produces a north-star document that becomes the reference for future work.
 - /telos-idea: capture a raw idea as one line in spec/ideas.md, grouped by category, to be promoted into a task later.
-- /telos-task-create: turn an idea into a scoped task with a priority, acceptance criteria, and dependencies.
-- /telos-task-update: revise an existing task — re-evaluate the issue, explore the fix, and rewrite its spec, asking on any unresolved difference.
-- /telos-milestone-create: group related tasks into a milestone, derive a version, and create a shared implementation plan.
-- /telos-milestone-update: add tasks to an existing milestone without changing its version.
+- /telos-task-create: turn an idea into a scoped task with a priority, acceptance criteria, dependencies, and a step-by-step implementation plan.
+- /telos-task-update: revise an existing task — re-evaluate the issue, explore the fix, and rewrite its spec and implementation plan (re-merging its milestone plan when it belongs to one), asking on any unresolved difference.
+- /telos-milestone-create: group related tasks into a milestone, derive a version, and merge the tasks' implementation plans into one optimized plan (interleaved, foundations first).
+- /telos-milestone-update: add tasks to an existing milestone without changing its version, re-merging the plan around them.
 - /telos-plan: review the open task board and propose a roadmap across milestones.
-- /telos-milestone-apply: execute an approved plan, tick progress in place, and verify the work against the project’s tests.
+- /telos-milestone-apply: execute an approved plan step by step (subagents where they help), pausing for review when the diff grows, ticking progress in place and verifying against the project’s tests.
 - /telos-milestone-done: verify that a milestone is complete and archive it.
 - /telos-task-apply: implement one task straight from the board without a milestone — the not-preferred ad-hoc / quick-fix path, same implementation rules as /telos-milestone-apply.
 - /telos-task-done: verify a single ad-hoc task is complete and archive it to spec/done/tasks/.

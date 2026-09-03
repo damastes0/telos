@@ -59,8 +59,64 @@ Directory name **is** the task line: `P<prio>-<TYPE>-<slug>/`
 
 - `detail.md` (**required**) — problem statement: what's wrong or missing, why it
   matters, `**Priority:**`, `**Area:**` (file/line hints), related tasks.
-- `design.md` (optional) — architecture, implementation steps, acceptance
-  criteria — only when the task earns a real spec.
+- `design.md` — architecture, the chosen approach, and the task's
+  **implementation plan** (see below). Written by `/telos-task-create` for any
+  task that needs more than one step; a genuinely single-step task folds its
+  one line into `detail.md` instead.
+
+## Task implementation plan (`design.md`)
+
+Every task filed by `/telos-task-create` ends with its implementation plan,
+under `## Implementation plan` in `design.md`:
+
+- **Small steps**: one focused change plus its tests per step, finishable in
+  one sitting. A step nobody could finish in one go is two steps.
+- **Ordered**: foundation pieces (types, storage, helpers) before the code
+  that uses them, so each step builds on finished ones.
+- **Checklist**: `- [ ]` per step, ticked in place as it is implemented.
+- **Detailed**: each step names the files/modules it touches, the tests that
+  prove it, and which acceptance criterion it advances.
+- A task with one obvious change says so in one line — no manufactured phases.
+
+These steps are the raw material a milestone plan merges (see plan format);
+they are rewritten by `/telos-task-update` whenever the design changes.
+
+## Review checkpoints (apply commands)
+
+`/telos-task-apply` and `/telos-milestone-apply` implement step by step and
+**stop for review** before continuing whenever the unreviewed pile grows
+beyond what a user can read in one sitting. Pause when, since the last review,
+any of these is true:
+
+- more than ~5 files touched or ~300 lines changed;
+- 3 plan steps ticked;
+- a track finished, or the next step rests on a decision the finished steps
+  just invalidated;
+- the step touched auth, security, data migrations, or deleted anything.
+
+At a checkpoint: report what changed (files, steps ticked), name the next step,
+and **wait**. The user continues, or redefines the work with
+`/telos-task-update` — which rewrites the task's implementation plan and, when
+the task sits in a milestone, that milestone's plan steps in the same pass.
+The numbers are a guide: one hairy step is its own checkpoint, and a run of
+trivial ticks may pass them when the user has said to keep going.
+
+## Step execution with agents (apply commands)
+
+Steps run in-line by default. Delegate a step to a subagent only when it
+genuinely helps:
+
+- independent steps in different tracks/files → one agent each, in parallel;
+- a step with large exploration but a small diff (find every call site, then
+  change them) → the agent keeps that noise out of the main context;
+- a step that wants a specialist lens the available agent types actually offer.
+
+Keep a step in-line when it is small, when it touches files an already-running
+agent is editing (two agents in one file is a self-inflicted merge conflict),
+or when that step is the one you are about to reconsider. An agent gets the
+task's `detail.md`/`design.md` and its step verbatim, and invents no scope —
+the plan is still the script. Dependent chains stay in a single agent (or
+in-line) so each step sees the previous one's code.
 
 ## Filing rules
 
@@ -104,6 +160,14 @@ One combined plan per milestone — never per-task copies. Whether written at
 creation (`/telos-milestone-create`) or merged into (`/telos-milestone-update`), the
 plan follows these rules:
 
+- **Merged from the task plans**: the milestone plan is assembled from the
+  tasks' `## Implementation plan` steps, not invented afresh — but it is free
+  to **reorder and interleave** them. Task-by-task order is not a goal:
+  optimize the implementation so shared foundations (types, storage, helpers)
+  from any task land early and every later step builds on code that already
+  exists. Each step keeps the `<TYPE>-slug` handle of the task it serves (a
+  merged seam names all of them), so a step's task is always traceable and the
+  task is done when all its steps are ticked.
 - **Tracks**: tasks that depend on each other form one ordered track —
   shared/foundation pieces first, features on top, so every step builds on
   finished ones. Tasks or groups with no cross-dependencies become separate,

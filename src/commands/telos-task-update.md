@@ -1,5 +1,5 @@
 ---
-description: Update an existing task — re-read its spec, fold in a described change, re-evaluate the issue and explore fixes with a domain-expert lens, and rewrite detail.md/design.md; any unresolved difference is put to the user
+description: Update an existing task — re-read its spec, fold in a described change, re-evaluate the issue and explore fixes with a domain-expert lens, then rewrite detail.md/design.md including the implementation plan (and re-merge the milestone plan if the task sits in one); any unresolved difference is put to the user
 argument-hint: <task-name> <what changed>
 ---
 
@@ -105,9 +105,11 @@ drop a criterion that still matters.
 - Do the changed scope or criteria add or remove a blocking dependency? Update
   `**Dependencies / related:**` using stable `<TYPE>-<slug>` handles.
 - Does the change now conflict with another open task or a milestone plan the
-  task is part of? Flag it; if the task lives in a milestone, note that its
-  `plan.md` step may need `/telos-milestone-update`'s attention (don't rewrite
-  the plan here).
+  task is part of? Flag it. If the task lives in a milestone, name the
+  `plan.md` steps the change touches (its own, and any other task's unticked
+  steps that leaned on the old design) — step 7 re-merges them. Adding or
+  removing a *task* from the milestone is still
+  `/telos-milestone-update`'s job.
 - North-star check on the changed scope — flag drift per the guard protocol
   before writing.
 
@@ -125,18 +127,39 @@ options (recommendation first), and anything notable per the guard protocol.
 2. Rewrite `detail.md` — merge the change into the existing structure (keep the
    `/telos-task-create` `detail.md` shape), don't append a loose "Update:"
    section. Preserve any status/ticked criteria that still hold.
-3. Update `design.md` if one exists and the change touches architecture or
-   steps; add one only if the changed task now earns a real spec.
-4. If the task is inside a milestone and the change affects its plan step, say
-   so and point at `/telos-milestone-update`.
+3. Update `design.md` — architecture and chosen approach — and **rewrite its
+   `## Implementation plan`** per the task-implementation-plan rules in the
+   shared conventions: re-split the changed approach into small ordered steps.
+   Steps already implemented and ticked stay ticked; drop steps the change
+   made pointless (say which), add the new ones, and re-order so foundations
+   still come first. A task that had no plan gets one now.
+4. **If the task lives in `spec/milestones/<version>/`, fix that plan in the
+   same pass** — a milestone plan that still scripts the old design is a
+   broken plan, not a follow-up. Re-merge this task's rewritten steps into
+   `plan.md` exactly as `/telos-milestone-create` step 6 merges them
+   (interleaved, foundations first, seams shared, each step keeping its
+   `<TYPE>-slug` handle), touching only unticked steps:
+   - already-ticked steps are frozen — if the change invalidates completed
+     work, name it at the gate and let the user choose (rework now, or a
+     follow-up task);
+   - unticked steps of *other* tasks that depended on the old design are
+     re-planned too, and every one you move is listed in the report;
+   - if the change means the milestone needs a task it doesn't have, stop and
+     point at `/telos-task-create` + `/telos-milestone-update` —
+     don't invent one here.
 
-→ **Output**: task spec updated in place, ready for work
+→ **Output**: task spec and implementation plan updated in place — plus the
+milestone `plan.md` re-merged when the task belongs to a milestone — ready for
+work
 
 ### 8. Report
 
 Summarize: fields changed (before → after), any rename, criteria deltas, new
-or dropped dependencies, whether a milestone plan needs follow-up, and where
-the task now sits under the next-work rule. Remind that the user reviews and
+or dropped dependencies, how the task's implementation plan changed (steps
+added / dropped / reordered, which stayed ticked), how the milestone `plan.md`
+was re-merged if applicable, and where the task now sits under the next-work
+rule. If an apply run was interrupted to make this change, name the step to
+resume from. Remind that the user reviews and
 commits.
 
 ## Ground rules
@@ -155,9 +178,13 @@ commits.
   edit of the name.
 - **Security is a must**: a security trade-off is acceptable only when the user
   spells it out and, after the risk is stated, accepts it — never assumed.
+- **Plans follow the design**: the task's `## Implementation plan` is rewritten
+  with the spec, and a milestone `plan.md` containing the task is re-merged in
+  the same pass — never left describing a design that changed. Ticked steps
+  are frozen; invalidated completed work is the user's call.
 - **Scope stays honest**: a change that is really a new concern goes to
-  `/telos-task-create`; a change that breaks a milestone plan is flagged for
-  `/telos-milestone-update`.
+  `/telos-task-create`; adding or removing tasks in a milestone stays
+  `/telos-milestone-update`'s job.
 - **North star first**: drift in the changed scope is flagged before the gate.
 - **Never commit**: edit files (and `git mv` on rename), then stop — the user
   commits.

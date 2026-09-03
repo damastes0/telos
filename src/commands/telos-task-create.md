@@ -1,5 +1,5 @@
 ---
-description: Define a new task via guided interview — clarify the problem, question the design with a domain-expert lens, classify its type and priority, file it under spec/tasks/
+description: Define a new task via guided interview — clarify the problem, question the design with a domain-expert lens, classify its type and priority, file it under spec/tasks/, and end with a step-by-step implementation plan
 argument-hint: [task idea]
 ---
 
@@ -18,6 +18,8 @@ docs, tests, or a performance fix. This ensures:
 - No conflicts with existing tasks
 - Clear, testable acceptance criteria
 - The task lands on the board with the right **category** and **priority**
+- The task ends with an **implementation plan** — the work split into small
+  steps, ready for `/telos-task-apply` or a milestone plan to merge
 
 This is a **synchronous interview**: I ask clarifying questions, you answer, and I
 file the final task. No ghostwriting — every question ships with my best-guess
@@ -74,15 +76,21 @@ review:
    `<TYPE>-<slug>` handles (e.g. `FEAT-file-serving-handler` depends on
    `FEAT-file-storage`, which depends on `FEAT-av-scan`).
 3. You confirm, merge, or re-cut the split; keeping it as one task is your call.
-4. Run steps 3–7 for **each** resulting task (shared context gathered once;
-   classification, criteria, and filing per task).
+4. Ask: file all resulting tasks now in one pass, or work through them one at a
+   time? Default to "all at once" once the split is confirmed.
+5. Run steps 3–8 for **each** resulting task (shared context gathered once;
+   classification, criteria, filing, and its own implementation plan per task)
+   — each task gets its own evaluation summary (step 3b) before it's filed.
 
 → **Output**: one task, or an ordered set of tasks with explicit dependencies
 
 ### 3. Domain expert review (is this designed well?)
 
 Based on the domain, I adopt the relevant specialist lens and ask **2–4 design
-questions** — not gotchas, but the questions whose answers change the task:
+questions** — not gotchas, but the questions whose answers change the task.
+Every open question goes to you as a **numbered list**, or as **multiple-choice
+options** when the answer space is small enough to enumerate — never buried in
+prose — each with my best-guess answer:
 
 - **Database** (Senior Database Engineer): data model, relationships, constraints
   & indexes, migration/backfill path, concurrent writes, will queries scale
@@ -99,12 +107,30 @@ questions** — not gotchas, but the questions whose answers change the task:
 - **Refactors / tests / docs**: what stays behavior-identical, what coverage or
   reader question proves it done, blast radius.
 
-**Explore concrete solution / fix options**: sketch the viable approaches, name
-their trade-offs, and recommend one. If two approaches are genuinely balanced,
-present both (recommendation first) and let the user pick — never assume.
+**Evaluate implementation scenarios**: for anything non-trivial — more than one
+viable approach, real trade-offs, or it spans more than one domain — sketch
+**three distinct implementation scenarios** (not three trivial variants of the
+same idea). For each, give a one-line description plus its pros and cons
+(complexity, blast radius, performance, maintainability, fit with existing
+patterns). Weigh them against each other and **make a recommendation with
+reasoning** — don't just list options and punt. A trivial task with one obvious
+approach skips this: say so in one line instead of manufacturing scenarios.
 
-→ **Output**: refined task statement with design decisions and a fix approach
-captured
+→ **Output**: refined task statement with the evaluated scenarios (or a
+one-line "obvious approach" note for trivial tasks), the chosen approach, and
+the reasoning captured
+
+### 3b. Evaluation summary — does this match what you meant?
+
+Before moving to classification, present a short summary of the evaluation:
+the problem, the chosen scenario, and why. Ask directly: **does this match
+your requirements?**
+
+- Yes → continue to step 4.
+- No → take the correction as new input and re-run only the part of steps
+  1–3 it touches (don't restart from scratch). Loop until confirmed.
+
+→ **Output**: confirmed task statement and design decision
 
 ### 4. Classify — category and priority (the decision, made together)
 
@@ -176,9 +202,9 @@ Per the shared conventions:
    **Security notes:** [auth/PII/validation touched, or "n/a"]
    ```
 
-3. Add `design.md` (target architecture, implementation steps) only when the
-   task earned a real spec in steps 3–6 — fold everything into `detail.md`
-   otherwise.
+3. Add `design.md` with the target architecture and the chosen approach from
+   step 3 — plus the implementation plan written in step 8. A task with one
+   obvious change folds its single step into `detail.md` instead.
 4. For a split set from step 2: file every task, and record the cross-
    dependencies in each `detail.md` under `**Dependencies / related:**` using
    the stable `<TYPE>-<slug>` handles, so the blocking order survives priority
@@ -193,22 +219,58 @@ Per the shared conventions:
    task now covers — what stays is what is still uncovered (see `/telos-idea`).
 7. Report: the directories created, the classification rationale, the
    dependency order for a set, and where it lands on the board relative to the
-   next-work rule.
+   next-work rule — then continue to step 8 for the implementation plan.
 
-→ **Output**: task filed in `spec/tasks/` and ready for work
+→ **Output**: task filed in `spec/tasks/`, ready for its plan
+
+### 8. Plan the implementation (split it small)
+
+The task isn't done being defined until the work is broken down. Following the
+**task implementation plan** rules in the shared conventions, append an
+`## Implementation plan` section to the task's `design.md`:
+
+- Split the chosen approach into **small steps** — one focused change plus its
+  tests each, finishable in one sitting. Anything bigger is two steps.
+- Order them so foundations come first: types, schema/storage, helpers, then
+  the code that uses them, then wiring and UI. Each step should leave the
+  project working.
+- Every step is a `- [ ]` checkbox naming the files/modules it touches, the
+  tests that prove it, and which acceptance criterion it advances.
+- Mark a step that depends on another task with that task's `<TYPE>-slug`
+  handle ("blocked by: FEAT-file-storage") — the milestone plan uses those to
+  order and interleave.
+- A truly one-change task says so in one line rather than manufacturing
+  phases.
+- For a split set from step 2, each task gets its own plan; steps that would be
+  shared across two of them are planned in the task that owns the seam and
+  referenced from the other.
+
+Show the plan and ask for confirmation — it is the script `/telos-task-apply`
+will execute, and the raw material a milestone plan merges.
+
+→ **Output**: `## Implementation plan` in `design.md`, confirmed by the user
 
 ## Ground rules
 
 - **Always sync**: I ask, you answer, I document — no ghostwriting, and every
-  question carries a proposed answer.
+  question carries a proposed answer, presented as a numbered list or
+  multiple-choice options, never buried in prose.
 - **Domain expertise**: I adopt the relevant specialist lens and challenge the
   design.
+- **Evaluate before deciding**: non-trivial tasks get three concrete
+  implementation scenarios weighed against each other, not a single guess
+  presented as the answer (step 3). The resulting summary is confirmed with you
+  (step 3b) before classification.
 - **North star first**: drift gets flagged before filing, per the guard protocol.
 - **Testable criteria**: acceptance criteria must be observable and unambiguous.
 - **Security is a must**: it is taken seriously and without compromise. A
   security trade-off is acceptable only when the user explicitly defines it and,
   after the risk is spelled out, confirms and accepts it — never assumed
   silently. Hardest push-back when a `SEC-` issue is being filed as `P3`.
+- **Every task ends with a plan**: the implementation is split into small,
+  ordered, checkbox steps before the interview ends (step 8) — a task filed
+  without its plan is unfinished. Rework of the design later goes through
+  `/telos-task-update`, which rewrites the plan.
 - **One deliverable per task**: a description that chains outcomes with "and",
   stays too general, or bundles many changes at once gets split in step 2 into
   minimal tasks with explicit dependencies — never filed as one oversized task

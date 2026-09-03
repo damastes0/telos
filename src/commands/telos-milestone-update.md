@@ -98,13 +98,24 @@ unfinished update.
 1. `git mv` each approved task directory from `spec/tasks/` into
    `spec/milestones/<version>/` (names unchanged).
 2. Update `plan.md` — **merge, don't append**, keeping the **plan format**
-   from the shared conventions: slot each new step into the track its
-   dependencies put it in — or open a new parallel track when the addition is
-   independent of the existing work — re-plan any existing step whose seam
-   the additions touch (note every task it now serves), and keep the rest
-   intact. Split an addition too big for one step into plan substeps. Mark
-   already-completed plan steps as done (`- [x]`) rather than reshuffling
-   them.
+   from the shared conventions. Take the addition's `## Implementation plan`
+   steps from its `design.md` and fold them into the existing plan the same
+   way `/telos-milestone-create` step 6 builds one:
+   - slot each new step into the track its dependencies put it in — or open a
+     new parallel track when the addition is independent of the existing work;
+   - **reorder within the unticked remainder** so foundations the addition
+     brings (types, storage, helpers) land before the steps that will use
+     them, and so an existing unticked step that could now build on the
+     addition's code is moved after it — interleaving across tasks is
+     expected, not avoided;
+   - re-plan any existing step whose seam the additions touch, noting every
+     task it now serves, and keep the rest intact;
+   - split an addition too big for one step into plan substeps, each keeping
+     its task's `<TYPE>-slug` handle.
+   **Ticked steps are frozen**: already-completed steps (`- [x]`) are never
+   reordered or rewritten — if the addition invalidates completed work, say so
+   at the gate and let the user decide (a follow-up task, or accepting the
+   rework).
 3. Clarify open implementation decisions before writing, exactly as in
    `/telos-milestone-create` step 6 — targeted multiple-choice questions,
    recommendation first.
@@ -114,8 +125,9 @@ unfinished update.
 ### 6. Report
 
 Summarize: the milestone and version (unchanged), the tasks added (marking
-auto-added dependencies), how `plan.md` changed, and the **next step to work
-on** under the merged plan. Remind that the user reviews and commits the moves
+auto-added dependencies), how `plan.md` changed — including any existing
+unticked step that moved so it can build on the addition — and the **next step
+to work on** under the merged plan. Remind that the user reviews and commits the moves
 themselves.
 
 ## Ground rules
@@ -130,6 +142,10 @@ themselves.
   justified before the gate.
 - **Plan stays true**: `plan.md` is adjusted in the same update that moves the
   tasks — never left for later.
+- **One merged plan, optimized for implementation**: additions are merged from
+  the task's own implementation plan and may reorder the unticked remainder so
+  foundations come first and later steps stand on finished code; completed
+  steps are never reshuffled.
 - **Refusals come with a path**: any reason to keep a task out is stated
   plainly together with at least one alternative approach for the user to
   choose from.
