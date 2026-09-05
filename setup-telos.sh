@@ -33,11 +33,27 @@ for f in ".claude/telos-conventions.md" ".claude/telos-conventions-tasks.md" \
 done
 rmdir "$destination_dir/.claude/rules" 2>/dev/null || true
 
+# Older telos shipped these under generic, unprefixed names, straight into the
+# project's own agent namespace. Remove only the copies telos actually wrote —
+# a file someone else authored under the same name is theirs, and stays.
+kept=""
+while IFS='|' read -r f marker; do
+  target="$destination_dir/.claude/agents/$f"
+  [ -f "$target" ] || continue
+  if grep -qF "$marker" "$target"; then rm -f "$target"; stale="$stale .claude/agents/$f"
+  else kept="$kept .claude/agents/$f"; fi
+done <<'AGENTS'
+deep-reasoner.md|You are a deep reasoning specialist.
+fact-checker.md|You are a fact-finding and verification agent.
+fast-worker.md|You are a fast execution specialist.
+AGENTS
+
 echo "Telos installed in $destination_dir"
 echo "  .claude/telos/        conventions + telos.sh"
 echo "  .claude/commands/     $(ls "$script_dir/src/commands" | wc -l) slash commands"
 echo "  .claude/skills/telos/ workflow skill (auto-discovered)"
 echo "  .claude/agents/       $(ls "$script_dir/src/agents" | wc -l) subagents"
 [ -n "$stale" ] && echo "  removed stale:$stale"
+[ -n "$kept" ] && echo "  left alone (not written by telos):$kept"
 echo
 echo "CLAUDE.md was not touched — it is yours. Run '.claude/telos/telos.sh doctor' to verify the install."

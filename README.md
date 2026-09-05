@@ -7,7 +7,7 @@ Telos is a lightweight workflow package for introducing structured planning and 
 - Shared conventions, split so no command loads rules it cannot use: [core](src/telos/telos-conventions.md) (storage, tooling, naming, filing — every command), plus [tasks](src/telos/telos-conventions-tasks.md), [release](src/telos/telos-conventions-release.md), [plan](src/telos/telos-conventions-plan.md), and [apply](src/telos/telos-conventions-apply.md). Each convention has exactly one home.
 - A script in [src/telos/telos.sh](src/telos/telos.sh) that answers the mechanical questions instead of making the model read the board file by file: `next` (what to work on), `board` (every open task, milestone and capability, one line each), `show <task>`, `version` (next free semver), and `lint` — naming, slug uniqueness, version sanity against git tags, required plan blocks, capability requirement wording and attribution, the supersedes lifecycle checked from both ends, and complete principle-exception rows. `lint --strict` promotes the wording warnings to failures, for CI.
 - Slash-command prompt files in [src/commands](src/commands) that can be copied into a repository for use with Claude Code.
-- Agent definition files in [src/agents](src/agents) that can be installed as Claude Code subagents.
+- Two optional subagents in [src/agents](src/agents), both pinned to a model cheaper than a typical lead so delegating actually saves something: `telos-fact-checker` (haiku — search, recon, running checks, reporting only) and `telos-fast-worker` (sonnet — mechanical edits where nothing is left to decide). Neither is required; the conventions name roles, not agent names, so an install without them just runs the steps in-line. There is deliberately no reasoning agent — delegating hard thinking to the same model tier costs more than doing it where the context already is.
 - A skill in [src/skills/telos/SKILL.md](src/skills/telos/SKILL.md), installed to `.claude/skills/telos/`, which Claude Code discovers on its own — so the workflow is known without telos writing anything into your `CLAUDE.md`.
 - A generic workflow that focuses on planning, verification, and delivery rather than any specific framework, language, or product domain.
 
@@ -34,11 +34,11 @@ Telos writes only inside `.claude/`:
 | `.claude/telos/` | the conventions files and `telos.sh` |
 | `.claude/commands/telos-*.md` | the slash commands |
 | `.claude/skills/telos/` | the workflow skill Claude Code discovers on its own |
-| `.claude/agents/` | the three subagent definitions |
+| `.claude/agents/telos-*.md` | the two optional subagent definitions |
 
 **It never writes `CLAUDE.md`, and it defines no project-instruction file of its own.** That file belongs to the project: a workflow package that overwrites it stops the repository from having instructions of its own, and makes telos something you have to adopt wholesale rather than add. How to build, test and lint a given project is read from that project's own `CLAUDE.md`, README or tooling config at the moment it's needed — never assumed, never copied into telos. If a repository has no such file yet, Claude Code's built-in `/init` writes one; telos does not duplicate it.
 
-Installing over an older telos removes the files it used to own — `.claude/rules/project.md`, the old flat `.claude/telos-conventions*.md`, `.claude/telos-lint.sh` — and reports what it cleared. An existing `CLAUDE.md` is left alone even if a previous version of telos wrote it; if you want the old telos section gone, delete it yourself.
+Installing over an older telos removes the files it used to own — `.claude/rules/project.md`, the old flat `.claude/telos-conventions*.md`, `.claude/telos-lint.sh` — and reports what it cleared. Earlier versions also shipped agents under generic, unprefixed names (`deep-reasoner`, `fast-worker`, `fact-checker`) straight into the project's agent namespace; the installer removes those **only when the file is still the copy telos wrote**, checked by content. A file someone else authored under the same name is theirs, is left alone, and is reported as such. An existing `CLAUDE.md` is likewise never touched, even if a previous version of telos wrote it; if you want the old telos section gone, delete it yourself.
 
 ## Command reference
 

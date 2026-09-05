@@ -68,8 +68,8 @@ if [ "$cmd" = doctor ]; then
   done < <(grep -rho '@\.claude/[A-Za-z0-9._/-]*' .claude/commands 2>/dev/null | sort -u)
   [ "$miss" -eq 0 ] && [ "$n" -gt 0 ] && ok "every command's @-includes resolve"
 
-  for a in deep-reasoner fast-worker fact-checker; do
-    [ -f ".claude/agents/$a.md" ] || note ".claude/agents/$a.md missing — commands that delegate to it will fall back to inline work"
+  for a in telos-fact-checker telos-fast-worker; do
+    [ -f ".claude/agents/$a.md" ] || note ".claude/agents/$a.md missing — steps that would delegate to it run in-line instead, which is slower but correct"
   done
 
   echo
@@ -81,6 +81,20 @@ if [ "$cmd" = doctor ]; then
            .claude/rules/project.md .claude/commands/telos-project-rules.md; do
     [ -e "$s" ] && note "$s is left over from an older telos — nothing reads it; rerun setup-telos.sh to clear it"
   done
+  # Older telos installed these under generic names, in the project's own agent
+  # namespace. Only the copies telos actually wrote are its to mention.
+  while IFS='|' read -r f marker; do
+    [ -f ".claude/agents/$f" ] || continue
+    if grep -qF "$marker" ".claude/agents/$f"; then
+      note ".claude/agents/$f is an older telos agent under a generic name — rerun setup-telos.sh to clear it"
+    else
+      note ".claude/agents/$f exists but is not telos's — left alone, and telos will never overwrite it"
+    fi
+  done <<'AGENTS'
+deep-reasoner.md|You are a deep reasoning specialist.
+fact-checker.md|You are a fact-finding and verification agent.
+fast-worker.md|You are a fast execution specialist.
+AGENTS
 
   echo
   if [ -d spec ]; then

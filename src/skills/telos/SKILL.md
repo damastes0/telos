@@ -60,15 +60,26 @@ plan step's detail. Use the script when you need the **shape** of the board.
 ## Delegating
 
 The agent implementing a task stays its lead and owns the result. Delegate by
-role, never to something more expensive than the lead:
+role, and **never to a model more expensive than the lead** — a same-tier
+delegation buys a fresh context window and nothing else, and an upgrade spends
+money nobody asked for.
 
-- **reasoning, architecture, hard debugging** → `deep-reasoner`
-- **mechanical edits, boilerplate, tests, formatting** → `fast-worker`
-- **search, recon, summarizing logs or test output** → `fact-checker` (read-only)
+Telos ships two agents, both pinned to a cheaper model than a typical lead:
 
-Each agent's own definition in `.claude/agents/` carries the detail. Prefer
-`fact-checker` over doing multi-file greps yourself — it keeps the lead's
-context lean.
+- **search, recon, summarizing logs or test output** → `telos-fact-checker`
+  (haiku, reports only). Prefer it over doing multi-file greps yourself; it
+  keeps the lead's context lean at minimal cost.
+- **mechanical edits where nothing is left to decide** → `telos-fast-worker`
+  (sonnet).
+
+For reasoning, architecture and hard debugging, use Claude Code's built-in
+`Plan` agent or think it through in-line — there is no telos agent for it,
+because delegating hard thinking to the same model tier costs more than doing
+it where the context already is.
+
+Each agent's definition in `.claude/agents/` carries the detail. Neither is
+required: the conventions name roles, not agent names, so an install without
+them simply runs the steps in-line.
 
 ## What telos does not own
 
