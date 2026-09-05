@@ -1,6 +1,6 @@
 ---
-description: Assemble the next product version from named tasks — resolve dependencies, derive the semver bump, confirm scope, create spec/milestones/<version>/ with the tasks and one combined plan.md merged from their implementation plans, opening with the project's recorded check baseline and closing with the criterion-to-step coverage table
-argument-hint: <task-name> [task-name ...]
+description: Assemble the next product version from named tasks (or, with no arguments, the first release in spec/release-plan.md) — resolve dependencies, derive the semver bump, confirm scope, create spec/milestones/<version>/ with the tasks and one combined plan.md merged from their implementation plans, opening with the project's recorded check baseline and closing with the criterion-to-step coverage table
+argument-hint: [task-name ...]
 ---
 
 Shared conventions (storage, naming, priorities, type prefixes): @.claude/telos-conventions.md
@@ -16,16 +16,23 @@ This is a **synchronous interview**: nothing is created or moved until the user
 has approved both the task list and the version.
 
 Input: `$ARGUMENTS` — one or more task names (`TYPE-slug` or the full
-`P<prio>-<TYPE>-<slug>` directory name), whitespace-separated. **At least one
-task is required** — if empty, list the open tasks in `spec/tasks/` and ask
-which ones the next version should ship.
+`P<prio>-<TYPE>-<slug>` directory name), whitespace-separated.
+
+**Empty arguments → the release plan decides.** If `spec/release-plan.md`
+exists, take its **first release**: its task list is the task set, and its bump
+level and tentative version are the starting proposal for step 3. If that first
+entry is marked `(existing milestone)`, it is a growth entry — say so and stop,
+pointing at `/telos-milestone-update <version>`. With no release plan and no
+arguments, list the open tasks in `spec/tasks/` and ask which ones the next
+version should ship.
 
 ## Workflow
 
 ### 1. Resolve the tasks
 
-- Match each argument against the directories in `spec/tasks/` (accept the
-  stable `TYPE-slug` handle; the priority prefix may be omitted or stale).
+- Match each argument — or each handle in the release plan's first release —
+  against the directories in `spec/tasks/` (accept the stable `TYPE-slug`
+  handle; the priority prefix may be omitted or stale).
 - Unknown name → don't guess silently: show the closest matches from
   `spec/tasks/` (and note if it already sits in `spec/done/` or an existing
   `spec/milestones/` directory) and ask.
@@ -76,6 +83,11 @@ reason.
   bump level,
   and the resulting version. Type prefixes are a hint, not proof — a `REF-`
   that changes a public seam is still breaking; say so when you see it.
+- A version written in `spec/release-plan.md` is a **proposal like any
+  other**: derive the version from the baseline and the task set as above, and
+  when the result differs from the planned one (the baseline moved, the set
+  changed bump level), say so with the reason rather than honouring a stale
+  number.
 - **Propose the version to the user** — it is a proposal until the step-4
   gate approves it, never a silent decision.
 
@@ -129,6 +141,11 @@ mine?" without stashing the work and re-running a suite to find out.
 1. Create `spec/milestones/<version>/`.
 2. `git mv` every task directory from `spec/tasks/` into it (names unchanged —
    the directory name stays the task's identity).
+3. If `spec/release-plan.md` lists this release, remove that entry — it is
+   assembled now, and a plan holding it twice sends the next run at tasks that
+   already moved. Tasks that were added here but listed under a *later*
+   release are removed from that release's list too. Delete the file if no
+   release is left in it.
 
 → **Output**: `spec/milestones/<version>/` populated
 
@@ -200,14 +217,19 @@ Summarize: the version, the tasks in it (marking which were auto-added), where
 the plan lives, the recorded baseline (naming any check that was already red,
 or not run), how the tasks' own plans were reordered or fused in the merge, any
 coverage gap found and how it was resolved, any standing principle the scope
-bends and the decision taken on it, and the **first step to start on** — one
+bends and the decision taken on it, the release-plan entry consumed (and what
+now sits first in it), and the **first step to start on** — one
 per track when tracks can run in parallel. Point at `/telos-milestone-apply` to execute it. Remind that the user reviews and commits the moves
 themselves.
 
 ## Ground rules
 
-- **At least one task** — this command packages existing tasks; ideas without a
-  task directory go through `/telos-task-create` first.
+- **At least one task** — from the arguments or the release plan's first
+  release; this command packages existing tasks, and ideas without a task
+  directory go through `/telos-task-create` first.
+- **The release plan proposes, this command decides**: its task set is taken
+  as given (subject to the step-4 gate), its version never is — versions are
+  always derived against the real baseline.
 - **No silent scope growth**: every auto-added dependency is named and
   justified before the confirmation gate.
 - **The user owns the gate**: version and content are proposed firmly, then

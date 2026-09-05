@@ -32,11 +32,11 @@ cp src/CLAUDE.md CLAUDE.md
 
 - /telos-north-star: define or review the project direction and finish line. This produces a north-star document that becomes the reference for future work.
 - /telos-idea: capture a raw idea as one line in spec/ideas.md, grouped by category, to be promoted into a task later.
-- /telos-task-create: turn an idea into a scoped task with a priority, acceptance criteria, dependencies, and a step-by-step implementation plan. Answers that aren't load-bearing are recorded as assumptions rather than asked, and the whole task is confirmed at one gate.
+- /telos-task-create: turn an idea into a scoped task with a priority, acceptance criteria, dependencies, and a step-by-step implementation plan. When a release plan exists the task is placed in it as it is filed — urgent work as its own release ahead of the queue. Answers that aren't load-bearing are recorded as assumptions rather than asked, and the whole task is confirmed at one gate.
 - /telos-task-update: revise an existing task — re-evaluate the issue, explore the fix, and rewrite its spec and implementation plan (re-merging its milestone plan when it belongs to one), asking on any unresolved difference.
-- /telos-milestone-create: group related tasks into a milestone, derive a version, and merge the tasks' implementation plans into one optimized plan (interleaved, foundations first) with a criterion-to-step coverage table proving the merge dropped nothing.
+- /telos-milestone-create: group related tasks into a milestone — with no arguments, the first release in spec/release-plan.md — derive a version, and merge the tasks' implementation plans into one optimized plan (interleaved, foundations first) with a criterion-to-step coverage table proving the merge dropped nothing.
 - /telos-milestone-update: add tasks to an existing milestone without changing its version, re-merging the plan around them.
-- /telos-plan: review the open task board and propose a roadmap across milestones.
+- /telos-plan: triage the open task board and write the proposed release order to spec/release-plan.md — a roadmap, not milestones; /telos-milestone-create assembles it one release at a time.
 - /telos-milestone-apply: execute an approved plan step by step (subagents where they help), pausing for review when the diff grows, ticking progress in place and verifying against the project’s tests.
 - /telos-milestone-done: verify that a milestone is complete, promote the verified criteria into spec/capabilities/, and archive it.
 - /telos-task-apply: implement one task straight from the board without a milestone — the not-preferred ad-hoc / quick-fix path, same implementation rules as /telos-milestone-apply.
@@ -49,7 +49,7 @@ A practical way to adopt this package is:
 
 1. Define the north star first.
 2. Capture concrete tasks.
-3. Group tasks into milestones.
+3. Order them into releases with /telos-plan, then assemble the first one.
 4. Implement the plan and verify it.
 5. Close the milestone only after the evidence is present — the close is what writes the verified behavior into `spec/capabilities/`.
 

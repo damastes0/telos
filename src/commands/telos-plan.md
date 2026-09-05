@@ -1,5 +1,5 @@
 ---
-description: Triage the whole open-task board — distribute spec/tasks/ into right-sized milestones (urgent work may join an existing one if it fits), confirm the roadmap, then assemble each milestone via the existing workflows
+description: Triage the whole open-task board — distribute spec/tasks/ into right-sized releases (urgent work may join an existing milestone if it fits), confirm the roadmap, then write it to spec/release-plan.md for /telos-milestone-create to assemble release by release
 argument-hint: [constraints/notes]
 ---
 
@@ -9,9 +9,10 @@ Shared conventions (storage, naming, priorities, type prefixes): @.claude/telos-
 
 You plan the release roadmap: read **every** open task in `spec/tasks/` and
 decide *which task ships in which version*. That decision is this command's
-whole job — assembling the milestones reuses the existing workflows
-(`/telos-milestone-create` for new versions, `/telos-milestone-update` for growing an
-existing one), never a forked copy of their logic.
+whole job, and `spec/release-plan.md` is its whole output — assembling a
+release stays with the existing workflows (`/telos-milestone-create` for a new
+version, `/telos-milestone-update` for growing an existing one), which read
+that file, never a forked copy of their logic.
 
 This is a **synchronous interview**: nothing is created or moved until the
 user has approved the distribution.
@@ -28,6 +29,8 @@ plan the whole open board.
   `design.md` where present).
 - Read every existing `spec/milestones/<version>/` — its `plan.md` and tasks —
   additions are judged against what's already planned, not in isolation.
+- Read `spec/release-plan.md` if one exists: this run replaces it, so its
+  releases are a starting point to confirm, cut, or reorder — not a constraint.
 - Empty board → say so and point at `/telos-task-create`; nothing to plan.
 
 → **Output**: full picture — open tasks and current milestones
@@ -73,33 +76,36 @@ or add, redo step 2 for the change and confirm again.
 
 → **Output**: user-approved roadmap
 
-### 4. Execute the approved roadmap
+### 4. Write the roadmap (`spec/release-plan.md`)
 
-In roadmap order — earlier versions must exist before later ones stack on the
-baseline:
+Write the approved distribution to `spec/release-plan.md` in the **release
+plan** format from the shared conventions — releases in shipping order, each
+with its bump level, tentative version, one-line rationale, and its tasks by
+`<TYPE>-<slug>` handle. An entry that grows a milestone already under
+`spec/milestones/` is marked `(existing milestone)`.
 
-- Growth of an existing milestone → run the `/telos-milestone-update` workflow
-  for that version and task set.
-- Each new milestone → run the `/telos-milestone-create` workflow for its task set.
+The file replaces any earlier one wholesale; nothing else is created or moved
+here. Versions in it stay tentative — `/telos-milestone-create` derives the
+real one when it assembles the release, and each workflow's own checks
+(dependency closure, version sanity, plan writing, its gate) run then, not
+now.
 
-The roadmap approval settles *scope*; each workflow's own checks (dependency
-closure, version sanity, version derivation, plan writing, its gate) still
-run — anything they surface stops and asks per their rules rather than being
-waved through.
-
-→ **Output**: milestones assembled, each with its `plan.md`
+→ **Output**: `spec/release-plan.md`, the roadmap as approved
 
 ### 5. Report
 
-Summarize the roadmap as created: each milestone with its final version and
-tasks, what stayed in the backlog, and the first step to start on per the
-next-work rule. Remind that the user reviews and commits.
+Summarize the roadmap as written: each release with its tentative version and
+tasks, what stayed in the backlog, and the first release to assemble — run
+`/telos-milestone-create` with no arguments to build it (or
+`/telos-milestone-update <version>` when that first entry grows an existing
+milestone). Remind that the user reviews and commits.
 
 ## Ground rules
 
-- **Distribution only**: this command decides the grouping; milestone
-  mechanics live in `/telos-milestone-create` and `/telos-milestone-update` — never
-  fork their logic here.
+- **Distribution only**: this command decides the grouping and writes it down;
+  milestone mechanics live in `/telos-milestone-create` and
+  `/telos-milestone-update` — never fork their logic here, and never assemble a
+  milestone from this command.
 - **Right-sized releases**: a milestone too big to review and roll back as one
   unit is mis-grouped, not ambitious.
 - **Fit before urgency**: an existing milestone grows only when the task truly
@@ -109,7 +115,9 @@ next-work rule. Remind that the user reviews and commits.
 - **Dependencies point backward**: no task ships before something it requires.
 - **North star first**: drift in any group gets flagged at the gate per the
   guard protocol.
-- **Never commit**: create and move files via the delegated workflows, then
-  stop — the user commits.
+- **A plan, not a milestone**: the roadmap is a proposal until a release is
+  assembled — no version directory, no task moved, no version claimed.
+- **Never commit**: write `spec/release-plan.md`, then stop — the user
+  commits.
 
 $ARGUMENTS

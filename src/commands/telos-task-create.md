@@ -304,18 +304,31 @@ Per the shared conventions:
    dependencies in each `detail.md` under `**Dependencies / related:**` using
    the stable `<TYPE>-<slug>` handles, so the blocking order survives priority
    renames.
-5. Suggest the milestone home: a split set should be grouped so it ships
-   together in dependency order — propose `/telos-milestone-create` to assemble one
-   (or `/telos-milestone-update <version>` if a planned release under
-   `spec/milestones/` already fits, likewise for a single task that belongs
-   there). Never move tasks yourself; filing ends in `spec/tasks/`.
+5. Place it on the roadmap — `spec/release-plan.md` exists → **add the task
+   to it**, per the **release plan** in the shared conventions: into the
+   release whose theme, bump level, and dependency order it fits, or — when it
+   must ship before everything else (P1, or a security/data-integrity fix) and
+   no release at the top already fits — as a **new release inserted above every
+   release not yet assembled**, at the bump level its own type sets (a fix
+   alone → patch). A split set from step 2 goes into one release, in dependency
+   order, so it ships together. A task nobody needs scheduled stays off the
+   plan and waits in `spec/tasks/`.
+
+   No `spec/release-plan.md` → suggest the milestone home instead: propose
+   `/telos-milestone-create` to assemble one (or `/telos-milestone-update
+   <version>` if a planned release under `spec/milestones/` already fits,
+   likewise for a single task that belongs there), or `/telos-plan` to triage
+   the whole board into a roadmap.
+
+   Either way, never move tasks yourself; filing ends in `spec/tasks/`.
 6. If `spec/ideas.md` holds an idea this task covers, append the task's
    `<TYPE>-<slug>` handle to that idea's line and delete any sub-bullets the
    task now covers — what stays is what is still uncovered (see `/telos-idea`).
 7. Report: the directories created, the classification rationale, the
    assumptions recorded, any superseded capability requirements, the dependency
-   order for a set, and where it lands on the board relative to the next-work
-   rule — then continue to step 8 for the implementation plan.
+   order for a set, where it landed on the release plan (naming the release,
+   and saying so plainly when it was inserted ahead of everything else), and
+   where it lands on the board relative to the next-work rule — then continue to step 8 for the implementation plan.
 
 → **Output**: task filed in `spec/tasks/`, ready for its plan
 
@@ -380,6 +393,10 @@ plan merges.
 - **Criteria describe the system, not the work**: they are the lines that
   become the capability spec at close time, so they are written as observable
   behavior from the start.
+- **The roadmap stays current**: when `spec/release-plan.md` exists, the task
+  is placed in it as it is filed — urgent work as its own release ahead of the
+  queue — so the plan never falls behind the board. Placement is reported, not
+  silent; the user moves it in one line.
 - **North star first**: drift gets flagged before filing, per the guard protocol.
 - **Testable criteria**: acceptance criteria must be observable and unambiguous.
 - **Security is a must**: it is taken seriously and without compromise. A

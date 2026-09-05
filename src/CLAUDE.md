@@ -5,10 +5,11 @@ This project uses the telos workflow for task organization — work is defined a
 - `spec/capabilities/` — what the system **does today**, one file per capability. Written forward by /telos-task-done and /telos-milestone-done from criteria they verified; read before filing new work so a change can't silently regress shipped behavior. This is the spec; `spec/done/` is the history
 - `spec/ideas.md` — condensed idea backlog grouped by category, captured with /telos-idea; an idea becomes a task via /telos-task-create and gets its task handle appended
 - `spec/tasks/` — open tasks, each defined via /telos-task-create (guided interview)
-- `spec/milestones/<version>/` — tasks assembled into a versioned milestone with a combined plan.md, via /telos-milestone-create (or /telos-plan to triage the whole board)
+- `spec/release-plan.md` — proposed release order written by /telos-plan; a new task joins it as it is filed, and /telos-milestone-create with no arguments assembles its first release
+- `spec/milestones/<version>/` — tasks assembled into a versioned milestone with a combined plan.md, via /telos-milestone-create (which takes the first release of `spec/release-plan.md` when called with no arguments)
 - `spec/done/` — closed milestones (`<version>/`) and closed ad-hoc tasks (`tasks/`), moved there by /telos-milestone-done and /telos-task-done
 
-Flow: define tasks (/telos-task-create) → group into a milestone (/telos-milestone-create) → implement it (/telos-milestone-apply, ticking plan.md steps) → close and release (/telos-milestone-done, which promotes verified criteria into `spec/capabilities/`). New work should enter through a task spec, not ad-hoc coding.
+Flow: define tasks (/telos-task-create) → order them into releases (/telos-plan, writing `spec/release-plan.md`) → assemble the first one (/telos-milestone-create, no arguments) → implement it (/telos-milestone-apply, ticking plan.md steps) → close and release (/telos-milestone-done, which promotes verified criteria into `spec/capabilities/`). New work should enter through a task spec, not ad-hoc coding.
 
 The mechanical conventions — task naming, slug uniqueness, milestone version sanity against git tags, required plan blocks — are checked by `.claude/telos-lint.sh`, not re-derived by hand. Run it when the board looks inconsistent.
 

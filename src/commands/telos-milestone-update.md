@@ -99,7 +99,10 @@ task sitting in the milestone directory without its steps in the plan is an
 unfinished update.
 
 1. `git mv` each approved task directory from `spec/tasks/` into
-   `spec/milestones/<version>/` (names unchanged).
+   `spec/milestones/<version>/` (names unchanged). If `spec/release-plan.md`
+   lists any of them, remove them from their release there — and remove the
+   release itself once it holds no tasks (delete the file if none is left).
+   The roadmap only ever holds work that hasn't been assembled.
 2. Update `plan.md` — **merge, don't append**, keeping the **plan format**
    from the shared conventions. Take the addition's `## Implementation plan`
    steps from its `design.md` and fold them into the existing plan the same
