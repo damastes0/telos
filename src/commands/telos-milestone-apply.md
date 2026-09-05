@@ -3,9 +3,9 @@ description: Implement a planned milestone — pick the milestone (or one task i
 argument-hint: [version] [task-name]
 ---
 
-Shared conventions — core (storage, tooling, naming, filing): @.claude/telos-conventions.md
-Shared conventions — milestone plan format: @.claude/telos-conventions-plan.md
-Shared conventions — checkpoints & verification: @.claude/telos-conventions-apply.md
+Shared conventions — core (storage, tooling, naming, filing): @.claude/telos/telos-conventions.md
+Shared conventions — milestone plan format: @.claude/telos/telos-conventions-plan.md
+Shared conventions — checkpoints & verification: @.claude/telos/telos-conventions-apply.md
 
 # Milestone Implementation Workflow (`/telos-milestone-apply`)
 
@@ -17,7 +17,7 @@ each finishes, and leave the directory where it is — closing and archiving is
 Input: `$ARGUMENTS`
 
 - **No arguments** → the next milestone per the shared next-work rule: the
-  lowest-version directory under `spec/milestones/`. `.claude/telos.sh next`
+  lowest-version directory under `spec/milestones/`. `.claude/telos/telos.sh next`
   answers this in one call, including any open P1 that preempts it. None
   planned → say so and point at `/telos-milestone-create`.
 - **One argument** (`<version>`) → that milestone. Unknown version → list what
@@ -48,7 +48,7 @@ same steps in a worse form — un-interleaved, un-deduplicated, and stale
 wherever the merge reordered them. A six-task milestone is seven files this
 way, not thirteen.
 
-`.claude/telos.sh board` gives the milestone's task list and step counts in one
+`.claude/telos/telos.sh board` gives the milestone's task list and step counts in one
 call if you only need the shape before choosing scope.
 
 ### 2. Choose scope (the gate)

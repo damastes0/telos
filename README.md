@@ -4,8 +4,8 @@ Telos is a lightweight workflow package for introducing structured planning and 
 
 ## What is included
 
-- Shared conventions, split so no command loads rules it cannot use: [core](src/telos-conventions.md) (storage, tooling, naming, filing — every command), plus [tasks](src/telos-conventions-tasks.md), [release](src/telos-conventions-release.md), [plan](src/telos-conventions-plan.md), and [apply](src/telos-conventions-apply.md). Each convention has exactly one home.
-- A script in [src/telos.sh](src/telos.sh) that answers the mechanical questions instead of making the model read the board file by file: `next` (what to work on), `board` (every open task and milestone, one line each), `show <task>`, `version` (next free semver), and `lint` (naming, slug uniqueness, version sanity against git tags, required plan blocks).
+- Shared conventions, split so no command loads rules it cannot use: [core](src/telos/telos-conventions.md) (storage, tooling, naming, filing — every command), plus [tasks](src/telos/telos-conventions-tasks.md), [release](src/telos/telos-conventions-release.md), [plan](src/telos/telos-conventions-plan.md), and [apply](src/telos/telos-conventions-apply.md). Each convention has exactly one home.
+- A script in [src/telos/telos.sh](src/telos/telos.sh) that answers the mechanical questions instead of making the model read the board file by file: `next` (what to work on), `board` (every open task and milestone, one line each), `show <task>`, `version` (next free semver), and `lint` (naming, slug uniqueness, version sanity against git tags, required plan blocks).
 - Slash-command prompt files in [src/commands](src/commands) that can be copied into a repository for use with Claude Code.
 - Agent definition files in [src/agents](src/agents) that can be installed as Claude Code subagents.
 - Project instructions in [src/CLAUDE.md](src/CLAUDE.md) that describe the workflow and agent-routing guidance for a repository.
@@ -16,9 +16,9 @@ Telos is a lightweight workflow package for introducing structured planning and 
 1. Copy the shared conventions, command prompts, agent definitions, and project instructions into the target repository:
 
 ```bash
-mkdir -p .claude/commands .claude/agents
-cp src/telos-conventions*.md .claude/
-cp src/telos.sh .claude/telos.sh && chmod +x .claude/telos.sh
+mkdir -p .claude/commands .claude/agents .claude/telos
+cp src/telos/telos-conventions*.md .claude/telos/
+cp src/telos/telos.sh .claude/telos/telos.sh && chmod +x .claude/telos/telos.sh
 cp src/commands/*.md .claude/commands/
 cp src/agents/*.md .claude/agents/
 cp src/CLAUDE.md CLAUDE.md

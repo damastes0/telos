@@ -11,7 +11,7 @@ tell on-path work from drift.
 Input: `$ARGUMENTS` — the user's initial idea of the project's purpose, in any shape
 (a sentence, bullet points, or nothing).
 
-Shared conventions — core (storage, tooling, naming, filing): @.claude/telos-conventions.md
+Shared conventions — core (storage, tooling, naming, filing): @.claude/telos/telos-conventions.md
 
 **Mode selection:**
 - `$ARGUMENTS` empty **and** `spec/north_star.md` exists and is non-trivial → **status

@@ -37,7 +37,7 @@ own by `/telos-task-done`, which moves its directory to `spec/done/tasks/`.
 Milestone-first planning is still the preferred flow; the ad-hoc path is for
 small or never-versioned projects and deliberate quick fixes.
 
-## Tooling (`.claude/telos.sh`)
+## Tooling (`.claude/telos/telos.sh`)
 
 The mechanical half of these conventions is a script, not something to
 re-derive from file reads on every run. **Prefer it over opening directories

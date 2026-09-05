@@ -3,10 +3,10 @@ description: Assemble the next product version from named tasks (or, with no arg
 argument-hint: [task-name ...]
 ---
 
-Shared conventions — core (storage, tooling, naming, filing): @.claude/telos-conventions.md
-Shared conventions — task files, plans & capabilities: @.claude/telos-conventions-tasks.md
-Shared conventions — the release plan: @.claude/telos-conventions-release.md
-Shared conventions — milestone plan format: @.claude/telos-conventions-plan.md
+Shared conventions — core (storage, tooling, naming, filing): @.claude/telos/telos-conventions.md
+Shared conventions — task files, plans & capabilities: @.claude/telos/telos-conventions-tasks.md
+Shared conventions — the release plan: @.claude/telos/telos-conventions-release.md
+Shared conventions — milestone plan format: @.claude/telos/telos-conventions-plan.md
 
 # Milestone Assembly Workflow (`/telos-milestone-create`)
 
@@ -55,7 +55,7 @@ reason.
 
 ### 3. Derive the version (semver)
 
-- Baseline: **run `.claude/telos.sh version`**. It reports the highest
+- Baseline: **run `.claude/telos/telos.sh version`**. It reports the highest
   released version (`spec/done/` and `git tag` together), every planned
   milestone, and the next free patch/minor/major above them — which is the
   whole derivation, done deterministically. Milestones may be planned ahead of
@@ -63,7 +63,7 @@ reason.
   already takes them together rather than using one as a fallback for the
   other. If it reports nothing released or planned, propose a starting version
   and ask.
-- **Misconfiguration check** — **run `.claude/telos.sh lint` and read its
+- **Misconfiguration check** — **run `.claude/telos/telos.sh lint` and read its
   output** rather than comparing directory names against `git tag` by eye; it
   is the detection half of the **version-sanity rules** in the shared
   conventions, and it also catches the board problems that would corrupt this
@@ -248,7 +248,7 @@ themselves.
   no criterion, stops the plan — the whole point of being free to interleave is
   that something has to catch what interleaving drops.
 - **Detection is the linter's job**: version sanity and board consistency come
-  from `.claude/telos.sh lint`, not from comparing names by eye; the remedies
+  from `.claude/telos/telos.sh lint`, not from comparing names by eye; the remedies
   stay a conversation with the user.
 - **North star first**: if the combined scope drifts, flag it at the gate per
   the guard protocol — and name every standing principle the combined scope

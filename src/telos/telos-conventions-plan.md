@@ -22,7 +22,7 @@ When assembling or growing a milestone, close the task set over dependencies:
 ## Version sanity (misconfiguration check)
 
 Milestone versions must agree with reality. **Detection is not a judgement
-call — run `.claude/telos.sh lint` and read its output** rather than comparing
+call — run `.claude/telos/telos.sh lint` and read its output** rather than comparing
 directory names against `git tag` by eye. It reports the collisions that matter
 here: a version that already exists as a git tag, duplicates another milestone
 directory, sits at or below an already-released tag, or isn't valid semver.

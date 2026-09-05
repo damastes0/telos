@@ -8,19 +8,19 @@ fi
 
 destination_dir="$1"
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-source_conventions_glob="$script_dir/src/telos-conventions"*.md
-source_script="$script_dir/src/telos.sh"
+source_conventions_glob="$script_dir/src/telos/telos-conventions"*.md
+source_script="$script_dir/src/telos/telos.sh"
 source_commands_dir="$script_dir/src/commands"
 source_agents_dir="$script_dir/src/agents"
 source_claude_file="$script_dir/src/CLAUDE.md"
 source_project_rules="$script_dir/src/rules/project.md"
 
-mkdir -p "$destination_dir/.claude/commands" "$destination_dir/.claude/agents" "$destination_dir/.claude/rules"
+mkdir -p "$destination_dir/.claude/commands" "$destination_dir/.claude/agents" "$destination_dir/.claude/rules" "$destination_dir/.claude/telos"
 
-rm -f "$destination_dir/.claude/telos-conventions"*.md "$destination_dir/.claude/telos-lint.sh"
-cp -f $source_conventions_glob "$destination_dir/.claude/"
-cp -f "$source_script" "$destination_dir/.claude/telos.sh"
-chmod +x "$destination_dir/.claude/telos.sh"
+rm -f "$destination_dir/.claude/telos-conventions"*.md "$destination_dir/.claude/telos-lint.sh" "$destination_dir/.claude/telos.sh" "$destination_dir/.claude/telos/telos-conventions"*.md
+cp -f $source_conventions_glob "$destination_dir/.claude/telos/"
+cp -f "$source_script" "$destination_dir/.claude/telos/telos.sh"
+chmod +x "$destination_dir/.claude/telos/telos.sh"
 cp -f "$source_claude_file" "$destination_dir/CLAUDE.md"
 rm -f "$destination_dir/.claude/commands"/telos-*.md
 cp -f "$source_commands_dir"/*.md "$destination_dir/.claude/commands/"

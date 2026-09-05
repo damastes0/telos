@@ -3,9 +3,9 @@ description: Define a new task via guided interview — clarify the problem, que
 argument-hint: [task idea]
 ---
 
-Shared conventions — core (storage, tooling, naming, filing): @.claude/telos-conventions.md
-Shared conventions — task files, plans & capabilities: @.claude/telos-conventions-tasks.md
-Shared conventions — the release plan: @.claude/telos-conventions-release.md
+Shared conventions — core (storage, tooling, naming, filing): @.claude/telos/telos-conventions.md
+Shared conventions — task files, plans & capabilities: @.claude/telos/telos-conventions-tasks.md
+Shared conventions — the release plan: @.claude/telos/telos-conventions-release.md
 
 # Task Definition Workflow (`/telos-task-create`)
 

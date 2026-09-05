@@ -3,7 +3,7 @@ description: Capture a raw idea into spec/ideas.md — condensed to one line and
 argument-hint: [idea]
 ---
 
-Shared conventions — core (storage, tooling, naming, filing): @.claude/telos-conventions.md
+Shared conventions — core (storage, tooling, naming, filing): @.claude/telos/telos-conventions.md
 
 # Idea Capture (`/telos-idea`)
 

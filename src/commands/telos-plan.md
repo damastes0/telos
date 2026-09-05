@@ -3,9 +3,9 @@ description: Triage the whole open-task board — distribute spec/tasks/ into ri
 argument-hint: [constraints/notes]
 ---
 
-Shared conventions — core (storage, tooling, naming, filing): @.claude/telos-conventions.md
-Shared conventions — the release plan: @.claude/telos-conventions-release.md
-Shared conventions — milestone plan format: @.claude/telos-conventions-plan.md
+Shared conventions — core (storage, tooling, naming, filing): @.claude/telos/telos-conventions.md
+Shared conventions — the release plan: @.claude/telos/telos-conventions-release.md
+Shared conventions — milestone plan format: @.claude/telos/telos-conventions-plan.md
 
 # Milestone Planning Workflow (`/telos-plan`)
 
@@ -27,7 +27,7 @@ plan the whole open board.
 
 ### 1. Survey the board
 
-- **Start with `.claude/telos.sh board`** — one call for every open task's
+- **Start with `.claude/telos/telos.sh board`** — one call for every open task's
   priority, title, and dependencies, plus the planned milestones and their step
   counts. That is the whole survey for grouping purposes; reading twenty
   `detail.md` files to recover twenty titles is exactly what it replaces.
