@@ -3,7 +3,10 @@ description: Add tasks to an existing milestone — resolve dependencies, verify
 argument-hint: <version> <task-name> [task-name ...]
 ---
 
-Shared conventions (storage, naming, priorities, type prefixes): @.claude/telos-conventions.md
+Shared conventions — core (storage, tooling, naming, filing): @.claude/telos-conventions.md
+Shared conventions — task files, plans & capabilities: @.claude/telos-conventions-tasks.md
+Shared conventions — the release plan: @.claude/telos-conventions-release.md
+Shared conventions — milestone plan format: @.claude/telos-conventions-plan.md
 
 # Milestone Update Workflow (`/telos-milestone-update`)
 
@@ -27,7 +30,7 @@ which to add.
 - The version must match an existing `spec/milestones/<version>/` directory —
   unknown version → show what exists and ask. Never create a milestone here;
   that's `/telos-milestone-create`.
-- **Misconfiguration check**: **run `.claude/telos-lint.sh` and read its
+- **Misconfiguration check**: **run `.claude/telos.sh lint` and read its
   output** — it is the detection half of the **version-sanity rules** in the
   shared conventions, and it also catches the board problems an addition would
   drag in (a duplicate task handle, a task with no `detail.md`). On any
@@ -165,7 +168,7 @@ reviews and commits the moves themselves.
 - **The merge proves itself**: coverage is re-checked both ways after every
   addition; a criterion with no step, or a step serving none, stops the update.
 - **Detection is the linter's job**: version sanity and board consistency come
-  from `.claude/telos-lint.sh`, not from comparing names by eye.
+  from `.claude/telos.sh lint`, not from comparing names by eye.
 - **One merged plan, optimized for implementation**: additions are merged from
   the task's own implementation plan and may reorder the unticked remainder so
   foundations come first and later steps stand on finished code; completed

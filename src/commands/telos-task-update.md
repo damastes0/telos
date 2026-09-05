@@ -3,7 +3,9 @@ description: Update an existing task — re-read its spec, fold in a described c
 argument-hint: <task-name> <what changed>
 ---
 
-Shared conventions (storage, naming, priorities, type prefixes): @.claude/telos-conventions.md
+Shared conventions — core (storage, tooling, naming, filing): @.claude/telos-conventions.md
+Shared conventions — task files, plans & capabilities: @.claude/telos-conventions-tasks.md
+Shared conventions — milestone plan format: @.claude/telos-conventions-plan.md
 
 # Task Update Workflow (`/telos-task-update`)
 

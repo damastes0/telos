@@ -3,7 +3,9 @@ description: Implement a planned milestone — pick the milestone (or one task i
 argument-hint: [version] [task-name]
 ---
 
-Shared conventions (storage, naming, priorities, type prefixes): @.claude/telos-conventions.md
+Shared conventions — core (storage, tooling, naming, filing): @.claude/telos-conventions.md
+Shared conventions — milestone plan format: @.claude/telos-conventions-plan.md
+Shared conventions — checkpoints & verification: @.claude/telos-conventions-apply.md
 
 # Milestone Implementation Workflow (`/telos-milestone-apply`)
 
@@ -15,8 +17,9 @@ each finishes, and leave the directory where it is — closing and archiving is
 Input: `$ARGUMENTS`
 
 - **No arguments** → the next milestone per the shared next-work rule: the
-  lowest-version directory under `spec/milestones/`. None planned → say so and
-  point at `/telos-milestone-create`.
+  lowest-version directory under `spec/milestones/`. `.claude/telos.sh next`
+  answers this in one call, including any open P1 that preempts it. None
+  planned → say so and point at `/telos-milestone-create`.
 - **One argument** (`<version>`) → that milestone. Unknown version → list what
   exists under `spec/milestones/` and ask.
 - **Two arguments** (`<version> <task-name>`) → implement just that task
@@ -27,10 +30,26 @@ Input: `$ARGUMENTS`
 
 ### 1. Load the milestone
 
-Read `plan.md` and every task's `detail.md` (and `design.md` where present).
-Note which steps are already ticked — only unticked, unblocked steps are work.
-Nothing unticked left → say the milestone looks complete and suggest
+Read `plan.md` — it is the script, and it already contains the merged steps.
+Note which are ticked; only unticked, unblocked steps are work. Nothing
+unticked left → say the milestone looks complete and suggest
 `/telos-milestone-done`.
+
+Then read **only what the scoped steps need**:
+
+- the `detail.md` of each task those steps serve — its acceptance criteria are
+  what you tick as they come true;
+- a task's `design.md` **only when a step points into it** for a decision the
+  plan doesn't carry (an architecture note, a rejected alternative).
+
+Do not pre-read every task's `design.md`. The milestone plan is *defined* as
+the merge of those implementation plans, so reading them back is re-reading the
+same steps in a worse form — un-interleaved, un-deduplicated, and stale
+wherever the merge reordered them. A six-task milestone is seven files this
+way, not thirteen.
+
+`.claude/telos.sh board` gives the milestone's task list and step counts in one
+call if you only need the shape before choosing scope.
 
 ### 2. Choose scope (the gate)
 
@@ -141,6 +160,9 @@ is ticked. Remind that the user reviews and commits.
   gets its task's spec and its step verbatim and invents no scope.
 - **Tick in place**: progress is recorded only as checkboxes in `plan.md` and
   status updates in the task files — never by moving directories.
+- **Read the plan, not its sources**: `plan.md` is the merged script; a task's
+  `design.md` is opened only when a step points into it. Re-reading every task
+  plan duplicates what the merge already did.
 - **Iterate narrow, verify once**: per-step checks are the narrow ones the
   plan names; the project's full checks run once, at step 4.
 - **The baseline says what is yours**: red checks are triaged against the

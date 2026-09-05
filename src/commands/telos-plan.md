@@ -3,7 +3,9 @@ description: Triage the whole open-task board — distribute spec/tasks/ into ri
 argument-hint: [constraints/notes]
 ---
 
-Shared conventions (storage, naming, priorities, type prefixes): @.claude/telos-conventions.md
+Shared conventions — core (storage, tooling, naming, filing): @.claude/telos-conventions.md
+Shared conventions — the release plan: @.claude/telos-conventions-release.md
+Shared conventions — milestone plan format: @.claude/telos-conventions-plan.md
 
 # Milestone Planning Workflow (`/telos-plan`)
 
@@ -25,8 +27,15 @@ plan the whole open board.
 
 ### 1. Survey the board
 
-- List every task directory in `spec/tasks/` and read each `detail.md` (and
-  `design.md` where present).
+- **Start with `.claude/telos.sh board`** — one call for every open task's
+  priority, title, and dependencies, plus the planned milestones and their step
+  counts. That is the whole survey for grouping purposes; reading twenty
+  `detail.md` files to recover twenty titles is exactly what it replaces.
+- Read the `detail.md` of the tasks whose **grouping is actually in question** —
+  where the one-line title doesn't settle which release it belongs to, or where
+  a dependency looks wrong. `telos.sh show <task>` gives criteria and
+  dependencies without the problem prose. A task whose placement is obvious
+  from the board line needs no read.
 - Read every existing `spec/milestones/<version>/` — its `plan.md` and tasks —
   additions are judged against what's already planned, not in isolation.
 - Read `spec/release-plan.md` if one exists: this run replaces it, so its

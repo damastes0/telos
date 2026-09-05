@@ -3,7 +3,9 @@ description: Implement one task directly from spec/tasks/ without assigning it t
 argument-hint: [task-name]
 ---
 
-Shared conventions (storage, naming, priorities, type prefixes): @.claude/telos-conventions.md
+Shared conventions — core (storage, tooling, naming, filing): @.claude/telos-conventions.md
+Shared conventions — task files, plans & capabilities: @.claude/telos-conventions-tasks.md
+Shared conventions — checkpoints & verification: @.claude/telos-conventions-apply.md
 
 # Ad-hoc Task Implementation Workflow (`/telos-task-apply`)
 
@@ -24,7 +26,8 @@ The implementation itself follows the **same rules as an individual task in
 Input: `$ARGUMENTS`
 
 - **No arguments** → the next open task by the shared next-work rule (priority
-  order in `spec/tasks/`, security/data-integrity first within a tier). If any
+  order in `spec/tasks/`, security/data-integrity first within a tier);
+  `.claude/telos.sh next` answers it in one call. If any
   milestone is planned under `spec/milestones/`, say so and point at
   `/telos-milestone-apply` / `/telos-plan` — milestone-first is preferred —
   before proceeding on the user's confirmation.

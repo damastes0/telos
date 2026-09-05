@@ -3,7 +3,8 @@ description: Close a milestone — verify every task in it is truly complete, pr
 argument-hint: <version>
 ---
 
-Shared conventions (storage, naming, priorities, type prefixes): @.claude/telos-conventions.md
+Shared conventions — core (storage, tooling, naming, filing): @.claude/telos-conventions.md
+Shared conventions — task files, plans & capabilities: @.claude/telos-conventions-tasks.md
 
 # Milestone Completion Workflow (`/telos-milestone-done`)
 

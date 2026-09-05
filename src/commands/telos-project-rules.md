@@ -11,8 +11,7 @@ stack, the commands, and the rules that keep the codebase healthy.
 Input: `$ARGUMENTS` — anything the user already wants to state (stack notes, rules,
 commands), in any shape, possibly empty.
 
-Shared conventions for all `/telos-*` commands:
-@.claude/telos-conventions.md
+Shared conventions — core (storage, tooling, naming, filing): @.claude/telos-conventions.md
 
 **Mode selection:**
 - `.claude/rules/project.md` missing or containing only frontmatter → **fill mode**: run

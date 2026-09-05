@@ -11,7 +11,8 @@ This project uses the telos workflow for task organization — work is defined a
 
 Flow: define tasks (/telos-task-create) → order them into releases (/telos-plan, writing `spec/release-plan.md`) → assemble the first one (/telos-milestone-create, no arguments) → implement it (/telos-milestone-apply, ticking plan.md steps) → close and release (/telos-milestone-done, which promotes verified criteria into `spec/capabilities/`). New work should enter through a task spec, not ad-hoc coding.
 
-The mechanical conventions — task naming, slug uniqueness, milestone version sanity against git tags, required plan blocks — are checked by `.claude/telos-lint.sh`, not re-derived by hand. Run it when the board looks inconsistent.
+`.claude/telos.sh` answers the mechanical questions about the board in one call each, instead of a read per task — prefer it over opening directories by hand:
+`next` (what to work on), `board` (every open task and planned milestone, one line each), `show <task>` (criteria, deps, step count), `version` (next free semver), `lint` (naming, slug uniqueness, version sanity against git tags, required plan blocks). Read the files themselves when you need content — a problem statement, a plan step's detail — not when you need the shape of the board.
 
 Ad-hoc path (not preferred, for small or never-versioned projects and quick fixes): implement one task straight from `spec/tasks/` with /telos-milestone-apply's rules via /telos-task-apply, then close it on its own with /telos-task-done (moves it to `spec/done/tasks/`).
 

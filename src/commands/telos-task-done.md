@@ -3,7 +3,8 @@ description: Close a single ad-hoc task — verify every acceptance criterion is
 argument-hint: <task-name>
 ---
 
-Shared conventions (storage, naming, priorities, type prefixes): @.claude/telos-conventions.md
+Shared conventions — core (storage, tooling, naming, filing): @.claude/telos-conventions.md
+Shared conventions — task files, plans & capabilities: @.claude/telos-conventions-tasks.md
 
 # Ad-hoc Task Completion Workflow (`/telos-task-done`)
 
