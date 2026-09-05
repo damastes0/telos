@@ -230,12 +230,18 @@ The task isn't done being defined until the work is broken down. Following the
 `## Implementation plan` section to the task's `design.md`:
 
 - Split the chosen approach into **small steps** — one focused change plus its
-  tests each, finishable in one sitting. Anything bigger is two steps.
+  check each, finishable in one sitting. Anything bigger is two steps.
 - Order them so foundations come first: types, schema/storage, helpers, then
   the code that uses them, then wiring and UI. Each step should leave the
   project working.
 - Every step is a `- [ ]` checkbox naming the files/modules it touches, the
-  tests that prove it, and which acceptance criterion it advances.
+  check that proves it, and which acceptance criterion it advances. Follow
+  *Cheapest proof per step*, *Intent, not transcribed file state* and *Repeated
+  edits name a search* in the shared conventions: the named check is the
+  *narrowest* one that fails if the step is wrong (full suites run once at the
+  end of an apply run, not per step); a step points at the seam and the search
+  that finds it rather than quoting line numbers that will have moved by the
+  time anyone implements it.
 - Mark a step that depends on another task with that task's `<TYPE>-slug`
   handle ("blocked by: FEAT-file-storage") — the milestone plan uses those to
   order and interleave.

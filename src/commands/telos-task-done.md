@@ -33,8 +33,10 @@ optional). **Required** — if empty, list `spec/tasks/` and ask which to close.
 - **Acceptance criteria**: every criterion in `detail.md`/`design.md` is checked
   **and** demonstrably true in the code — verify the behavior or artifact
   exists, not just the box.
-- **No test runs here**: this command never runs the test suite. A green suite
-  is `/telos-task-apply`'s exit condition — it must already hold.
+- **No checks run here**: this command never runs the project's checks. No red
+  check that is the task's own is `/telos-task-apply`'s exit condition — it must
+  already hold. A check that run reported as pre-existing stays out of this
+  verdict; it is not this task's to fix.
 - **Status**: the task files reflect what actually shipped (boxes and statuses
   updated in place).
 
@@ -61,8 +63,9 @@ record; no separate log file is written.
 Look for a changelog file at the repo root (`CHANGELOG.md`, `CHANGELOG`, or
 whatever the project already uses — don't create one). If found, add a
 one-line entry for the task under the file's unreleased/next section,
-following its existing format. Stage it with the rest of the commit; never
-commit it yourself.
+following its existing format. If `/telos-task-apply` already added an entry
+for this task, amend that line instead of adding a second one. Stage it with
+the rest of the commit; never commit it yourself.
 
 → **Output**: changelog updated (or skipped — no changelog file in the repo)
 

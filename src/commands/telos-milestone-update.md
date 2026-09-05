@@ -100,7 +100,7 @@ unfinished update.
 2. Update `plan.md` — **merge, don't append**, keeping the **plan format**
    from the shared conventions. Take the addition's `## Implementation plan`
    steps from its `design.md` and fold them into the existing plan the same
-   way `/telos-milestone-create` step 6 builds one:
+   way `/telos-milestone-create` step 7 builds one:
    - slot each new step into the track its dependencies put it in — or open a
      new parallel track when the addition is independent of the existing work;
    - **reorder within the unticked remainder** so foundations the addition
@@ -117,8 +117,13 @@ unfinished update.
    at the gate and let the user decide (a follow-up task, or accepting the
    rework).
 3. Clarify open implementation decisions before writing, exactly as in
-   `/telos-milestone-create` step 6 — targeted multiple-choice questions,
+   `/telos-milestone-create` step 7 — targeted multiple-choice questions,
    recommendation first.
+4. **Refresh the recorded baseline.** The plan's baseline block was taken when
+   it was written; the additions arrive against today's tree. Re-run the
+   project's checks and update the block (commit and date included), noting any
+   that has gone red since — that is a finding for the report, not a step to
+   plan around. Nothing else in the plan changes because of it.
 
 → **Output**: tasks in the milestone directory, `plan.md` coherent again
 
@@ -126,9 +131,10 @@ unfinished update.
 
 Summarize: the milestone and version (unchanged), the tasks added (marking
 auto-added dependencies), how `plan.md` changed — including any existing
-unticked step that moved so it can build on the addition — and the **next step
-to work on** under the merged plan. Remind that the user reviews and commits the moves
-themselves.
+unticked step that moved so it can build on the addition — the refreshed
+baseline, naming any check that has gone red since the plan was written — and
+the **next step to work on** under the merged plan. Remind that the user
+reviews and commits the moves themselves.
 
 ## Ground rules
 

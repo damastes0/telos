@@ -1,5 +1,5 @@
 ---
-description: Implement one task directly from spec/tasks/ without assigning it to a milestone — the ad-hoc / quick-fix path; execute its implementation plan step by step (subagents where they help), pausing for review when the diff grows, tick criteria in place, verify against the project's tests
+description: Implement one task directly from spec/tasks/ without assigning it to a milestone — the ad-hoc / quick-fix path; execute its implementation plan step by step (subagents where they help), pausing for review when the diff grows, tick criteria in place, verify against the project's checks
 argument-hint: [task-name]
 ---
 
@@ -64,7 +64,8 @@ Work the plan **one step at a time, in order**. Per step:
    agents** rules in the shared conventions (independent steps in parallel, a
    large-exploration/small-diff step delegated; small or same-file steps stay
    in-line, dependent chains stay in one agent).
-3. Run the tests that step names, and tick its `- [ ]` box in `design.md`
+3. Run the narrow check that step names — the full ones run once, at step
+   4 — and tick its `- [ ]` box in `design.md`
    **in place**. Tick acceptance criteria in `detail.md` as they become true —
    never by moving the directory.
 
@@ -84,17 +85,41 @@ not improvised.
 
 ### 4. Verify
 
-Run the project's full test suite — determine how to run it from the project
-itself (`CLAUDE.md`, README, tooling config), never assume a command. Failures:
-fix and rerun until green — **this command does not end while any test is
-red**. A failure genuinely outside the task's scope (pre-existing, unrelated)
-is still fixed if trivial; otherwise report it as a blocker rather than
-expanding into it.
+Run the project's full checks **once**, after the scoped steps are done — the
+per-step ones during implementation are the narrow checks the task's plan
+names. Determine how to run both from the project itself (`CLAUDE.md`, README,
+tooling config), never assume a command.
 
-### 5. Report
+An ad-hoc task has no milestone `plan.md`, so it has no recorded baseline and
+the **ownership test** is the whole triage, per **Verification & pre-existing
+failures** in the shared conventions: what does the failure touch, and is that
+file in your diff? A failure whose path does not intersect the diff is not
+yours — report it rather than investigating it, and don't stash-and-rerun to
+reconstruct the baseline the task never had. Note in the report which checks
+you found already red, so the next run does not rediscover them.
 
-Summarize: which steps were ticked (and by which agent, when delegated), test
-results, any acceptance criteria still unmet, and the next step — `/telos-task-done <task-name>` once every criterion
+A failure that is yours: fix and rerun until green — **this command does not
+end while a check that is yours is red**. One genuinely outside the task's
+scope is still fixed if trivial, but reported separately and never ticked as a
+step; otherwise report it as a blocker rather than expanding into it.
+
+### 5. Update the changelog (if the project keeps one)
+
+Look for a changelog file at the repo root (`CHANGELOG.md`, `CHANGELOG`, or
+whatever the project already uses — don't create one). If found, add a
+one-line entry for the change under the file's unreleased/next section,
+following its existing format. Leave it for the user to commit with the rest
+of the diff. This is the same entry `/telos-task-done` would write, so that
+command amends it rather than adding a second one.
+
+→ **Output**: changelog updated (or skipped — no changelog file in the repo)
+
+### 6. Report
+
+Summarize: which steps were ticked (and by which agent, when delegated), check
+results — naming any found red that the ownership test put outside this task —
+whether the changelog was updated, any acceptance criteria still unmet, and the
+next step — `/telos-task-done <task-name>` once every criterion
 is met and demonstrably true. Remind that the user reviews and commits.
 
 ## Ground rules
@@ -111,9 +136,17 @@ is met and demonstrably true. Remind that the user reviews and commits.
   the task spec and its step verbatim and invents no scope.
 - **Tick in place**: progress is recorded only as checkboxes and status updates
   in the task files — never by moving the directory.
-- **Tests are part of done**: nothing reported finished with a red suite, and
-  the command never ends on one — `/telos-task-done` trusts this and does not
-  rerun tests.
+- **Iterate narrow, verify once**: per-step checks are the narrow ones the
+  plan names; the project's full checks run once, at step 4.
+- **The ownership test says what is yours**: a red check whose failing path
+  does not intersect the diff is pre-existing — reported, not adopted, and a
+  trivial fix for one is reported apart from the task's steps, never ticked as
+  one.
+- **Checks are part of done**: nothing reported finished over a red check that
+  is yours, and the command never ends on one — `/telos-task-done` trusts this
+  and does not rerun them.
+- **Changelog is opt-in, never invented**: an entry is added only when the
+  project already has a changelog file; the file is never created here.
 - **Never commit**: edit files, tick boxes, then stop — the user commits.
 - **Never close**: archiving the task to `spec/done/tasks/` is
   `/telos-task-done`'s job.

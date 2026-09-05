@@ -136,7 +136,7 @@ options (recommendation first), and anything notable per the guard protocol.
 4. **If the task lives in `spec/milestones/<version>/`, fix that plan in the
    same pass** — a milestone plan that still scripts the old design is a
    broken plan, not a follow-up. Re-merge this task's rewritten steps into
-   `plan.md` exactly as `/telos-milestone-create` step 6 merges them
+   `plan.md` exactly as `/telos-milestone-create` step 7 merges them
    (interleaved, foundations first, seams shared, each step keeping its
    `<TYPE>-slug` handle), touching only unticked steps:
    - already-ticked steps are frozen — if the change invalidates completed

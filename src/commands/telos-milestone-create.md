@@ -1,5 +1,5 @@
 ---
-description: Assemble the next product version from named tasks — resolve dependencies, derive the semver bump, confirm scope, create spec/milestones/<version>/ with the tasks and one combined plan.md merged from their implementation plans
+description: Assemble the next product version from named tasks — resolve dependencies, derive the semver bump, confirm scope, create spec/milestones/<version>/ with the tasks and one combined plan.md merged from their implementation plans, opening with the project's recorded check baseline
 argument-hint: <task-name> [task-name ...]
 ---
 
@@ -56,7 +56,7 @@ reason.
 - **Misconfiguration check** — while scanning, verify the sources agree per
   the **version-sanity rules** in the shared conventions; on any collision,
   stop and ask, offering the remedies listed there.
-- The new milestone stacks on top of that baseline — it must be **strictly
+- The new milestone stacks on top of that version — it must be **strictly
   higher** than every existing milestone directory and tag, so two planned
   milestones can never share or reorder versions.
 - Bump by the *most significant* change in the task set:
@@ -67,8 +67,9 @@ reason.
   - Anything that breaks downstream users — removed/renamed public API or
     config, changed template/handler contracts, migrations that require manual
     action in stamped apps → **major**.
-- State the derivation explicitly: baseline (and which source set it — a
-  planned milestone directory or a tag), the task(s) that set the bump level,
+- State the derivation explicitly: the version it builds on (and which source
+  set it — a planned milestone directory or a tag), the task(s) that set the
+  bump level,
   and the resulting version. Type prefixes are a hint, not proof — a `REF-`
   that changes a public seam is still breaking; say so when you see it.
 - **Propose the version to the user** — it is a proposal until the step-4
@@ -92,7 +93,26 @@ confirm again.
 
 → **Output**: user-approved version + task list
 
-### 5. Create the milestone
+### 5. Record the baseline
+
+Establish where the project actually stands, before anything moves — so the
+commit you record still describes the tree you measured. Identify the project's
+checks from its own instructions or tooling config (never assume a command),
+run them, and note the result. One the project marks expensive or
+local-run-only is recorded as *not run* rather than guessed at.
+
+Step 7 carries the result into `plan.md` as the **recorded baseline** block
+defined in the shared conventions: which checks, at which commit, green or red,
+with a one-line cause for anything already failing. If one is red, say so in
+the report at step 8 and offer to file it as its own task — a milestone never
+inherits an unrelated repair as a hidden prerequisite.
+
+This is the block `/telos-milestone-apply` reads to answer "is this failure
+mine?" without stashing the work and re-running a suite to find out.
+
+→ **Output**: the project's check results, ready for the plan
+
+### 6. Create the milestone
 
 1. Create `spec/milestones/<version>/`.
 2. `git mv` every task directory from `spec/tasks/` into it (names unchanged —
@@ -100,7 +120,7 @@ confirm again.
 
 → **Output**: `spec/milestones/<version>/` populated
 
-### 6. Plan the implementation (`plan.md`)
+### 7. Plan the implementation (`plan.md`)
 
 Write `spec/milestones/<version>/plan.md` following the **plan format** in the
 shared conventions — parallel tracks grouped by dependency, `- [ ]` checklist
@@ -135,17 +155,20 @@ steps tied to acceptance criteria, merged seams. In addition:
   round of answers usually suffices. Don't ask what the code, the rules files,
   or the task specs already decide.
 - End the plan with the milestone's **definition of done**: all task acceptance
-  criteria met and ticked in place, the project's test suite green (if one is
-  defined — how to run it comes from the project's instructions or tooling
+  criteria met and ticked in place, the project's checks green (if any are
+  defined — how to run them comes from the project's instructions or tooling
   config), and the milestone closed via `/telos-milestone-done` — tasks never
-  leave the milestone directory individually.
+  leave the milestone directory individually. A check the baseline records as
+  already red is **excluded** by name, with its cause — a milestone's
+  definition of done never silently includes an unrelated repair.
 
 → **Output**: `plan.md` in the milestone directory
 
-### 7. Report
+### 8. Report
 
 Summarize: the version, the tasks in it (marking which were auto-added), where
-the plan lives, how the tasks' own plans were reordered or fused in the merge,
+the plan lives, the recorded baseline (naming any check that was already red,
+or not run), how the tasks' own plans were reordered or fused in the merge,
 and the **first step to start on** — one per track when tracks can run in
 parallel. Point at `/telos-milestone-apply` to execute it. Remind that the user reviews and commits the moves
 themselves.

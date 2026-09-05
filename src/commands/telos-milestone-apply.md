@@ -57,7 +57,8 @@ The plan's order is the order. Per step:
    small diff is delegated; small steps, same-file steps, and dependent chains
    stay in-line or in one agent so each step sees the previous one's code.
    A step marked "blocked by" waits for the step it names.
-3. Run the tests that step names, tick its `- [ ]` box in `plan.md` **in
+3. Run the narrow check that step names — the full ones run once, at step
+   4 — then tick its `- [ ]` box in `plan.md` **in
    place**, and tick the acceptance criteria its task's `detail.md` now
    satisfies. A task is complete when all its steps are ticked — the directory
    never moves.
@@ -76,18 +77,42 @@ never re-plan here.
 
 ### 4. Verify
 
-Run the project's full test suite once the scoped steps are done — determine how to
-run it from the project itself (`CLAUDE.md`, README, tooling config), never
-assume a command — green is part of done. Failures: fix and rerun until the suite is green — **this
-command does not end while any test is red**. A failure genuinely outside the
-scoped plan steps (pre-existing, unrelated) is still fixed if trivial;
-otherwise report it explicitly as a blocker rather than expanding into it —
-but never tick a step or report the scope done over a red suite.
+Run the project's full checks **once**, after the scoped steps are done — the
+per-step ones during implementation are the narrow checks the plan names.
+Determine how to run both from the project itself (`CLAUDE.md`, README, tooling
+config), never assume a command — green is part of done.
 
-### 5. Report
+Triage a red check per **Verification & pre-existing failures** in the shared
+conventions — the plan's recorded baseline first, then the ownership test —
+before spending anything on investigation. A `plan.md` with no baseline block
+(one written before they existed) falls back to the ownership test alone; say
+so in the report.
+
+A failure that is yours: fix and rerun until green — **this command does not
+end while a check that is yours is red**. One genuinely outside the scoped
+steps is still fixed if trivial, but reported separately from the plan's steps
+and never ticked as one; otherwise report it as a blocker rather than expanding
+into it. Never tick a step or report the scope done over a red check that
+triage left as yours.
+
+### 5. Update the changelog (if the project keeps one)
+
+Look for a changelog file at the repo root (`CHANGELOG.md`, `CHANGELOG`, or
+whatever the project already uses — don't create one). If found, add an entry
+for what the scoped steps changed — one line per task — under the file's
+unreleased/next section, following its existing format and section
+conventions. Leave it for the user to commit with the rest of the diff.
+`/telos-milestone-done` folds these lines into the `<version>` section at
+release rather than writing them again.
+
+→ **Output**: changelog updated (or skipped — no changelog file in the repo)
+
+### 6. Report
 
 Summarize: which steps/tasks were implemented (and by which agent, when
-parallel), test results, what remains unticked in the milestone, and the next
+parallel), check results — naming any red one the baseline accounts for, and
+any red since the baseline — whether the changelog was updated, what remains
+unticked in the milestone, and the next
 step — the next unticked plan step, or `/telos-milestone-done` if everything
 is ticked. Remind that the user reviews and commits.
 
@@ -105,9 +130,17 @@ is ticked. Remind that the user reviews and commits.
   gets its task's spec and its step verbatim and invents no scope.
 - **Tick in place**: progress is recorded only as checkboxes in `plan.md` and
   status updates in the task files — never by moving directories.
-- **Tests are part of done**: no step reported finished with a red suite, and
-  the command never ends on one — `/telos-milestone-done` trusts this and does
-  not rerun tests.
+- **Iterate narrow, verify once**: per-step checks are the narrow ones the
+  plan names; the project's full checks run once, at step 4.
+- **The baseline says what is yours**: red checks are triaged against the
+  recorded baseline and the ownership test before being investigated —
+  pre-existing failures are reported, not adopted, and a trivial fix for one is
+  reported apart from the plan's steps, never ticked as one.
+- **Checks are part of done**: no step reported finished over a red check that
+  is yours, and the command never ends on one — `/telos-milestone-done` trusts
+  this and does not rerun them.
+- **Changelog is opt-in, never invented**: an entry is added only when the
+  project already has a changelog file; the file is never created here.
 - **Never commit**: edit files, tick boxes, then stop — the user commits.
 - **Never close**: archiving the milestone is `/telos-milestone-done`'s job.
 

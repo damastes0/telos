@@ -69,13 +69,27 @@ Directory name **is** the task line: `P<prio>-<TYPE>-<slug>/`
 Every task filed by `/telos-task-create` ends with its implementation plan,
 under `## Implementation plan` in `design.md`:
 
-- **Small steps**: one focused change plus its tests per step, finishable in
+- **Small steps**: one focused change plus its check per step, finishable in
   one sitting. A step nobody could finish in one go is two steps.
 - **Ordered**: foundation pieces (types, storage, helpers) before the code
   that uses them, so each step builds on finished ones.
 - **Checklist**: `- [ ]` per step, ticked in place as it is implemented.
-- **Detailed**: each step names the files/modules it touches, the tests that
-  prove it, and which acceptance criterion it advances.
+- **Detailed**: each step names the files/modules it touches, the check that
+  proves it (see below), and which acceptance criterion it advances.
+- **Cheapest proof per step**: a step names the *narrowest* check that fails if
+  the step is wrong — one test, one test file, one linted module. Full suites
+  run once at the end of an apply run, not per step. A step whose only named
+  check is a whole-suite run is under-specified; the project's own instructions
+  say how to run both.
+- **Intent, not transcribed file state**: line numbers, column positions, and
+  quoted snippets rot between planning and execution. Name the *seam* and how
+  to find it (the search that locates it), not what line it currently sits on.
+  If a fact matters and one command settles it, name the command instead of
+  asserting the answer — a wrong assertion in a plan costs more than a lookup.
+- **Repeated edits name a search**: a step applying one edit across N files
+  names the search that finds them plus the expected count, never N file:line
+  pairs. A different count means the plan is stale — that is a stop, not a
+  judgement call.
 - A task with one obvious change says so in one line — no manufactured phases.
 
 These steps are the raw material a milestone plan merges (see plan format);
@@ -89,7 +103,10 @@ beyond what a user can read in one sitting. Pause when, since the last review,
 any of these is true:
 
 - more than ~5 files touched or ~300 lines changed;
-- 3 plan steps ticked;
+- 3 plan steps ticked — counting steps that carried a **decision**. Mechanical,
+  independently checked steps (the same one-line edit repeated across files, a
+  documentation sentence) don't count toward this trigger: it exists to cap
+  unreviewed judgement, not unreviewed lines;
 - a track finished, or the next step rests on a decision the finished steps
   just invalidated;
 - the step touched auth, security, data migrations, or deleted anything.
@@ -117,6 +134,41 @@ or when that step is the one you are about to reconsider. An agent gets the
 task's `detail.md`/`design.md` and its step verbatim, and invents no scope —
 the plan is still the script. Dependent chains stay in a single agent (or
 in-line) so each step sees the previous one's code.
+
+## Verification & pre-existing failures (apply commands)
+
+An apply run verifies against the plan's **recorded baseline**, not against a
+blank slate. How to run the project's full checks and its narrow ones comes
+from the project's own instructions — never assumed, and never hardcoded here.
+
+- **Iterate narrow, verify once.** Per-step checks are the narrow ones the
+  plan names. The project's full checks run once, when the scoped steps are
+  done. Running a full suite to prove a one-line step is the default failure
+  mode here.
+- **Triage before investigating.** On a red check, take these in order and
+  stop at the first that answers:
+  1. **Recorded baseline** — a check it already records as failing, for the
+     cause it records, is reported, not investigated.
+  2. **Ownership test** — what does the failure touch, and is that file in
+     your diff? A failure whose path does not intersect the diff is not
+     yours: report it and move on. This is the whole triage when there is no
+     baseline (an ad-hoc task, or a plan written before baselines existed).
+  3. Otherwise it is yours — fix it.
+- **Archaeology needs a reason.** Reconstructing a baseline (stashing the work
+  and re-running a suite) is warranted only when the failing path *does*
+  intersect the diff and its cause is still unclear. It is never the first
+  move — and a missing baseline is not a reason to reconstruct one, it is a
+  reason to report what you found red.
+- **Baselines go stale.** The block records a commit and a date. If `HEAD` has
+  moved past it, a check that is red now but green in the baseline is reported
+  as *red since baseline, cause unknown* — never claimed as pre-existing.
+- **Out-of-plan fixes stay out of the plan.** A pre-existing failure that is
+  genuinely trivial may be fixed, but it is reported separately from the
+  scoped steps, never ticked as one, and never quietly folded into the
+  milestone's diff — the user decides whether it is its own task or its own
+  commit.
+- **A red check stops the run.** No step is ticked and no scope is reported
+  done over a red check that triage left as yours.
 
 ## Filing rules
 
@@ -184,9 +236,36 @@ plan follows these rules:
   task; the task is complete when all its substeps are ticked). A task that
   turns out to be several deliverables goes back through `/telos-task-create`
   instead.
-- **Detailed steps**: each step names the files/modules touched, the tests
-  that prove it, and which task's acceptance criteria it satisfies — pointing
+- **Detailed steps**: each step names the files/modules touched, the check
+  that proves it, and which task's acceptance criteria it satisfies — pointing
   at the task's `detail.md`/`design.md` for the full criteria instead of
-  duplicating them.
+  duplicating them. *Cheapest proof per step*, *Intent, not transcribed file
+  state* and *Repeated edits name a search* from **Task implementation plan**
+  apply to merged steps unchanged: per-step checks are narrow, full suites run
+  once at the end.
 - **Merged seams**: when two tasks touch the same file/seam, that seam is
   planned once, noting every task it serves.
+- **Recorded baseline**: the plan opens with the baseline recorded when it was
+  written (see below). An apply run compares against it instead of
+  rediscovering what was already broken.
+
+### Recorded baseline (`plan.md`)
+
+Every `plan.md` carries, near the top, the state of the project's checks at
+the moment the plan was written — which were run, at which commit, and the
+result, with a one-line cause for any that were already failing:
+
+```markdown
+## Baseline (commit <sha>, <date>)
+
+`<check A>` ✅ · `<check B>` ✅ · `<check C>` ❌ pre-existing — <one-line cause>.
+Not caused by this milestone; a step here is not expected to fix it.
+```
+
+The checks are whatever the project's own instructions name — this file never
+hardcodes commands. One that is expensive or explicitly local-run-only is
+recorded as *not run* rather than guessed at.
+
+This is what makes "is this failure mine?" answerable without an archaeology
+run, and it stops a milestone's definition of done from silently demanding an
+unrelated repair.

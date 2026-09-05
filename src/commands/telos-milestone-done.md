@@ -34,9 +34,12 @@ reality:
 - **Acceptance criteria**: every criterion in every task's
   `detail.md`/`design.md` is checked **and** demonstrably true in the code —
   verify the behavior or artifact exists, not just the box.
-- **No test runs here**: this command never runs the test suite. A green
-  suite is `/telos-milestone-apply`'s exit condition — it must already hold before plan
-  steps were ticked. Completeness is judged from `plan.md` and the task files.
+- **No checks run here**: this command never runs the project's checks. No red
+  check the plan's recorded baseline does not already account for is
+  `/telos-milestone-apply`'s exit condition — it must already hold before plan
+  steps were ticked. A check the baseline records as red does **not** block the
+  close; the definition of done excluded it by name. Completeness is judged
+  from `plan.md` and the task files.
 - **Status**: each task's `detail.md`/`design.md` reflects what actually
   shipped (statuses and boxes updated in place).
 
@@ -65,8 +68,10 @@ Look for a changelog file at the repo root (`CHANGELOG.md`, `CHANGELOG`, or
 whatever casing/extension the project already uses — don't create one if
 none exists). If found, add an entry for `<version>` summarizing what shipped
 — one line per task, drawn from the milestone's `plan.md`/task titles —
-following the file's existing format and section conventions. Stage it with
-the rest of the release commit; never commit it yourself.
+following the file's existing format and section conventions. Entries the
+apply runs already left under unreleased/next are moved into that section, not
+repeated below it. Stage it with the rest of the release commit; never commit
+it yourself.
 
 → **Output**: changelog updated (or skipped — no changelog file in the repo)
 
