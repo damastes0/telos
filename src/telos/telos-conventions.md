@@ -10,7 +10,7 @@ command loads rules it cannot use. Each convention still has exactly one home:
 
 | File | Covers |
 |---|---|
-| `telos-conventions.md` (this file) | storage, tooling, naming, next-work rule, filing |
+| `telos-conventions.md` (this file) | storage, tooling, delegation, naming, next-work rule, filing |
 | `telos-conventions-tasks.md` | task files, assumptions, task implementation plans, capability specs |
 | `telos-conventions-release.md` | the release plan `/telos-plan` writes and `/telos-milestone-create` consumes |
 | `telos-conventions-plan.md` | dependency closure, version sanity, milestone `plan.md` format, baseline, coverage |
@@ -62,6 +62,45 @@ the one task you are about to implement is not.
 It reports; it never edits. A finding is presented to the user with the fix,
 per the rules above. If the script isn't installed, fall back to reading the
 files and say so.
+
+## Delegating to agents
+
+Telos commands read a lot. Delegation is how that reading stays out of the
+lead's context — but only when it actually pays. Before spawning anything:
+
+**Does `telos.sh` already answer it?** A script call costs nothing and cannot
+misread. Surveying the board, finding the next step, deriving a version, and
+checking the conventions are script questions, never agent questions.
+
+Then three rules:
+
+1. **Delegate retrieval and execution; never delegate a gate.** Every gate in
+   telos is a decision — the scope gate, the task confirmation, the close
+   verification, a principle exception. An agent supplies the **evidence**; the
+   lead reads it and decides. An agent that returns a verdict with no evidence
+   behind it is reporting a guess, and is treated as having found nothing.
+2. **Delegate when the output compresses.** Reading 8,000 tokens to return 200
+   pays for itself. Returning most of what was read cost a round trip and
+   bought nothing — do that in-line.
+3. **Match the tier to the judgement.** `telos-fact-checker` (haiku) finds,
+   quotes, and runs things. `telos-fast-worker` (sonnet) makes edits that are
+   already decided. Anything where being wrong is expensive stays with the
+   lead — and a lead never delegates to a model above its own tier, which buys
+   a fresh context window at a higher price and nothing else.
+
+**Never delegated**, regardless of size:
+
+- **Weighing alternatives against each other** — the three implementation
+  scenarios, the choice between two designs. Splitting that across agents
+  destroys the comparison that is the entire point.
+- **The milestone plan merge** — interleaving steps across tasks is the
+  judgement telos exists to apply.
+- **Any gate's verdict** (rule 1).
+- **A step you are about to reconsider** — delegating work you suspect is
+  wrong just gets it done faster.
+
+Where an agent is missing or not installed, the work runs in-line. Nothing in
+telos requires one; delegation is an optimization, never a dependency.
 
 ## Next-work rule (milestone-first)
 

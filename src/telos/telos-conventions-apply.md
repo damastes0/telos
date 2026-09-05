@@ -33,13 +33,31 @@ trivial ticks may pass them when the user has said to keep going.
 
 ## Step execution with agents (apply commands)
 
+The general rules — script before agent, evidence never verdicts, tier matched
+to judgement, and what is never delegated — are in **Delegating to agents**
+(core). What follows is what those mean at the level of a single plan step.
+
 Steps run in-line by default. Delegate a step to a subagent only when it
 genuinely helps:
 
 - independent steps in different tracks/files → one agent each, in parallel;
 - a step with large exploration but a small diff (find every call site, then
   change them) → the agent keeps that noise out of the main context;
-- a step that wants a specialist lens the available agent types actually offer.
+- a step that wants a specialist lens the available agent types actually offer;
+- a step whose **check produces long output** — a full suite, an integration
+  run — where `telos-fact-checker` runs it and returns pass/fail plus the
+  failing assertions, and the log never enters the lead's context. A single
+  fast unit test is cheaper run in-line than shipped to an agent.
+
+**Parallel tracks are the designed case.** `plan.md` groups independent work
+into named tracks precisely so it can run at once, and a step that needs
+another track's result says so with "blocked by". When the scoped work spans
+two or more tracks with no cross-blocks between them, running one
+`telos-fast-worker` per track is safe *by construction* — the tracks were built
+not to touch each other. Join the batch before the next review checkpoint, and
+report per track. If two tracks turn out to touch the same file, the plan's
+merged-seam rule was broken: stop and say so rather than letting two agents
+fight over it.
 
 Keep a step in-line when it is small, when it touches files an already-running
 agent is editing (two agents in one file is a self-inflicted merge conflict),

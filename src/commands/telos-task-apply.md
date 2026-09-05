@@ -100,7 +100,9 @@ not improvised.
 
 Run the project's full checks **once**, after the scoped steps are done — the
 per-step ones during implementation are the narrow checks the task's plan
-names. Determine how to run both from the project itself (`CLAUDE.md`, README,
+names. When a full run produces a long log, hand it to `telos-fact-checker` —
+"run this, report pass/fail per check and quote the failing assertions" — so
+triage works from a summary rather than the lead carrying the whole log. Determine how to run both from the project itself (`CLAUDE.md`, README,
 tooling config), never assume a command.
 
 An ad-hoc task has no milestone `plan.md`, so it has no recorded baseline and

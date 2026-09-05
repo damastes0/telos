@@ -33,7 +33,11 @@ optional). **Required** — if empty, list `spec/tasks/` and ask which to close.
 
 - **Acceptance criteria**: every criterion in `detail.md`/`design.md` is checked
   **and** demonstrably true in the code — verify the behavior or artifact
-  exists, not just the box.
+  exists, not just the box. One task's criteria rarely justify a subagent, but
+  if locating the evidence means sweeping many files, `telos-fact-checker` can
+  find and quote it. The verdict stays here either way: a criterion reported
+  met **with no quoted evidence is treated as not met**, per *Delegating to
+  agents* in the shared conventions.
 - **No checks run here**: this command never runs the project's checks. No red
   check that is the task's own is `/telos-task-apply`'s exit condition — it must
   already hold. A check that run reported as pre-existing stays out of this

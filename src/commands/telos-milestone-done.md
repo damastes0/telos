@@ -35,6 +35,20 @@ reality:
 - **Acceptance criteria**: every criterion in every task's
   `detail.md`/`design.md` is checked **and** demonstrably true in the code —
   verify the behavior or artifact exists, not just the box.
+
+  This is the heaviest read in telos and it fans out cleanly: the criteria are
+  independent of one another, each answer is a lookup, and each result is one
+  line. Run **one `telos-fact-checker` per task, in parallel**, each given that
+  task's criteria and asked, for every one, to return the code or test that
+  proves it — `file:line` or a test name — or `not found`.
+
+  **The agents supply evidence; this command supplies the verdict.** Per
+  *Delegating to agents* in the shared conventions, a gate is never delegated:
+  read what came back and judge it yourself. A criterion reported met **with no
+  quoted evidence is treated as not met** — a cheap model agreeing that
+  everything looks fine is exactly how "reality over checkboxes" would quietly
+  stop meaning anything. Spot-check anything whose evidence looks thin, and
+  anything touching auth, money, or data integrity, by reading it directly.
 - **No checks run here**: this command never runs the project's checks. No red
   check the plan's recorded baseline does not already account for is
   `/telos-milestone-apply`'s exit condition — it must already hold before plan
@@ -157,6 +171,9 @@ them is the user's job — suggest, never run.
   an explicit user decision, recorded, never a shortcut to a green close.
 - **Reality over checkboxes**: a ticked box without the behavior behind it is
   an incomplete task.
+- **Verification may be gathered by agents, never decided by them**: a
+  criterion is met when this command has seen the evidence, not when a subagent
+  said so. No evidence quoted → not met.
 - **Never commit or tag yourself**: move files, then stop — but always hand
   the user the concrete commit/tag commands so the release actually gets
   finished; the user reviews and runs them.

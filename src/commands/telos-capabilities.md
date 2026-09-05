@@ -86,6 +86,15 @@ Sources are not equal, and this ranking is the whole method:
 Never seed a requirement from a source that only *implies* it. If two sources
 disagree, that is a finding for the report, not something to average out.
 
+**Fan the reading out.** This is the most read-heavy command in telos, and the
+scoped areas are independent — run **one `telos-fact-checker` per capability
+area**, in parallel. Give each the ranking above and ask for candidate
+behaviors, each with the `file:line` that shows it and which rank of source it
+came from. What comes back is raw material, not requirements: per *Delegating
+to agents* in the shared conventions, the wording, the decision of what belongs
+in the spec at all, and every contradiction are handled here, by you. An agent
+never writes a capability file.
+
 → **Output**: the observed behavior of the scoped areas, with the file that
 shows each one
 

@@ -47,7 +47,12 @@ TODO). Empty → I ask what's on your mind.
 
 - Restate the idea in one sentence; confirm I understood the problem, not a
   presumed solution.
-- Explore before asking:
+- Explore before asking. The searches below are recon, not judgement — when
+  they span more than a couple of files, hand them to `telos-fact-checker`
+  (duplicate sweep, the capability check, and the grep for the code the idea
+  touches, in one brief) and work from the compact report. You need the
+  conclusion — "no duplicate; `FEAT-x` is adjacent; `auth.md` line 3 governs
+  this" — not the files themselves. Evaluating the *design* stays here:
   - Grep the code the idea touches; identify the domain (database? UI? handler?
     infrastructure?).
   - **Evaluate the issue**: for a bug/security/perf idea, confirm it is real

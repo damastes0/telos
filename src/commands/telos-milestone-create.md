@@ -132,6 +132,11 @@ checks from its own instructions or tooling config (never assume a command),
 run them, and note the result. One the project marks expensive or
 local-run-only is recorded as *not run* rather than guessed at.
 
+A full check run is long, noisy output that the rest of this command has no use
+for. Hand it to `telos-fact-checker` — "run these, report pass/fail per check
+and quote the cause of any failure" — and record its summary; the log itself
+never needs to reach this context.
+
 Step 7 carries the result into `plan.md` as the **recorded baseline** block
 defined in the shared conventions: which checks, at which commit, green or red,
 with a one-line cause for anything already failing. If one is red, say so in

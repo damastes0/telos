@@ -61,6 +61,12 @@ call if you only need the shape before choosing scope.
 - **Whole milestone, multiple tasks / large plan** → present the tasks (one
   line each, with track and remaining-step count) and ask which to implement,
   offering **all** as an option. The user's pick is the scope.
+- **If the chosen scope spans two or more tracks with no "blocked by" between
+  them, offer to run them in parallel** — one `telos-fast-worker` per track,
+  joined before the next review checkpoint. Say which tracks and how many steps
+  each. This is the parallelism `plan.md` was built for: the tracks are
+  independent by construction, so it is safe in a way ad-hoc parallelism is
+  not. The user picks; sequential is the default when they don't.
 
 North-star guard applies: if executing the scope would drift off-path, flag it
 here per the guard protocol before writing code.
@@ -109,7 +115,10 @@ never re-plan here.
 ### 4. Verify
 
 Run the project's full checks **once**, after the scoped steps are done — the
-per-step ones during implementation are the narrow checks the plan names.
+per-step ones during implementation are the narrow checks the plan names. When
+a full run produces a long log, hand it to `telos-fact-checker` — "run this,
+report pass/fail per check and quote the failing assertions" — so the triage
+below works from a summary instead of the lead carrying the whole log.
 Determine how to run both from the project itself (`CLAUDE.md`, README, tooling
 config), never assume a command — green is part of done.
 
