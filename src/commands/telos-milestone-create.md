@@ -1,5 +1,5 @@
 ---
-description: Assemble the next product version from named tasks — resolve dependencies, derive the semver bump, confirm scope, create spec/milestones/<version>/ with the tasks and one combined plan.md merged from their implementation plans, opening with the project's recorded check baseline
+description: Assemble the next product version from named tasks — resolve dependencies, derive the semver bump, confirm scope, create spec/milestones/<version>/ with the tasks and one combined plan.md merged from their implementation plans, opening with the project's recorded check baseline and closing with the criterion-to-step coverage table
 argument-hint: <task-name> [task-name ...]
 ---
 
@@ -53,9 +53,13 @@ reason.
     `spec/done/`;
   - the git version tags (`git tag`).
   If neither yields a version, propose a starting version and ask.
-- **Misconfiguration check** — while scanning, verify the sources agree per
-  the **version-sanity rules** in the shared conventions; on any collision,
-  stop and ask, offering the remedies listed there.
+- **Misconfiguration check** — **run `.claude/telos-lint.sh` and read its
+  output** rather than comparing directory names against `git tag` by eye; it
+  is the detection half of the **version-sanity rules** in the shared
+  conventions, and it also catches the board problems that would corrupt this
+  milestone (a duplicate task handle, a task with no `detail.md`). On any
+  finding, stop and ask, offering the remedies those rules list. If the script
+  isn't installed, fall back to checking the rules by hand and say so.
 - The new milestone stacks on top of that version — it must be **strictly
   higher** than every existing milestone directory and tag, so two planned
   milestones can never share or reorder versions.
@@ -86,6 +90,14 @@ Present for approval in one message:
   one-line title.
 - Anything notable: a P1 elsewhere on the board that should preempt this, or
   north-star drift in the combined scope (guard protocol).
+- **Standing principles**: read the non-negotiables in `spec/north_star.md` and
+  name any task in this set that bends one, in one line each ("`REF-config-api`
+  renames a public seam — the principle is no breaking changes without a major
+  bump"). They were checked when each task was filed *individually*; the
+  combined scope is the first place a milestone-level violation becomes
+  visible, and this gate is the last place it is cheap to fix. Nothing is
+  silently waved through: a principle the user chooses to bend is recorded in
+  `plan.md` with that decision.
 
 **Nothing is created until the user agrees.** If they cut or add tasks, redo
 steps 2–3 for the new set (dependencies and version can both change) and
@@ -148,6 +160,22 @@ steps tied to acceptance criteria, merged seams. In addition:
 - A task whose steps are absorbed into other tracks still gets a one-line
   "covered by" note under its handle, so nothing looks dropped.
 
+- **Prove the merge lost nothing — the `## Coverage` table**: interleaving
+  steps across tasks is exactly the operation that drops one. Before the plan
+  is finished, build the criterion-to-step table defined in the shared
+  conventions and check it **in both directions**:
+  - every acceptance criterion of every task in the milestone maps to at least
+    one step — a criterion with none is work this milestone would only discover
+    it never did at `/telos-milestone-done`, after implementation, at the close
+    gate;
+  - every step maps to at least one criterion — a step serving nothing is
+    either unrequested scope or a criterion missing from a task's `detail.md`.
+
+  A gap either way **stops the plan** and goes to the user with its cause and
+  the fix (add the step; add the criterion via `/telos-task-update`; drop the
+  step). Never close a gap by inventing a criterion to justify a step you
+  already wrote. Once the merge has broken the tasks' own plans apart, this
+  table is the only place their criteria stay traceable.
 - **Clarify before writing, not after**: where the tasks leave a real
   implementation decision open (conflicting designs, an unspecified seam, a
   security or migration trade-off), **ask the user** — targeted
@@ -155,10 +183,12 @@ steps tied to acceptance criteria, merged seams. In addition:
   round of answers usually suffices. Don't ask what the code, the rules files,
   or the task specs already decide.
 - End the plan with the milestone's **definition of done**: all task acceptance
-  criteria met and ticked in place, the project's checks green (if any are
-  defined — how to run them comes from the project's instructions or tooling
-  config), and the milestone closed via `/telos-milestone-done` — tasks never
-  leave the milestone directory individually. A check the baseline records as
+  criteria met and ticked in place, every row of the `## Coverage` table
+  satisfied, the project's checks green (if any are defined — how to run them
+  comes from the project's instructions or tooling config), and the milestone
+  closed via `/telos-milestone-done` — which promotes the verified criteria
+  into `spec/capabilities/` and archives the directory whole; tasks never leave
+  it individually. A check the baseline records as
   already red is **excluded** by name, with its cause — a milestone's
   definition of done never silently includes an unrelated repair.
 
@@ -168,9 +198,10 @@ steps tied to acceptance criteria, merged seams. In addition:
 
 Summarize: the version, the tasks in it (marking which were auto-added), where
 the plan lives, the recorded baseline (naming any check that was already red,
-or not run), how the tasks' own plans were reordered or fused in the merge,
-and the **first step to start on** — one per track when tracks can run in
-parallel. Point at `/telos-milestone-apply` to execute it. Remind that the user reviews and commits the moves
+or not run), how the tasks' own plans were reordered or fused in the merge, any
+coverage gap found and how it was resolved, any standing principle the scope
+bends and the decision taken on it, and the **first step to start on** — one
+per track when tracks can run in parallel. Point at `/telos-milestone-apply` to execute it. Remind that the user reviews and commits the moves
 themselves.
 
 ## Ground rules
@@ -187,8 +218,16 @@ themselves.
   built from the tasks' implementation plans and is free to reorder and
   interleave them — foundations first, seams shared, every step standing on
   finished code. Task-by-task execution order is never the goal in itself.
+- **The merge proves itself**: the `## Coverage` table is written and checked
+  both ways before the plan is done. A criterion with no step, or a step with
+  no criterion, stops the plan — the whole point of being free to interleave is
+  that something has to catch what interleaving drops.
+- **Detection is the linter's job**: version sanity and board consistency come
+  from `.claude/telos-lint.sh`, not from comparing names by eye; the remedies
+  stay a conversation with the user.
 - **North star first**: if the combined scope drifts, flag it at the gate per
-  the guard protocol.
+  the guard protocol — and name every standing principle the combined scope
+  bends, which no single task's filing could have seen.
 - **Never commit**: create and move files, then stop — the user commits.
 
 $ARGUMENTS

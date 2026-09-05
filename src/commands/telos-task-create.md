@@ -11,19 +11,30 @@ You help the user turn a rough idea, complaint, or observation into a well-defin
 task **before any work starts** — a feature, a bug, a security issue, a refactor,
 docs, tests, or a performance fix. This ensures:
 
-- Requirements are well understood, not guessed
+- Requirements are well understood — and where one was assumed rather than
+  asked, the assumption is written down instead of buried
 - The design is questioned by the relevant domain expert (DB engineer for data
   paths, UX designer for UI, security engineer for auth, …)
 - Alignment with the north star is verified
-- No conflicts with existing tasks
+- No conflicts with existing tasks, and no silent regression of behavior the
+  project has already shipped (`spec/capabilities/`)
 - Clear, testable acceptance criteria
 - The task lands on the board with the right **category** and **priority**
 - The task ends with an **implementation plan** — the work split into small
   steps, ready for `/telos-task-apply` or a milestone plan to merge
 
-This is a **synchronous interview**: I ask clarifying questions, you answer, and I
-file the final task. No ghostwriting — every question ships with my best-guess
-answer for you to react to.
+This is an **interview with one gate**, not a questionnaire. Most answers do
+not need a round trip: I take the best available answer, **record it as an
+assumption** with the reason it is the safe default, and put the whole set to
+you at a single confirmation gate (step 6b) where you overturn any of them at
+once. I stop to ask mid-flight only for **load-bearing** questions — the ones
+where a wrong answer means redoing the design, the scope, or the
+classification — and for anything touching security, data migration, or a
+scope cut, which are load-bearing by definition.
+
+The point is not to guess more; it is to batch. Nothing is filed before you
+have seen every assumption it rests on. See **Recorded assumptions** in the
+shared conventions.
 
 Input: `$ARGUMENTS` — the idea in any shape (a sentence, an error message, a pasted
 TODO). Empty → I ask what's on your mind.
@@ -43,6 +54,11 @@ TODO). Empty → I ask what's on your mind.
     share it. For a feature/refactor/docs idea, confirm it isn't already
     delivered or superseded.
   - Search `spec/tasks/` and `spec/done/` for duplicates or overlapping tasks.
+  - **Read `spec/capabilities/`** for the behavior the project already has in
+    this area. It answers two things `spec/done/` cannot: whether the feature
+    is already delivered, and which shipped requirements this idea would
+    contradict. For a `BUG-`, the requirement the code is violating is usually
+    already written there.
   - Check the planned versions under `spec/milestones/` for a release it
     belongs to and `spec/north_star.md` for alignment (guard protocol on
     drift).
@@ -80,17 +96,30 @@ review:
    time? Default to "all at once" once the split is confirmed.
 5. Run steps 3–8 for **each** resulting task (shared context gathered once;
    classification, criteria, filing, and its own implementation plan per task)
-   — each task gets its own evaluation summary (step 3b) before it's filed.
+   — each task gets its own confirmation gate (step 6b) before it's filed.
 
 → **Output**: one task, or an ordered set of tasks with explicit dependencies
 
 ### 3. Domain expert review (is this designed well?)
 
-Based on the domain, I adopt the relevant specialist lens and ask **2–4 design
-questions** — not gotchas, but the questions whose answers change the task.
-Every open question goes to you as a **numbered list**, or as **multiple-choice
-options** when the answer space is small enough to enumerate — never buried in
-prose — each with my best-guess answer:
+Based on the domain, I adopt the relevant specialist lens and work through the
+design questions below — not gotchas, but the ones whose answers change the
+task. Each gets an answer either way; what differs is whether it costs you a
+round trip:
+
+- **Load-bearing** (a wrong answer means redoing the design, the scope, or the
+  classification; or it touches security, PII, a data migration, or a scope
+  cut) → **asked now**, as a numbered list or multiple-choice options when the
+  answer space is small enough to enumerate, never buried in prose, each with
+  my best-guess answer.
+- **Everything else** → answered with the best available reading of the code
+  and the project's existing patterns, and **recorded as an assumption** for
+  the step-6b gate.
+
+Typically that is 0–2 questions asked and the rest recorded. A task with no
+load-bearing unknown asks nothing here and goes straight to the gate.
+
+The questions themselves, by domain:
 
 - **Database** (Senior Database Engineer): data model, relationships, constraints
   & indexes, migration/backfill path, concurrent writes, will queries scale
@@ -120,21 +149,25 @@ approach skips this: say so in one line instead of manufacturing scenarios.
 one-line "obvious approach" note for trivial tasks), the chosen approach, and
 the reasoning captured
 
-### 3b. Evaluation summary — does this match what you meant?
+### 3b. Resolve the load-bearing unknowns (only if there are any)
 
-Before moving to classification, present a short summary of the evaluation:
-the problem, the chosen scenario, and why. Ask directly: **does this match
-your requirements?**
+If step 3 surfaced load-bearing questions, ask them **now, in one batch** —
+before the design is built on a guess that a later answer would invalidate.
+Present the problem, the chosen scenario, and the questions together, each with
+my recommended answer first.
 
-- Yes → continue to step 4.
-- No → take the correction as new input and re-run only the part of steps
-  1–3 it touches (don't restart from scratch). Loop until confirmed.
+If there were none, say so in one line and continue to step 4 without
+stopping. The full picture — including every assumption — still reaches you at
+the step-6b gate; this step exists only for the answers that cannot wait
+that long.
 
-→ **Output**: confirmed task statement and design decision
+→ **Output**: load-bearing questions answered, or explicitly none
 
 ### 4. Classify — category and priority (the decision, made together)
 
-I propose a classification and justify each in one line; you confirm or override:
+I derive a classification and justify each in one line. It is **proposed, not
+gated here** — you confirm or override it at step 6b along with everything
+else:
 
 - **Type prefix** — per the conventions table. Tie-breakers:
   - Exploitable or weakens the security posture → `SEC-` (never `BUG-`).
@@ -156,8 +189,15 @@ I propose a classification and justify each in one line; you confirm or override
 
 I propose **2–5 testable, observable outcomes** — e.g. _"only the workspace owner
 can delete it (other members see 403)"_, _"name is validated to 1–100 chars"_ —
-and you confirm, refine, or reject; these drive testing. For trivial tasks a
-single "done when" line in `detail.md` is enough — don't inflate.
+which you confirm, refine, or reject at step 6b; these drive testing. For
+trivial tasks a single "done when" line in `detail.md` is enough — don't
+inflate.
+
+Write them as statements about the **system**, not about the work ("the owner
+can delete", not "add a delete button"). These exact lines are what
+`/telos-task-done` and `/telos-milestone-done` promote into
+`spec/capabilities/` once they are verified — a criterion phrased as a chore
+cannot be promoted and has to be rewritten at close time.
 
 → **Output**: acceptance criteria list
 
@@ -165,14 +205,63 @@ single "done when" line in `detail.md` is enough — don't inflate.
 
 - **Blocking tasks**: does this depend on an open task or milestone stage?
   For a split set from step 2, this is where the dependency graph is finalized.
+- **Shipped behavior** (`spec/capabilities/`): does any acceptance criterion
+  here contradict a requirement the project already ships? Compare the criteria
+  from step 5 against the capability files read in step 1, line by line, in the
+  areas this task touches.
+  - Contradicts nothing → nothing to record.
+  - Deliberately changes or ends a shipped behavior → list every affected
+    requirement verbatim under `**Supersedes:**` in `detail.md`, so the close
+    knows exactly which lines to rewrite or delete. **Naming it is what makes
+    it a decision instead of a regression.**
+  - Contradicts one *by accident* → that is a regression, and it is
+    load-bearing: stop and ask whether the shipped behavior is being changed on
+    purpose, is a bug in the requirement, or is a constraint this task has to
+    respect.
+  - A `MODIFIED`-shaped change usually also changes the bump level a milestone
+    will derive — say so here, so it isn't a surprise at
+    `/telos-milestone-create`.
 - **North star**: on the path, or drifting (scope creep, priority inversion,
-  security compromise, yak-shaving)?
+  security compromise, yak-shaving)? Check the **standing principles** section
+  specifically — a task that bends a non-negotiable is load-bearing, never an
+  assumption.
 - **Secrets / PII**: does it touch sensitive data? Does it follow the security
   standards?
 
 If conflicts exist, I flag them and ask: adjust scope, defer, or proceed.
 
-→ **Output**: dependencies listed, conflicts resolved
+→ **Output**: dependencies listed, superseded requirements named, conflicts
+resolved
+
+### 6b. Confirm the whole task (the gate)
+
+One message, one round trip — everything proposed since step 3, presented
+together so it can be corrected in a single pass:
+
+1. **The problem** and the chosen implementation scenario, with the reasoning
+   in one or two lines.
+2. **Assumptions** — every answer I took without asking, each with its
+   one-line reason. This is the part to read closely: it is where the task
+   could be wrong in a way nothing else reveals.
+3. **Classification** — the proposed `P<prio>-<TYPE>-<slug>`, with the 1–2
+   neighboring tasks from step 4 for comparison.
+4. **Acceptance criteria** — the list from step 5.
+5. **Dependencies, superseded requirements, and anything flagged** by the
+   guard protocol.
+
+Ask directly: **does this match what you meant, and are the assumptions
+right?**
+
+- Confirmed → file it (step 7).
+- Corrected → take the corrections as new input, re-run only the parts of
+  steps 1–6 they touch (never restart from scratch), and re-present. An
+  overturned assumption often invalidates others — say which ones changed with
+  it rather than presenting a silently different task.
+
+**Nothing is written before this gate passes.**
+
+→ **Output**: confirmed task statement, assumptions, classification, and
+criteria
 
 ### 7. File it (lock it in)
 
@@ -194,10 +283,16 @@ Per the shared conventions:
    **Scope:**
    [In scope / explicitly out.]
 
+   **Assumptions:**
+   - [Answer taken without asking — the one-line reason it is the safe default.]
+   - [Omit the field entirely when everything was asked.]
+
    **Acceptance criteria:**
    - [ ] Criterion 1
    - [ ] Criterion 2
 
+   **Supersedes:** [capability requirements this task changes or ends, quoted
+   verbatim with their file — or "none"]
    **Dependencies / related:** [tasks, or "none"]
    **Security notes:** [auth/PII/validation touched, or "n/a"]
    ```
@@ -218,8 +313,9 @@ Per the shared conventions:
    `<TYPE>-<slug>` handle to that idea's line and delete any sub-bullets the
    task now covers — what stays is what is still uncovered (see `/telos-idea`).
 7. Report: the directories created, the classification rationale, the
-   dependency order for a set, and where it lands on the board relative to the
-   next-work rule — then continue to step 8 for the implementation plan.
+   assumptions recorded, any superseded capability requirements, the dependency
+   order for a set, and where it lands on the board relative to the next-work
+   rule — then continue to step 8 for the implementation plan.
 
 → **Output**: task filed in `spec/tasks/`, ready for its plan
 
@@ -251,22 +347,39 @@ The task isn't done being defined until the work is broken down. Following the
   shared across two of them are planned in the task that owns the seam and
   referenced from the other.
 
-Show the plan and ask for confirmation — it is the script `/telos-task-apply`
-will execute, and the raw material a milestone plan merges.
+Show the plan and ask for confirmation — the second and last round trip. It is
+the script `/telos-task-apply` will execute, and the raw material a milestone
+plan merges.
 
 → **Output**: `## Implementation plan` in `design.md`, confirmed by the user
 
 ## Ground rules
 
-- **Always sync**: I ask, you answer, I document — no ghostwriting, and every
-  question carries a proposed answer, presented as a numbered list or
-  multiple-choice options, never buried in prose.
+- **Assume and record, ask only what is load-bearing**: a question whose wrong
+  answer would mean redoing the design, scope, or classification is asked (step
+  3b); everything else is answered with the best available reading and written
+  into `**Assumptions:**` with its reason. Security trade-offs, data
+  migrations, and scope cuts are load-bearing by definition and are never
+  assumed.
+- **Nothing is filed unseen**: every assumption reaches you at the step-6b
+  gate, in one message, before anything is written. Batching the questions is
+  the point — guessing past you is not.
+- **Questions carry answers**: whatever is asked comes as a numbered list or
+  multiple-choice options with my recommendation first, never buried in
+  prose.
 - **Domain expertise**: I adopt the relevant specialist lens and challenge the
   design.
 - **Evaluate before deciding**: non-trivial tasks get three concrete
   implementation scenarios weighed against each other, not a single guess
-  presented as the answer (step 3). The resulting summary is confirmed with you
-  (step 3b) before classification.
+  presented as the answer (step 3). The chosen one is confirmed with you at the
+  step-6b gate.
+- **Check against what already ships**: criteria are compared with
+  `spec/capabilities/` before filing. A deliberate change to shipped behavior
+  is declared under `**Supersedes:**`; an accidental one is a regression and
+  gets asked about, never filed.
+- **Criteria describe the system, not the work**: they are the lines that
+  become the capability spec at close time, so they are written as observable
+  behavior from the start.
 - **North star first**: drift gets flagged before filing, per the guard protocol.
 - **Testable criteria**: acceptance criteria must be observable and unambiguous.
 - **Security is a must**: it is taken seriously and without compromise. A

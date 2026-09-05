@@ -57,6 +57,9 @@ just to append text:
   still wanted and not already delivered or superseded by other work.
 - Re-check `spec/tasks/` and `spec/done/` for tasks that now overlap, and
   `spec/milestones/`/`spec/north_star.md` for fit after the change.
+- Re-read `spec/capabilities/` for the area: a `BUG-` task is usually a
+  violation of a requirement already written there, and a `FEAT-` whose
+  behavior has since shipped is superseded rather than updated.
 
 If the re-evaluation contradicts the requested change (issue no longer exists,
 already fixed, change conflicts with another task), stop and put the options
@@ -104,6 +107,12 @@ drop a criterion that still matters.
 
 - Do the changed scope or criteria add or remove a blocking dependency? Update
   `**Dependencies / related:**` using stable `<TYPE>-<slug>` handles.
+- **Shipped behavior** (`spec/capabilities/`): re-run the regression check
+  against the *changed* criteria — a criterion that was compatible with shipped
+  behavior before the update may not be now. Rewrite `**Supersedes:**` to match
+  the new criteria exactly: requirements no longer contradicted come off the
+  list, newly contradicted ones go on it. An accidental contradiction is a
+  regression — stop and ask, per `/telos-task-create` step 6.
 - Does the change now conflict with another open task or a milestone plan the
   task is part of? Flag it. If the task lives in a milestone, name the
   `plan.md` steps the change touches (its own, and any other task's unticked
@@ -126,7 +135,12 @@ options (recommendation first), and anything notable per the guard protocol.
 1. If the priority/type changed: `git mv` the task directory to the new name.
 2. Rewrite `detail.md` — merge the change into the existing structure (keep the
    `/telos-task-create` `detail.md` shape), don't append a loose "Update:"
-   section. Preserve any status/ticked criteria that still hold.
+   section. Preserve any status/ticked criteria that still hold. Reconcile
+   `**Assumptions:**` in the same pass: an assumption this change *answers* is
+   deleted (it is now a stated requirement), one it *invalidates* is replaced,
+   and any new answer taken without asking is added with its reason. A stale
+   assumption is worse than none — it reads as a decision nobody made.
+   Rewrite `**Supersedes:**` per step 6.
 3. Update `design.md` — architecture and chosen approach — and **rewrite its
    `## Implementation plan`** per the task-implementation-plan rules in the
    shared conventions: re-split the changed approach into small ordered steps.
@@ -146,7 +160,12 @@ options (recommendation first), and anything notable per the guard protocol.
      re-planned too, and every one you move is listed in the report;
    - if the change means the milestone needs a task it doesn't have, stop and
      point at `/telos-task-create` + `/telos-milestone-update` —
-     don't invent one here.
+     don't invent one here;
+   - **refresh the plan's `## Coverage` table** for the criteria and steps that
+     moved, and re-check it both ways per the shared conventions. A criterion
+     added by this update with no step, or a step left serving nothing after a
+     criterion was dropped, is exactly the breakage this update introduces —
+     catch it here, not at the close gate.
 
 → **Output**: task spec and implementation plan updated in place — plus the
 milestone `plan.md` re-merged when the task belongs to a milestone — ready for
@@ -154,11 +173,12 @@ work
 
 ### 8. Report
 
-Summarize: fields changed (before → after), any rename, criteria deltas, new
+Summarize: fields changed (before → after), any rename, criteria deltas,
+assumptions added / answered / invalidated, changes to `**Supersedes:**`, new
 or dropped dependencies, how the task's implementation plan changed (steps
 added / dropped / reordered, which stayed ticked), how the milestone `plan.md`
-was re-merged if applicable, and where the task now sits under the next-work
-rule. If an apply run was interrupted to make this change, name the step to
+and its coverage table were re-merged if applicable, and where the task now
+sits under the next-work rule. If an apply run was interrupted to make this change, name the step to
 resume from. Remind that the user reviews and
 commits.
 
@@ -174,14 +194,21 @@ commits.
   design.
 - **Merge, don't bolt on**: the updated `detail.md`/`design.md` reads as one
   coherent spec, not an original plus a changelog.
+- **Assumptions are reconciled, not accumulated**: one the change answers is
+  deleted, one it invalidates is replaced. The field always describes the
+  current task.
+- **Re-check against shipped behavior**: `**Supersedes:**` is rewritten to
+  match the changed criteria; an accidental contradiction with
+  `spec/capabilities/` stops the update.
 - **Rename is a move**: a priority/type change is a `git mv`, never an in-file
   edit of the name.
 - **Security is a must**: a security trade-off is acceptable only when the user
   spells it out and, after the risk is stated, accepts it — never assumed.
 - **Plans follow the design**: the task's `## Implementation plan` is rewritten
   with the spec, and a milestone `plan.md` containing the task is re-merged in
-  the same pass — never left describing a design that changed. Ticked steps
-  are frozen; invalidated completed work is the user's call.
+  the same pass — its `## Coverage` table included — never left describing a
+  design that changed. Ticked steps are frozen; invalidated completed work is
+  the user's call.
 - **Scope stays honest**: a change that is really a new concern goes to
   `/telos-task-create`; adding or removing tasks in a milestone stays
   `/telos-milestone-update`'s job.

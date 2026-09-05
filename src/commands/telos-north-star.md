@@ -34,6 +34,10 @@ Report where the project stands against its telos — read-only, no questions, n
 2. **Criteria check** — for each finish-line criterion, judge from the repo whether it is
    **met / partially met / not met**, with one line of evidence (a file that exists, a
    `done/` entry, a passing setup — not speculation). Mark unverifiable ones as such.
+   **`spec/capabilities/` is the first place to look**: it states what the system
+   actually does, verified at close time, so a finish-line criterion is usually
+   answered by a requirement line there rather than by inferring from a pile of
+   archived tasks.
 3. **Board evidence** — scan the work record:
    - `spec/milestones/`: planned versions, each `plan.md`'s steps ticked vs. open.
    - `spec/tasks/`: open task directories, grouped by priority; call out which ones
@@ -132,8 +136,9 @@ miss, say what's missing and help fill it:
   5. **The critical path** — the coarse stages from step 4.
   6. **What is OFF the path** — the project-specific drift patterns.
   7. **The guard protocol** — the firm-then-defer steps.
-  8. Footer — where things live (this file = direction; `spec/` = the work; `CLAUDE.md`
-     and `.claude/rules/` = how to build). Keep the file short; "how" belongs elsewhere.
+  8. Footer — where things live (this file = direction; `spec/capabilities/` = what
+     the system does today; `spec/` = the work; `CLAUDE.md` and `.claude/rules/` = how
+     to build). Keep the file short; "how" belongs elsewhere.
 - Show the final file, ask for a last read-through, and apply corrections.
 - Close by confirming the user is set up: the north star now guards every future request.
   Suggest `/telos-project-rules` as the next step — it fills `.claude/rules/project.md`

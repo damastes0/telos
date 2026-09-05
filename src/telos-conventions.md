@@ -9,6 +9,7 @@ fix it here, don't fork the convention elsewhere.
 | What | Where |
 |---|---|
 | Direction & definition of done | `spec/north_star.md` |
+| What the system does *today* — one file per capability | `spec/capabilities/` |
 | Idea backlog — one line per idea, grouped by category | `spec/ideas.md` |
 | Open tasks — one directory per task | `spec/tasks/` |
 | Planned releases — one dir per version (its tasks + `plan.md`, which orders the work) | `spec/milestones/<version>/` |
@@ -22,6 +23,52 @@ implemented directly with `/telos-task-apply` (no milestone) is closed on its
 own by `/telos-task-done`, which moves its directory to `spec/done/tasks/`.
 Milestone-first planning is still the preferred flow; the ad-hoc path is for
 small or never-versioned projects and deliberate quick fixes.
+
+## Capability specs (`spec/capabilities/`)
+
+`spec/tasks/` and `spec/done/` record *changes* — what was wrong, what got
+built. Neither answers **"what does this system do today?"** without replaying
+history. `spec/capabilities/` does: one file per capability, holding the
+behavior the project is currently known to have.
+
+It is written **forward, at close time** — `/telos-task-done` and
+`/telos-milestone-done` promote each acceptance criterion they just verified
+into it. Nothing else writes it: a criterion enters only after it has been
+confirmed true in the code, so the file never states an intention.
+
+- **File per capability**: `spec/capabilities/<name>.md`. Names are
+  domain-level nouns and reuse the categories already in `spec/ideas.md`
+  (`workspaces`, `auth`, `file-storage`) — never a type prefix, priority, or
+  version.
+- **One line per requirement**, observable and testable, followed by the
+  `<TYPE>-<slug>` handle that established it and the version it shipped in
+  (`(ad-hoc)` for the `/telos-task-done` path):
+
+  ```markdown
+  # Capability: workspaces
+
+  ## Requirements
+
+  - Only the workspace owner can delete a workspace; other members get 403. — `FEAT-workspace-delete` (v0.3.0)
+  - Workspace name is validated to 1–100 chars. — `FEAT-workspace-crud` (v0.2.0)
+  ```
+
+- **Observable behavior only.** A criterion is promoted when it states
+  something a reader could check against the running system. Work that is
+  behavior-identical by definition (`REF-`, most `TEST-`/`DOC-`) promotes
+  nothing — the close says "no capability change" in one line rather than
+  filing "the code is cleaner" as a requirement.
+- **The edit is the delta.** There are no separate add/modify/remove files: a
+  change that alters existing behavior rewrites that requirement line, one that
+  ends a behavior deletes it, and git holds the history. A capability whose
+  last requirement is removed has its file deleted.
+- **Superseding is declared before it happens.** A task that will contradict an
+  existing requirement names it under `**Supersedes:**` in its `detail.md`
+  (see task files); the close applies exactly those edits. Behavior is never
+  changed by a line quietly going stale.
+- **Read before filing.** `/telos-task-create` and `/telos-task-update` check
+  proposed work against these files — a change that contradicts a shipped
+  requirement without declaring it is a regression, and gets flagged as one.
 
 ## Next-work rule (milestone-first)
 
@@ -58,11 +105,36 @@ Directory name **is** the task line: `P<prio>-<TYPE>-<slug>/`
 ## Task files
 
 - `detail.md` (**required**) — problem statement: what's wrong or missing, why it
-  matters, `**Priority:**`, `**Area:**` (file/line hints), related tasks.
+  matters, `**Priority:**`, `**Area:**` (file/line hints), related tasks,
+  `**Assumptions:**` (the answers taken without asking — see below) and
+  `**Supersedes:**` (capability requirements this task will change or end).
 - `design.md` — architecture, the chosen approach, and the task's
   **implementation plan** (see below). Written by `/telos-task-create` for any
   task that needs more than one step; a genuinely single-step task folds its
   one line into `detail.md` instead.
+
+### Recorded assumptions (`detail.md`)
+
+A spec is written from answers, and most answers do not need a round trip. An
+open question is **load-bearing** when a wrong answer invalidates the work —
+the design, the scope, or the classification would have to be redone. Those are
+asked. Everything else is decided with the best available answer and
+**recorded** rather than asked:
+
+```markdown
+**Assumptions:**
+- Uploads are scoped per workspace, not per user — matches every other resource here.
+- Existing rows are backfilled lazily on first read; no migration window.
+```
+
+Each line is the assumption plus the one-line reason it is the safe default.
+The user reads them at the confirmation gate and overturns any of them in one
+pass — which is cheaper for them than answering the same questions one at a
+time. An assumption that survives to implementation is a decision; it stays in
+`detail.md` as the record of why the task is shaped the way it is.
+
+An assumption is **never** the vehicle for a security trade-off, a data
+migration, or a scope cut. Those are load-bearing by definition and get asked.
 
 ## Task implementation plan (`design.md`)
 
@@ -109,7 +181,11 @@ any of these is true:
   unreviewed judgement, not unreviewed lines;
 - a track finished, or the next step rests on a decision the finished steps
   just invalidated;
-- the step touched auth, security, data migrations, or deleted anything.
+- the step touched auth, security, data migrations, or deleted anything;
+- the step bends a **standing principle** from `spec/north_star.md`. A
+  non-negotiable is where drift is least visible and most expensive: the code
+  looks reasonable in isolation, and only the principle says otherwise. Name
+  the principle and stop, even if nothing else on this list has tripped.
 
 At a checkpoint: report what changed (files, steps ticked), name the next step,
 and **wait**. The user continues, or redefines the work with
@@ -196,15 +272,31 @@ When assembling or growing a milestone, close the task set over dependencies:
 
 ## Version sanity (misconfiguration check)
 
-Milestone versions must agree with reality. If a planned directory under
-`spec/milestones/` collides — its version already exists as a git tag,
-duplicates another milestone directory, sits at or below an already-released
-tag, or isn't valid semver — **stop and ask the user** before proceeding.
-Present the mismatch in one line and offer the ways out (recommendation
-first): renumber the planned directory (`git mv` to the next free version),
-close it via `/telos-milestone-done` if that version actually shipped, or fix
-tags/directories manually and rerun. Never resolve a version conflict
-silently — a wrong baseline poisons every version derived after it.
+Milestone versions must agree with reality. **Detection is not a judgement
+call — run `.claude/telos-lint.sh` and read its output** rather than comparing
+directory names against `git tag` by eye. It reports the collisions that matter
+here: a version that already exists as a git tag, duplicates another milestone
+directory, sits at or below an already-released tag, or isn't valid semver.
+
+On any collision, **stop and ask the user**. Present the mismatch in one line
+and offer the ways out (recommendation first): renumber the planned directory
+(`git mv` to the next free version), close it via `/telos-milestone-done` if
+that version actually shipped, or fix tags/directories manually and rerun.
+Never resolve a version conflict silently — a wrong baseline poisons every
+version derived after it.
+
+## Lint (`.claude/telos-lint.sh`)
+
+The mechanical half of these conventions is checked by a script, not by
+re-deriving it every run: task directory naming, required `detail.md`, slug
+uniqueness across all of `spec/`, semver and ordering of milestone versions
+against `git tag`, and the presence of a `plan.md` with its baseline and
+coverage blocks. Run it before trusting the board — `/telos-milestone-create`
+and `/telos-milestone-update` run it as part of their version check, and any
+command may run it when the board looks inconsistent.
+
+It reports; it never edits. A finding is presented to the user with the fix,
+per the rules above.
 
 ## Plan format (`plan.md`)
 
@@ -248,6 +340,8 @@ plan follows these rules:
 - **Recorded baseline**: the plan opens with the baseline recorded when it was
   written (see below). An apply run compares against it instead of
   rediscovering what was already broken.
+- **Coverage**: the plan closes with the criterion-to-step map (see below).
+  Writing it is what proves the merge lost nothing.
 
 ### Recorded baseline (`plan.md`)
 
@@ -269,3 +363,39 @@ recorded as *not run* rather than guessed at.
 This is what makes "is this failure mine?" answerable without an archaeology
 run, and it stops a milestone's definition of done from silently demanding an
 unrelated repair.
+
+### Coverage (`plan.md`)
+
+Every `plan.md` ends with a table mapping each task's acceptance criteria to
+the steps that satisfy them:
+
+```markdown
+## Coverage
+
+| Task | Criterion | Steps |
+|---|---|---|
+| `FEAT-file-storage` | AC1 — file stored and retrieved by id | A1, A2 |
+| `FEAT-file-storage` | AC2 — oversize upload rejected with 413 | A3 |
+| `FEAT-av-scan` | AC1 — infected upload is refused and logged | A2, B1 |
+```
+
+The table is checked **in both directions**, and a gap either way stops the
+plan before it is written:
+
+- **Every criterion has at least one step.** A criterion with none is work the
+  milestone would discover it never did at `/telos-milestone-done` — after
+  implementation, at the close gate, which is the most expensive possible place
+  to find it.
+- **Every step serves at least one criterion.** A step mapped to nothing is
+  either scope nobody asked for, or a criterion missing from a task's
+  `detail.md`. Both are decisions for the user, not something to write past.
+
+A gap is reported with its cause and the fix (add the missing step; add the
+missing criterion via `/telos-task-update`; drop the unrequested step), never
+patched by inventing a criterion to justify a step. Because the merge
+interleaves and fuses steps across tasks, this table is also the only place a
+task's acceptance criteria stay traceable once its own plan has been broken
+apart.
+
+The table is refreshed whenever the plan changes — `/telos-milestone-update`
+when tasks are added, `/telos-task-update` when a task's steps are re-merged.

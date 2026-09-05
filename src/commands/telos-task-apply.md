@@ -54,6 +54,13 @@ into `design.md` before implementing — don't improvise step by step.
   `/telos-task-apply` runs in order, or a milestone.
 - North-star guard applies: if implementing the scope would drift off-path,
   flag it here per the guard protocol before writing code.
+- **Standing principles**: read the non-negotiables in `spec/north_star.md` and
+  name any scoped step that bends one, in one line each. They constrain *how*
+  the work is done rather than what gets built, so they are invisible from the
+  plan alone — a step reads as reasonable while quietly costing a
+  non-negotiable. Naming them before the first step is also what makes the
+  checkpoint trigger usable mid-run; discovering a principle after the diff
+  exists is the expensive order.
 
 ### 3. Implement — step by step
 
@@ -131,6 +138,9 @@ is met and demonstrably true. Remind that the user reviews and commits.
 - **Stop before the user drowns**: review checkpoints are honored — a long run
   of unreviewed change is paused and handed to the user, not pushed through
   because the plan had more steps.
+- **Standing principles are checked at the step, not just at filing**: any
+  scoped step that bends a non-negotiable is named before the first step and
+  stops the run at a checkpoint when it is reached.
 - **Agents serve the plan**: a subagent is used when it helps (parallel
   independent steps, noisy exploration) and skipped when it doesn't; it gets
   the task spec and its step verbatim and invents no scope.

@@ -1,5 +1,5 @@
 ---
-description: Close a milestone — verify every task in it is truly complete, move spec/milestones/<version>/ wholesale into spec/done/, and hand the user the commit/tag commands to finish the release
+description: Close a milestone — verify every task in it is truly complete, promote the verified behavior into spec/capabilities/, move spec/milestones/<version>/ wholesale into spec/done/, and hand the user the commit/tag commands to finish the release
 argument-hint: <version>
 ---
 
@@ -53,16 +53,47 @@ worked around.
 
 → **Output**: verified-complete verdict, or a per-task list of what's missing
 
-### 3. Archive the milestone
+### 3. Promote the verified behavior (`spec/capabilities/`)
 
-Only after verification passes:
+Step 2 just confirmed every criterion of every task is true in the code. That
+result is the only thing in the whole workflow that describes the **system**
+rather than a change to it — record it before the milestone is archived away.
+Per the **capability specs** rules in the shared conventions, working task by
+task in plan order:
+
+1. For each verified criterion that states **observable behavior**, add a line
+   to `spec/capabilities/<name>.md`, followed by the task's `<TYPE>-<slug>`
+   handle and this milestone's version. Create the file (with its
+   `# Capability: <name>` heading and `## Requirements` section) if the
+   capability is new; pick the name from the existing files or, failing that,
+   the categories in `spec/ideas.md`.
+2. Apply each task's `**Supersedes:**` lines: a requirement whose behavior the
+   milestone changed is **rewritten**, one whose behavior it ended is
+   **deleted**. A capability left with no requirements has its file deleted.
+3. Where two tasks in this milestone touch the same requirement, the **last one
+   in plan order wins** — the earlier task's line is superseded within the
+   milestone, not listed twice.
+4. A task that is behavior-identical by definition (`REF-`, most
+   `TEST-`/`DOC-`) promotes nothing — say so in one line rather than filing
+   tidier code as a requirement.
+5. If a criterion contradicts a requirement no task declared under
+   `**Supersedes:**`, **stop**: that is either an undeclared regression or a
+   stale line. Report both readings and let the user choose — never silently
+   overwrite behavior an earlier milestone established.
+
+→ **Output**: `spec/capabilities/` reflects what the system does as of
+`<version>`
+
+### 4. Archive the milestone
+
+Only after verification passes and the capability spec is updated:
 `git mv spec/milestones/<version> spec/done/<version>` — the whole directory,
 tasks and `plan.md` intact. That move **is** the completion record; no
 separate log file is written or created.
 
 → **Output**: milestone archived
 
-### 4. Update the changelog (if the project keeps one)
+### 5. Update the changelog (if the project keeps one)
 
 Look for a changelog file at the repo root (`CHANGELOG.md`, `CHANGELOG`, or
 whatever casing/extension the project already uses — don't create one if
@@ -75,11 +106,13 @@ it yourself.
 
 → **Output**: changelog updated (or skipped — no changelog file in the repo)
 
-### 5. Report — and hand over the finish
+### 6. Report — and hand over the finish
 
-Summarize: the version closed, the tasks that shipped, where it now lives, and
-what's next on the board (the next planned `spec/milestones/` version, or
-`/telos-milestone-create` to define one).
+Summarize: the version closed, the tasks that shipped, the capability
+requirements added, rewritten, or removed (naming any task that made no
+capability change), where it now lives, and what's next on the board (the next
+planned `spec/milestones/` version, or `/telos-milestone-create` to define
+one).
 
 Then make sure the user can **finish the release**: suggest the exact,
 ready-to-paste commands the project's tooling requires — determined from the
@@ -92,9 +125,10 @@ git commit -m "release: close milestone v<version>"
 git tag v<version>
 ```
 
-— add the changelog file to that `git add` if step 4 updated one — plus
+— add the changelog file to that `git add` if step 5 updated one — plus
 whatever else the project's own release process adds (push, publish script).
-Executing them is the user's job — suggest, never run.
+`git add -A spec/` already covers the capability edits from step 3. Executing
+them is the user's job — suggest, never run.
 
 ## Ground rules
 
@@ -102,6 +136,13 @@ Executing them is the user's job — suggest, never run.
   unverified or partially complete milestone.
 - **All or nothing**: tasks are never archived individually; the milestone
   directory moves wholesale or not at all.
+- **Close writes the spec forward**: verified behavior lands in
+  `spec/capabilities/` before the milestone is archived. A close that skips it
+  turns the release into changelog nobody can read back.
+- **Only verified behavior is promoted**: a criterion enters the capability
+  spec because step 2 confirmed it in the code, never because it was planned.
+- **Undeclared contradictions stop the close**: overwriting a requirement no
+  task listed under `**Supersedes:**` is the user's call, not yours.
 - **No silent descoping**: dropping an unfinished task out of the milestone is
   an explicit user decision, recorded, never a shortcut to a green close.
 - **Reality over checkboxes**: a ticked box without the behavior behind it is
@@ -111,6 +152,7 @@ Executing them is the user's job — suggest, never run.
   finished; the user reviews and runs them.
 - **Changelog is opt-in, never invented**: update one only if the project
   already has a changelog file; don't create the convention for a project
-  that doesn't use it.
+  that doesn't use it. `spec/capabilities/` is not opt-in — it is part of
+  closing.
 
 $ARGUMENTS

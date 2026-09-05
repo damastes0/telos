@@ -27,10 +27,13 @@ which to add.
 - The version must match an existing `spec/milestones/<version>/` directory —
   unknown version → show what exists and ask. Never create a milestone here;
   that's `/telos-milestone-create`.
-- **Misconfiguration check**: apply the **version-sanity rules** from the
-  shared conventions — on any collision (version already tagged, invalid
-  semver, …), stop and ask, offering the remedies listed there. Never grow a
-  milestone whose version conflicts with reality.
+- **Misconfiguration check**: **run `.claude/telos-lint.sh` and read its
+  output** — it is the detection half of the **version-sanity rules** in the
+  shared conventions, and it also catches the board problems an addition would
+  drag in (a duplicate task handle, a task with no `detail.md`). On any
+  finding, stop and ask, offering the remedies those rules list. Never grow a
+  milestone whose version conflicts with reality. If the script isn't
+  installed, check the rules by hand and say so.
 - Read the milestone's `plan.md` and the `detail.md` of every task already in
   it — additions are planned against what's there, not in isolation.
 - Match each task argument against `spec/tasks/` exactly as in
@@ -124,6 +127,13 @@ unfinished update.
    project's checks and update the block (commit and date included), noting any
    that has gone red since — that is a finding for the report, not a step to
    plan around. Nothing else in the plan changes because of it.
+5. **Refresh the `## Coverage` table.** Add a row for every acceptance
+   criterion the additions bring, and update the rows of any existing step the
+   merge re-planned or re-pointed. Re-check it **in both directions** per the
+   shared conventions — every criterion has a step, every step serves a
+   criterion. A gap stops the update and goes to the user with its cause and
+   the fix, exactly as at creation: the whole reason interleaving into an
+   existing plan is allowed is that this table catches what it drops.
 
 → **Output**: tasks in the milestone directory, `plan.md` coherent again
 
@@ -132,8 +142,9 @@ unfinished update.
 Summarize: the milestone and version (unchanged), the tasks added (marking
 auto-added dependencies), how `plan.md` changed — including any existing
 unticked step that moved so it can build on the addition — the refreshed
-baseline, naming any check that has gone red since the plan was written — and
-the **next step to work on** under the merged plan. Remind that the user
+baseline, naming any check that has gone red since the plan was written, any
+coverage gap found and how it was resolved, any standing principle the grown
+scope now bends — and the **next step to work on** under the merged plan. Remind that the user
 reviews and commits the moves themselves.
 
 ## Ground rules
@@ -147,7 +158,11 @@ reviews and commits the moves themselves.
 - **No silent scope growth**: every auto-added dependency is named and
   justified before the gate.
 - **Plan stays true**: `plan.md` is adjusted in the same update that moves the
-  tasks — never left for later.
+  tasks — baseline and `## Coverage` table included — never left for later.
+- **The merge proves itself**: coverage is re-checked both ways after every
+  addition; a criterion with no step, or a step serving none, stops the update.
+- **Detection is the linter's job**: version sanity and board consistency come
+  from `.claude/telos-lint.sh`, not from comparing names by eye.
 - **One merged plan, optimized for implementation**: additions are merged from
   the task's own implementation plan and may reorder the unticked remainder so
   foundations come first and later steps stand on finished code; completed
@@ -156,7 +171,8 @@ reviews and commits the moves themselves.
   plainly together with at least one alternative approach for the user to
   choose from.
 - **North star first**: drift in the grown scope gets flagged at the gate per
-  the guard protocol.
+  the guard protocol — including any standing principle the combined scope
+  bends that the individual tasks did not.
 - **Never commit**: move files and update the plan, then stop — the user
   commits.
 

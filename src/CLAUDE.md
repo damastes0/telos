@@ -2,12 +2,15 @@
 This project uses the telos workflow for task organization — work is defined as specs before it's coded. Everything lives under `spec/`:
 
 - `spec/north_star.md` — the project's goal; check progress or redefine with /telos-north-star
+- `spec/capabilities/` — what the system **does today**, one file per capability. Written forward by /telos-task-done and /telos-milestone-done from criteria they verified; read before filing new work so a change can't silently regress shipped behavior. This is the spec; `spec/done/` is the history
 - `spec/ideas.md` — condensed idea backlog grouped by category, captured with /telos-idea; an idea becomes a task via /telos-task-create and gets its task handle appended
 - `spec/tasks/` — open tasks, each defined via /telos-task-create (guided interview)
 - `spec/milestones/<version>/` — tasks assembled into a versioned milestone with a combined plan.md, via /telos-milestone-create (or /telos-plan to triage the whole board)
 - `spec/done/` — closed milestones (`<version>/`) and closed ad-hoc tasks (`tasks/`), moved there by /telos-milestone-done and /telos-task-done
 
-Flow: define tasks (/telos-task-create) → group into a milestone (/telos-milestone-create) → implement it (/telos-milestone-apply, ticking plan.md steps) → close and release (/telos-milestone-done). New work should enter through a task spec, not ad-hoc coding.
+Flow: define tasks (/telos-task-create) → group into a milestone (/telos-milestone-create) → implement it (/telos-milestone-apply, ticking plan.md steps) → close and release (/telos-milestone-done, which promotes verified criteria into `spec/capabilities/`). New work should enter through a task spec, not ad-hoc coding.
+
+The mechanical conventions — task naming, slug uniqueness, milestone version sanity against git tags, required plan blocks — are checked by `.claude/telos-lint.sh`, not re-derived by hand. Run it when the board looks inconsistent.
 
 Ad-hoc path (not preferred, for small or never-versioned projects and quick fixes): implement one task straight from `spec/tasks/` with /telos-milestone-apply's rules via /telos-task-apply, then close it on its own with /telos-task-done (moves it to `spec/done/tasks/`).
 
