@@ -64,6 +64,9 @@ into `design.md` before implementing — don't improvise step by step.
   non-negotiable. Naming them before the first step is also what makes the
   checkpoint trigger usable mid-run; discovering a principle after the diff
   exists is the expensive order.
+  The ad-hoc path has no milestone plan and so no `## Principle exceptions`
+  section to consult: every bend here is undecided by definition, and stops
+  for the user.
 
 ### 3. Implement — step by step
 

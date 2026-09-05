@@ -2,11 +2,13 @@
 # telos.sh — the mechanical half of the telos conventions, run as a command
 # instead of re-derived by a model on every invocation.
 #
-#   telos.sh lint    [dir]   check the board against the conventions
+#   telos.sh lint [--strict] [dir]   check the board against the conventions
+#                            --strict promotes wording/hygiene warnings to failures
 #   telos.sh next    [dir]   the next thing to work on (next-work rule)
 #   telos.sh board   [dir]   open tasks and planned milestones, one line each
 #   telos.sh show    <task> [dir]   one task's criteria, deps and step count
 #   telos.sh version [dir]   highest released/planned version and the next free
+#   telos.sh doctor  [dir]   check the telos install itself is intact
 #
 # Reports; never edits. lint exits 1 on findings; everything else exits 0.
 
@@ -14,10 +16,15 @@ set -uo pipefail
 
 cmd=${1:-lint}
 case "$cmd" in
-  lint|next|board|show|version) shift ;;
+  lint|next|board|show|version|doctor) shift ;;
   -h|--help|help) sed -n '2,12p' "$0" | sed 's/^# \?//'; exit 0 ;;
-  *) echo "telos.sh: unknown command '$cmd' (lint|next|board|show|version)" >&2; exit 2 ;;
+  *) echo "telos.sh: unknown command '$cmd' (lint|next|board|show|version|doctor)" >&2; exit 2 ;;
 esac
+
+# --strict turns wording and hygiene warnings into failures, the way
+# `openspec validate --strict` does: advisory day to day, enforced in CI.
+strict=0
+if [ "${1:-}" = "--strict" ]; then strict=1; shift; fi
 
 if [ "$cmd" = show ]; then
   want=${1:-}
@@ -26,6 +33,66 @@ if [ "$cmd" = show ]; then
 fi
 
 cd "${1:-.}" 2>/dev/null || { echo "telos.sh: no such directory: ${1:-.}" >&2; exit 2; }
+
+# ----------------------------------------------------------------- doctor ----
+# Is the install itself intact? Runs before the spec/ guard, because a repo that
+# has telos but no board yet is a normal state and still worth checking.
+if [ "$cmd" = doctor ]; then
+  d_fail=0
+  ok()   { printf '  ok    %s\n' "$*"; }
+  bad()  { printf '  BROKEN %s\n' "$*"; d_fail=1; }
+  note() { printf '  note  %s\n' "$*"; }
+
+  echo "telos install"
+  for f in telos-conventions.md telos-conventions-tasks.md telos-conventions-release.md \
+           telos-conventions-plan.md telos-conventions-apply.md; do
+    [ -f ".claude/telos/$f" ] && ok ".claude/telos/$f" || bad ".claude/telos/$f is missing"
+  done
+  if [ -f .claude/telos/telos.sh ]; then
+    [ -x .claude/telos/telos.sh ] && ok ".claude/telos/telos.sh (executable)" \
+      || bad ".claude/telos/telos.sh is not executable — chmod +x it"
+  else
+    bad ".claude/telos/telos.sh is missing"
+  fi
+  [ -f .claude/skills/telos/SKILL.md ] && ok ".claude/skills/telos/SKILL.md" \
+    || note ".claude/skills/telos/SKILL.md missing — commands still work, but the workflow is not discovered on its own"
+
+  n=$(ls .claude/commands/telos-*.md 2>/dev/null | wc -l)
+  [ "$n" -gt 0 ] && ok "$n telos slash commands" || bad "no telos commands in .claude/commands/"
+
+  # Every @-include a command declares must resolve, or that command loads blind.
+  miss=0
+  while IFS= read -r ref; do
+    [ -n "$ref" ] || continue
+    [ -e "${ref#@}" ] || { bad "a command includes ${ref#@}, which does not exist"; miss=1; }
+  done < <(grep -rho '@\.claude/[A-Za-z0-9._/-]*' .claude/commands 2>/dev/null | sort -u)
+  [ "$miss" -eq 0 ] && [ "$n" -gt 0 ] && ok "every command's @-includes resolve"
+
+  for a in deep-reasoner fast-worker fact-checker; do
+    [ -f ".claude/agents/$a.md" ] || note ".claude/agents/$a.md missing — commands that delegate to it will fall back to inline work"
+  done
+
+  echo
+  echo "not owned by telos"
+  [ -f CLAUDE.md ] && note "CLAUDE.md exists and is yours — telos never writes it" \
+    || note "no CLAUDE.md — how to build/test this project comes from README or tooling config; Claude Code's /init writes one"
+
+  for s in .claude/telos-conventions.md .claude/telos.sh .claude/telos-lint.sh \
+           .claude/rules/project.md .claude/commands/telos-project-rules.md; do
+    [ -e "$s" ] && note "$s is left over from an older telos — nothing reads it; rerun setup-telos.sh to clear it"
+  done
+
+  echo
+  if [ -d spec ]; then
+    echo "board: present — run 'telos.sh lint' to check it"
+  else
+    echo "board: no spec/ yet — /telos-north-star, then /telos-task-create"
+  fi
+  [ "$d_fail" -eq 0 ] && echo "telos.sh doctor: install is intact." \
+    || echo "telos.sh doctor: install is INCOMPLETE — rerun setup-telos.sh"
+  exit "$d_fail"
+fi
+
 [ -d spec ] || { echo "telos.sh: no spec/ here — nothing to report."; exit 0; }
 
 TYPES='SEC|BUG|PERF|DOC|TEST|REF|FEAT'
@@ -106,6 +173,18 @@ if [ "$cmd" = board ]; then
                               | sed -E 's/^P[1-3]-//' | paste -sd' ' -)"
   done < <(milestones)
   [ "$found" = 1 ] || echo "  (none)"
+  if [ -d spec/capabilities ]; then
+    echo
+    echo "CAPABILITIES (spec/capabilities/)"
+    for c in spec/capabilities/*.md; do
+      [ -f "$c" ] || continue
+      reqs=$(sed -n '/^## Requirements/,$p' "$c" | grep -c '^- ')
+      seed=$(sed -n '/^## Requirements/,$p' "$c" | grep -cF 'seeded (unverified)')
+      printf '  %-22s %2d requirements' "$(basename "$c" .md)" "$reqs"
+      [ "$seed" -gt 0 ] && printf '  (%d still seeded)' "$seed"
+      printf '\n'
+    done
+  fi
   exit 0
 fi
 
@@ -160,8 +239,12 @@ if [ "$cmd" = next ]; then
 fi
 
 # ------------------------------------------------------------------- lint ----
-fail=0
-err() { printf 'ERROR  %s\n' "$*"; fail=1; }
+fail=0; warns=0
+err()  { printf 'ERROR  %s\n' "$*"; fail=1; }
+warn() {
+  if [ "$strict" -eq 1 ]; then printf 'ERROR  %s\n' "$*"; fail=1
+  else printf 'warn   %s\n' "$*"; warns=$((warns+1)); fi
+}
 
 while IFS= read -r d; do
   [ -n "$d" ] || continue
@@ -206,12 +289,109 @@ while IFS= read -r p; do
   fi
 done < <(printf '%s' "$planned")
 
+# ------------------------------------------------ capability requirements ----
+# A requirement reads:  - <observable behavior> — `HANDLE`[, `HANDLE`] (version)
+# or, while a brownfield repo is still being described:
+#                       - <observable behavior> — seeded (unverified)
+REQ_TAIL='—[[:space:]]+(`[A-Z]+-[a-z0-9][a-z0-9-]*`([[:space:]]*,[[:space:]]*`[A-Z]+-[a-z0-9][a-z0-9-]*`)*[[:space:]]+\((v?[0-9]+\.[0-9]+\.[0-9]+|ad-hoc)\)|seeded \(unverified\))[[:space:]]*$'
+# Words that describe a feeling instead of an outcome anyone could check.
+WEASEL='gracefully|properly|correctly|appropriately|as expected|robustly|robust|seamlessly|seamless|intuitive|user-friendly|scalable|efficiently|efficient|performant|etc\.|and so on|where appropriate|if needed|as needed'
+# A requirement says what the system does; an imperative says what someone should do.
+CHORE='^- (Add|Implement|Create|Refactor|Update|Fix|Support|Improve|Introduce|Build|Write|Remove|Delete|Migrate|Rename|Ensure|Make|Allow) '
+
+seeded_n=0; verified_n=0
 if [ -d spec/capabilities ]; then
   while IFS= read -r c; do
     [ -n "$c" ] || continue
     grep -q '^## Requirements' "$c" || err "$c: no '## Requirements' section"
+    n=0
+    while IFS= read -r ln; do
+      [ -n "$ln" ] || continue
+      n=$((n+1))
+      text=${ln%%—*}
+      if printf '%s' "$ln" | grep -Eq "$REQ_TAIL"; then
+        if printf '%s' "$ln" | grep -qF 'seeded (unverified)'; then
+          seeded_n=$((seeded_n+1))
+        else
+          verified_n=$((verified_n+1))
+          for h in $(printf '%s' "$ln" | grep -o '`[A-Z]\+-[a-z0-9-]\+`' | tr -d '`'); do
+            task_dirs | grep -qE "/P[1-3]-${h}\$" \
+              || warn "$c: cites \`$h\`, which is no task anywhere in spec/"
+          done
+        fi
+      else
+        err "$c: requirement carries no attribution — needs '— \`HANDLE\` (version)' or '— seeded (unverified)':"
+        printf '         %s\n' "$ln"
+      fi
+      hit=$(printf '%s' "$text" | grep -Eoi "($WEASEL)" | head -n 1)
+      [ -n "$hit" ] && warn "$c: '$hit' is not observable — say what a reader could check:
+         $(printf '%s' "$text" | cut -c1-72)"
+      printf '%s' "$ln" | grep -Eq "$CHORE" \
+        && warn "$c: reads as a chore, not a behavior — starts with an imperative:
+         $(printf '%s' "$text" | cut -c1-72)"
+    done < <(sed -n '/^## Requirements/,$p' "$c" | grep '^- ')
+    [ "$n" -eq 0 ] && warn "$c: no requirements left — delete the file, per the capability rules"
+    dup=$(sed -n '/^## Requirements/,$p' "$c" | grep '^- ' | sed 's/[[:space:]]*—.*//' | sort | uniq -d)
+    [ -n "$dup" ] && err "$c: the same behavior is stated twice: $dup"
   done < <(find spec/capabilities -maxdepth 1 -name '*.md' -type f)
 fi
 
-[ "$fail" -eq 0 ] && echo "telos.sh lint: clean."
+# ------------------------------------------------- supersedes lifecycle ------
+# `**Supersedes:**` is the only declaration that a task changes shipped
+# behavior, so it is checked from both ends: before the close the requirement
+# it names must exist, and after the close it must no longer stand unchanged.
+while IFS= read -r d; do
+  [ -n "$d" ] || continue
+  [ -f "$d/detail.md" ] || continue
+  while IFS= read -r s; do
+    [ -n "$s" ] || continue
+    capfile=$(printf '%s' "$s" | grep -o '`[^`]*\.md`' | head -n 1 | tr -d '`')
+    reqtext=$(printf '%s' "$s" | sed 's/^- *//; s/^`[^`]*`[[:space:]]*—[[:space:]]*//')
+    if [ -z "$capfile" ]; then
+      warn "$d: supersedes entry names no capability file: $s"; continue
+    fi
+    target="spec/capabilities/$capfile"
+    case "$d" in
+      spec/done/*)
+        if [ -f "$target" ] && grep -qF "$reqtext" "$target"; then
+          err "$d closed, but $capfile still carries the requirement it superseded, unchanged:"
+          printf '         %s\n' "$(printf '%s' "$reqtext" | cut -c1-72)"
+        fi ;;
+      *)
+        if [ ! -f "$target" ]; then
+          err "$d: supersedes '$capfile', which does not exist"
+        elif ! grep -qF "$reqtext" "$target"; then
+          err "$d: supersedes a requirement $capfile does not contain — stale declaration:"
+          printf '         %s\n' "$(printf '%s' "$reqtext" | cut -c1-72)"
+        fi ;;
+    esac
+  done < <(sed -n '/^\*\*Supersedes:\*\*/,/^$/p' "$d/detail.md" | grep '^- ')
+done < <(task_dirs)
+
+# ------------------------------------------------- principle exceptions ------
+# A standing principle bent on purpose is a written row or it did not happen.
+while IFS= read -r p; do
+  [ -n "$p" ] || continue
+  grep -q '^## Principle exceptions' "$p" || continue
+  while IFS= read -r row; do
+    [ -n "$row" ] || continue
+    cells=$(printf '%s' "$row" | awk -F'|' '{c=0; for(i=2;i<NF;i++) if($i ~ /[^ ]/) c++; print c}')
+    [ "${cells:-0}" -ge 4 ] || err "$p: principle exception is incomplete — needs principle, bent by, why accepted, what would undo it:
+         $(printf '%s' "$row" | cut -c1-72)"
+  done < <(sed -n '/^## Principle exceptions/,/^## [^P]/p' "$p" \
+           | grep '^|' | grep -viE '^\|[[:space:]]*principle' | grep -vE '^\|[[:space:]-]*\|')
+done < <(find spec/milestones spec/done -name plan.md -type f 2>/dev/null)
+
+if [ $((seeded_n + verified_n)) -gt 0 ]; then
+  printf 'capabilities: %d requirements — %d verified, %d seeded' \
+    "$((seeded_n + verified_n))" "$verified_n" "$seeded_n"
+  [ "$seeded_n" -gt 0 ] \
+    && printf ' (seeded ones are provisional until a task verifies them)\n' \
+    || printf '\n'
+fi
+if [ "$fail" -eq 0 ]; then
+  [ "$warns" -gt 0 ] \
+    && echo "telos.sh lint: no errors, $warns warning(s) — rerun with --strict to enforce them." \
+    || echo "telos.sh lint: clean."
+fi
 exit "$fail"

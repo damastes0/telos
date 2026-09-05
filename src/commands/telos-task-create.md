@@ -213,9 +213,12 @@ cannot be promoted and has to be rewritten at close time.
   areas this task touches.
   - Contradicts nothing → nothing to record.
   - Deliberately changes or ends a shipped behavior → list every affected
-    requirement verbatim under `**Supersedes:**` in `detail.md`, so the close
-    knows exactly which lines to rewrite or delete. **Naming it is what makes
-    it a decision instead of a regression.**
+    requirement under `**Supersedes:**` in `detail.md`, one sub-bullet each,
+    **copied character for character** from the capability file. The close
+    applies exactly those edits, and `telos.sh lint` matches the text literally
+    from both ends — before the close it must exist, after the close it must be
+    gone or changed. A paraphrase reads as a stale declaration and fails the
+    lint. **Naming it is what makes it a decision instead of a regression.**
   - Contradicts one *by accident* → that is a regression, and it is
     load-bearing: stop and ask whether the shipped behavior is being changed on
     purpose, is a bug in the requirement, or is a constraint this task has to
@@ -293,8 +296,10 @@ Per the shared conventions:
    - [ ] Criterion 1
    - [ ] Criterion 2
 
-   **Supersedes:** [capability requirements this task changes or ends, quoted
-   verbatim with their file — or "none"]
+   **Supersedes:**
+   - `<capability>.md` — [the requirement line's text, copied character for
+     character from the capability file]
+   [or the single line `**Supersedes:** none`]
    **Dependencies / related:** [tasks, or "none"]
    **Security notes:** [auth/PII/validation touched, or "n/a"]
    ```

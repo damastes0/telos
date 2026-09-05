@@ -9,7 +9,11 @@ close a task. Read with `telos-conventions.md` (core).
 - `detail.md` (**required**) — problem statement: what's wrong or missing, why it
   matters, `**Priority:**`, `**Area:**` (file/line hints), related tasks,
   `**Assumptions:**` (the answers taken without asking — see below) and
-  `**Supersedes:**` (capability requirements this task will change or end).
+  `**Supersedes:**` (capability requirements this task will change or end —
+  one sub-bullet each, `` - `<capability>.md` — <the requirement text, verbatim> ``,
+  or the single word `none`). The text must match the capability line
+  character for character: `telos.sh lint` checks it from both ends, and a
+  paraphrase reads to it as a stale declaration.
 - `design.md` — architecture, the chosen approach, and the task's
   **implementation plan** (see below). Written by `/telos-task-create` for any
   task that needs more than one step; a genuinely single-step task folds its
@@ -107,10 +111,37 @@ confirmed true in the code, so the file never states an intention.
   change that alters existing behavior rewrites that requirement line, one that
   ends a behavior deletes it, and git holds the history. A capability whose
   last requirement is removed has its file deleted.
+- **Wording is checked, not just structure.** `telos.sh lint` reads every
+  requirement line and rejects three things: an unobservable word
+  (*gracefully*, *properly*, *robust*, *scalable*, *as expected* — say what a
+  reader could check instead), a line that starts with an imperative verb
+  (*Add a rename button* is a chore, not a behavior the system has), and a
+  requirement with no attribution. The first two are warnings by default and
+  failures under `--strict`; run that in CI, where a convention nobody enforces
+  is a convention that rots.
+- **Seeded requirements describe a codebase nobody specced.** A repo adopting
+  telos late has behavior with no task behind it. `/telos-capabilities` writes
+  those as `— seeded (unverified)`: read off the code, useful immediately for
+  the regression check, and **explicitly not** claimed as verified. A seeded
+  line is upgraded to a real handle and version the first time a task touches
+  that behavior and a close confirms it. `telos.sh board` and `lint` both
+  report how many are still seeded, so the gap between "described" and
+  "verified" stays visible instead of being quietly forgotten.
 - **Superseding is declared before it happens.** A task that will contradict an
   existing requirement names it under `**Supersedes:**` in its `detail.md`
   (see task files); the close applies exactly those edits. Behavior is never
   changed by a line quietly going stale.
+- **The declaration is enforced from both ends.** Before the close, a
+  `**Supersedes:**` entry must name a requirement that actually exists — a
+  stale one is an error, not a note. After the close, that requirement must no
+  longer stand unchanged: if the task sits in `spec/done/` and its superseded
+  line is still there character for character, the close skipped the promotion
+  step and `telos.sh lint` says so. That second check is what turns the
+  convention into something with teeth; a declared supersede can no longer be
+  forgotten between filing and release.
+  What a script still **cannot** catch is an *undeclared* contradiction — two
+  requirement sentences that conflict in meaning. That remains a reading job,
+  done at `/telos-task-create` step 6 and again at the close.
 - **Read before filing.** `/telos-task-create` and `/telos-task-update` check
   proposed work against these files — a change that contradicts a shipped
   requirement without declaring it is a regression, and gets flagged as one.

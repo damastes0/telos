@@ -72,6 +72,10 @@ here per the guard protocol before writing code.
   non-negotiable. Naming them before the first step is also what makes the
   checkpoint trigger usable mid-run; discovering a principle after the diff
   exists is the expensive order.
+  A bend already accepted at the milestone gate appears as a row in the plan's
+  `## Principle exceptions` — read that section first: those steps proceed
+  without stopping, because the decision has been taken and recorded. A step
+  bending a principle with **no** row is undecided, and still stops.
 
 ### 3. Implement — step by step
 

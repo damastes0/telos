@@ -49,7 +49,9 @@ by hand** — it answers in one call what otherwise costs a read per task:
 | `telos.sh board` | every open task (priority, title, dependencies) and every planned milestone (task count, steps ticked) — one line each |
 | `telos.sh show <task>` | one task's criteria, priority, area, dependencies, supersedes, and step count |
 | `telos.sh version` | highest released and planned version, and the next free patch/minor/major |
-| `telos.sh lint` | naming, required `detail.md`, handle uniqueness across `spec/`, semver and ordering against `git tag`, required `plan.md` blocks, capability structure |
+| `telos.sh lint` | naming, required `detail.md`, handle uniqueness across `spec/`, semver and ordering against `git tag`, required `plan.md` blocks, capability requirement wording and attribution, the supersedes lifecycle from both ends, and complete principle-exception rows |
+| `telos.sh lint --strict` | the same, with the wording and hygiene **warnings** promoted to failures — advisory day to day, enforced in CI |
+| `telos.sh doctor` | whether the telos install itself is intact: conventions present, script executable, every command's `@`-includes resolving, and any file an older telos left behind |
 
 Read the underlying files when you need the *content* — a task's problem
 statement, a plan's step detail, a design's reasoning. Use the script when you

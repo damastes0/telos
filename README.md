@@ -5,32 +5,45 @@ Telos is a lightweight workflow package for introducing structured planning and 
 ## What is included
 
 - Shared conventions, split so no command loads rules it cannot use: [core](src/telos/telos-conventions.md) (storage, tooling, naming, filing — every command), plus [tasks](src/telos/telos-conventions-tasks.md), [release](src/telos/telos-conventions-release.md), [plan](src/telos/telos-conventions-plan.md), and [apply](src/telos/telos-conventions-apply.md). Each convention has exactly one home.
-- A script in [src/telos/telos.sh](src/telos/telos.sh) that answers the mechanical questions instead of making the model read the board file by file: `next` (what to work on), `board` (every open task and milestone, one line each), `show <task>`, `version` (next free semver), and `lint` (naming, slug uniqueness, version sanity against git tags, required plan blocks).
+- A script in [src/telos/telos.sh](src/telos/telos.sh) that answers the mechanical questions instead of making the model read the board file by file: `next` (what to work on), `board` (every open task, milestone and capability, one line each), `show <task>`, `version` (next free semver), and `lint` — naming, slug uniqueness, version sanity against git tags, required plan blocks, capability requirement wording and attribution, the supersedes lifecycle checked from both ends, and complete principle-exception rows. `lint --strict` promotes the wording warnings to failures, for CI.
 - Slash-command prompt files in [src/commands](src/commands) that can be copied into a repository for use with Claude Code.
 - Agent definition files in [src/agents](src/agents) that can be installed as Claude Code subagents.
-- Project instructions in [src/CLAUDE.md](src/CLAUDE.md) that describe the workflow and agent-routing guidance for a repository.
+- A skill in [src/skills/telos/SKILL.md](src/skills/telos/SKILL.md), installed to `.claude/skills/telos/`, which Claude Code discovers on its own — so the workflow is known without telos writing anything into your `CLAUDE.md`.
 - A generic workflow that focuses on planning, verification, and delivery rather than any specific framework, language, or product domain.
 
 ## How to use this in a new repository
 
-1. Copy the shared conventions, command prompts, agent definitions, and project instructions into the target repository:
-
 ```bash
-mkdir -p .claude/commands .claude/agents .claude/telos
-cp src/telos/telos-conventions*.md .claude/telos/
-cp src/telos/telos.sh .claude/telos/telos.sh && chmod +x .claude/telos/telos.sh
-cp src/commands/*.md .claude/commands/
-cp src/agents/*.md .claude/agents/
-cp src/CLAUDE.md CLAUDE.md
+./setup-telos.sh /path/to/your/repo
 ```
 
-2. Review the copied [src/CLAUDE.md](src/CLAUDE.md) file and adapt it to your repository’s workflow, test commands, coding conventions, or guardrails.
+Then verify the install:
 
-3. Keep the slash-command prompts generic and use the repository-specific files for implementation details.
+```bash
+cd /path/to/your/repo && .claude/telos/telos.sh doctor
+```
+
+`doctor` checks that every conventions file is present, that `telos.sh` is executable, that each command's `@`-includes resolve, and that no file from an older telos is still lying around. It exits non-zero if the install is incomplete.
+
+## What telos owns, and what it doesn't
+
+Telos writes only inside `.claude/`:
+
+| Path | Contents |
+|---|---|
+| `.claude/telos/` | the conventions files and `telos.sh` |
+| `.claude/commands/telos-*.md` | the slash commands |
+| `.claude/skills/telos/` | the workflow skill Claude Code discovers on its own |
+| `.claude/agents/` | the three subagent definitions |
+
+**It never writes `CLAUDE.md`, and it defines no project-instruction file of its own.** That file belongs to the project: a workflow package that overwrites it stops the repository from having instructions of its own, and makes telos something you have to adopt wholesale rather than add. How to build, test and lint a given project is read from that project's own `CLAUDE.md`, README or tooling config at the moment it's needed — never assumed, never copied into telos. If a repository has no such file yet, Claude Code's built-in `/init` writes one; telos does not duplicate it.
+
+Installing over an older telos removes the files it used to own — `.claude/rules/project.md`, the old flat `.claude/telos-conventions*.md`, `.claude/telos-lint.sh` — and reports what it cleared. An existing `CLAUDE.md` is left alone even if a previous version of telos wrote it; if you want the old telos section gone, delete it yourself.
 
 ## Command reference
 
 - /telos-north-star: define or review the project direction and finish line. This produces a north-star document that becomes the reference for future work.
+- /telos-capabilities: describe what an existing codebase already does — seed spec/capabilities/ with provisional requirements marked unverified, so a project adopting telos late has something for the regression check to compare against. With no arguments, reports how much of the system is described and how much is still seeded.
 - /telos-idea: capture a raw idea as one line in spec/ideas.md, grouped by category, to be promoted into a task later.
 - /telos-task-create: turn an idea into a scoped task with a priority, acceptance criteria, dependencies, and a step-by-step implementation plan. When a release plan exists the task is placed in it as it is filed — urgent work as its own release ahead of the queue. Answers that aren't load-bearing are recorded as assumptions rather than asked, and the whole task is confirmed at one gate.
 - /telos-task-update: revise an existing task — re-evaluate the issue, explore the fix, and rewrite its spec and implementation plan (re-merging its milestone plan when it belongs to one), asking on any unresolved difference.
@@ -60,3 +73,5 @@ That sequence keeps the workflow consistent while leaving the actual implementat
 `spec/tasks/`, `spec/milestones/` and `spec/done/` describe **changes**: what was wrong, what got built, in what order. Replaying all of them is the only way to answer "what does this system do?" — which is why they are not the spec.
 
 `spec/capabilities/` is. One file per capability, one line per requirement, each written only after a `-done` command verified it against the code. New work is checked against it before filing, so a change that would contradict shipped behavior is either declared (`**Supersedes:**`) or caught as a regression. The task board stays the plan; the capability files stay the truth.
+
+A repo adopting telos late starts with that file empty, which makes the regression check useless for a while. `/telos-capabilities` seeds it from the existing codebase — reading tests first, documentation last — and marks every line `— seeded (unverified)`, because nothing in that pass has been verified. A seeded line earns its handle and version the first time a task touches that behavior and a close confirms it; `telos.sh board` and `lint` both report how many are still provisional.

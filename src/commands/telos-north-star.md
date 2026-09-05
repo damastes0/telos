@@ -136,13 +136,16 @@ miss, say what's missing and help fill it:
   6. **What is OFF the path** — the project-specific drift patterns.
   7. **The guard protocol** — the firm-then-defer steps.
   8. Footer — where things live (this file = direction; `spec/capabilities/` = what
-     the system does today; `spec/` = the work; `CLAUDE.md` and `.claude/rules/` = how
-     to build). Keep the file short; "how" belongs elsewhere.
+     the system does today; `spec/` = the work; the project's own `CLAUDE.md` / README /
+     tooling config = how to build it). Keep the file short; "how" belongs elsewhere, and
+     telos does not own the file it lives in.
 - Show the final file, ask for a last read-through, and apply corrections.
 - Close by confirming the user is set up: the north star now guards every future request.
-  Suggest `/telos-project-rules` as the next step — it fills `.claude/rules/project.md`
-  with the technical details and maintenance rules of the project; after that,
-  `/telos-milestone-create` turns the first tasks on the path into a concrete milestone.
+  Point at what comes next: `/telos-task-create` files the first work on the path, and
+  `/telos-plan` orders it into releases. If the repo has no build/test instructions of
+  its own yet, say so once — telos reads them from the project's `CLAUDE.md`, README, or
+  tooling config and never keeps its own copy, and Claude Code's `/init` writes that file
+  if it is missing.
 
 ## Ground rules
 

@@ -8,25 +8,36 @@ fi
 
 destination_dir="$1"
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-source_conventions_glob="$script_dir/src/telos/telos-conventions"*.md
-source_script="$script_dir/src/telos/telos.sh"
-source_commands_dir="$script_dir/src/commands"
-source_agents_dir="$script_dir/src/agents"
-source_claude_file="$script_dir/src/CLAUDE.md"
-source_project_rules="$script_dir/src/rules/project.md"
 
-mkdir -p "$destination_dir/.claude/commands" "$destination_dir/.claude/agents" "$destination_dir/.claude/rules" "$destination_dir/.claude/telos"
+mkdir -p "$destination_dir/.claude"
 
-rm -f "$destination_dir/.claude/telos-conventions"*.md "$destination_dir/.claude/telos-lint.sh" "$destination_dir/.claude/telos.sh" "$destination_dir/.claude/telos/telos-conventions"*.md
-cp -f $source_conventions_glob "$destination_dir/.claude/telos/"
-cp -f "$source_script" "$destination_dir/.claude/telos/telos.sh"
+# Telos owns exactly these paths and nothing else. It never writes CLAUDE.md:
+# that file belongs to the project, and a workflow that overwrites it stops the
+# project from having instructions of its own.
+rm -f "$destination_dir/.claude/commands"/telos-*.md \
+      "$destination_dir/.claude/telos/telos-conventions"*.md
+
+# src/ mirrors .claude/ one-to-one, so the install is a straight copy.
+cp -Rf "$script_dir/src/." "$destination_dir/.claude/"
 chmod +x "$destination_dir/.claude/telos/telos.sh"
-cp -f "$source_claude_file" "$destination_dir/CLAUDE.md"
-rm -f "$destination_dir/.claude/commands"/telos-*.md
-cp -f "$source_commands_dir"/*.md "$destination_dir/.claude/commands/"
-cp -f "$source_agents_dir"/*.md "$destination_dir/.claude/agents/"
-if [ ! -f "$destination_dir/.claude/rules/project.md" ]; then
-  cp "$source_project_rules" "$destination_dir/.claude/rules/project.md"
-fi
 
-echo "Telos files installed in $destination_dir"
+# Files earlier versions installed, which nothing reads any more. The project's
+# own CLAUDE.md is deliberately not touched, even if an old install wrote it.
+stale=""
+for f in ".claude/telos-conventions.md" ".claude/telos-conventions-tasks.md" \
+         ".claude/telos-conventions-plan.md" ".claude/telos-conventions-apply.md" \
+         ".claude/telos-conventions-release.md" ".claude/telos-lint.sh" \
+         ".claude/telos.sh" ".claude/rules/project.md" \
+         ".claude/commands/telos-project-rules.md"; do
+  if [ -e "$destination_dir/$f" ]; then rm -f "$destination_dir/$f"; stale="$stale $f"; fi
+done
+rmdir "$destination_dir/.claude/rules" 2>/dev/null || true
+
+echo "Telos installed in $destination_dir"
+echo "  .claude/telos/        conventions + telos.sh"
+echo "  .claude/commands/     $(ls "$script_dir/src/commands" | wc -l) slash commands"
+echo "  .claude/skills/telos/ workflow skill (auto-discovered)"
+echo "  .claude/agents/       $(ls "$script_dir/src/agents" | wc -l) subagents"
+[ -n "$stale" ] && echo "  removed stale:$stale"
+echo
+echo "CLAUDE.md was not touched — it is yours. Run '.claude/telos/telos.sh doctor' to verify the install."

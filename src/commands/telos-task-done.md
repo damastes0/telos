@@ -74,6 +74,10 @@ specs** rules in the shared conventions:
    stale line. Report both readings and let the user choose — never silently
    overwrite behavior another task established.
 
+5. **Verify the promotion landed**: run `.claude/telos/telos.sh lint` — it
+   flags a closed task whose superseded requirement still stands unchanged in
+   `spec/capabilities/`, which is exactly this step having been skipped.
+
 → **Output**: `spec/capabilities/` reflects what the system now does
 
 ### 4. Archive the task

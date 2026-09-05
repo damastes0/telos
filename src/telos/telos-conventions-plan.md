@@ -76,6 +76,9 @@ plan follows these rules:
 - **Recorded baseline**: the plan opens with the baseline recorded when it was
   written (see below). An apply run compares against it instead of
   rediscovering what was already broken.
+- **Principle exceptions**: any standing principle this milestone bends is
+  recorded as a row (see below) — never as a remark at a gate that nobody can
+  find afterwards.
 - **Coverage**: the plan closes with the criterion-to-step map (see below).
   Writing it is what proves the merge lost nothing.
 
@@ -135,3 +138,39 @@ apart.
 
 The table is refreshed whenever the plan changes — `/telos-milestone-update`
 when tasks are added, `/telos-task-update` when a task's steps are re-merged.
+
+### Principle exceptions (`plan.md`)
+
+A standing principle in `spec/north_star.md` is non-negotiable by definition,
+so bending one is a decision — and a decision that exists only as something the
+user said "yes" to at a gate is a decision nobody can audit a month later. When
+the `/telos-milestone-create` gate surfaces a principle this milestone bends
+and the user accepts it, the acceptance is **written into the plan**:
+
+```markdown
+## Principle exceptions
+
+| Principle | Bent by | Why accepted | What would undo it |
+|---|---|---|---|
+| No breaking changes without a major bump | `REF-config-api` | The config seam is internal in practice; no stamped app reads it | Any downstream app reading `config.*` — then this needs a major |
+```
+
+- **Only the user creates a row.** The gate names the conflict and proposes;
+  the row records what the user decided. A model never files one on its own,
+  and never files one for a principle the user was not shown.
+- **All four columns or it is not a decision.** "What would undo it" is the
+  column that does the work: it names the condition under which the exception
+  stops being acceptable, so a later reader can check whether it still holds.
+  `telos.sh lint` fails an incomplete row.
+- **Apply runs read them.** The two apply commands load this section with the
+  plan; a step covered by an exception proceeds without stopping at the
+  standing-principle checkpoint, because the decision has already been taken.
+  A step bending a principle with **no** row still stops.
+- **The close surfaces them.** `/telos-milestone-done` reports every exception
+  in the release summary, so a bent principle is visible at the moment the
+  version ships rather than buried in an archived plan.
+- **An exception that outlives its milestone means the principle is wrong.**
+  These are per-milestone records, not a permanent register. If the same
+  exception is needed again, that is the signal to amend `spec/north_star.md`
+  through `/telos-north-star` — carrying a standing exception forever is how a
+  principle quietly stops meaning anything.

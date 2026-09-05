@@ -82,6 +82,12 @@ task in plan order:
    stale line. Report both readings and let the user choose — never silently
    overwrite behavior an earlier milestone established.
 
+6. **Verify the promotion landed**: run `.claude/telos/telos.sh lint`. It
+   checks the supersedes lifecycle from the archived side — a closed task whose
+   superseded requirement is still in `spec/capabilities/` character for
+   character means this step was skipped. Fix it here; the check exists so a
+   declared supersede cannot be lost between filing and release.
+
 → **Output**: `spec/capabilities/` reflects what the system does as of
 `<version>`
 
@@ -111,7 +117,10 @@ it yourself.
 
 Summarize: the version closed, the tasks that shipped, the capability
 requirements added, rewritten, or removed (naming any task that made no
-capability change), where it now lives, and what's next on the board (the next
+capability change), **every `## Principle exceptions` row the plan carries** —
+a bent principle should be read at the moment the version ships, not left in an
+archived plan, and an exception the project has now needed twice is a sign the
+principle wants amending via `/telos-north-star` — where it now lives, and what's next on the board (the next
 planned `spec/milestones/` version, or `/telos-milestone-create` to define
 one).
 

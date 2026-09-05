@@ -111,8 +111,12 @@ Present for approval in one message:
   bump"). They were checked when each task was filed *individually*; the
   combined scope is the first place a milestone-level violation becomes
   visible, and this gate is the last place it is cheap to fix. Nothing is
-  silently waved through: a principle the user chooses to bend is recorded in
-  `plan.md` with that decision.
+  silently waved through. If the user accepts a bend, it becomes a
+  **`## Principle exceptions` row** in `plan.md` (step 7) — principle, the task
+  that bends it, why it was accepted, and **what would undo it**. Ask for that
+  last column explicitly; it is the one that lets a later reader check whether
+  the exception still holds, and `telos.sh lint` fails a row without it. A bend
+  the user does not accept is not a row — it goes back to the task.
 
 **Nothing is created until the user agrees.** If they cut or add tasks, redo
 steps 2–3 for the new set (dependencies and version can both change) and
@@ -180,6 +184,10 @@ steps tied to acceptance criteria, merged seams. In addition:
 - A task whose steps are absorbed into other tracks still gets a one-line
   "covered by" note under its handle, so nothing looks dropped.
 
+- **Record the accepted bends — `## Principle exceptions`**: every standing
+  principle the step-4 gate surfaced *and the user accepted* becomes a row, in
+  the format the shared conventions define. No bend accepted → no section. A
+  bend the user rejected is not recorded here; it changed the scope instead.
 - **Prove the merge lost nothing — the `## Coverage` table**: interleaving
   steps across tasks is exactly the operation that drops one. Before the plan
   is finished, build the criterion-to-step table defined in the shared
