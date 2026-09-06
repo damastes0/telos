@@ -48,6 +48,11 @@ A task filed before plans existed (or one whose plan no longer matches the
 code) has no script: propose a step split here, get it confirmed, and write it
 into `design.md` before implementing — don't improvise step by step.
 
+For the **code** a step builds on — an upstream service, the interface a
+caller expects — load it per **Loading code context cheaply** in the shared
+apply conventions: pull the contract, not the whole file, and let
+`telos-fact-checker` return the seam when that compresses.
+
 ### 2. Choose scope (the gate)
 
 - Confirm the scope in one line: the task's steps / acceptance criteria.
@@ -57,16 +62,10 @@ into `design.md` before implementing — don't improvise step by step.
   `/telos-task-apply` runs in order, or a milestone.
 - North-star guard applies: if implementing the scope would drift off-path,
   flag it here per the guard protocol before writing code.
-- **Standing principles**: read the non-negotiables in `spec/north_star.md` and
-  name any scoped step that bends one, in one line each. They constrain *how*
-  the work is done rather than what gets built, so they are invisible from the
-  plan alone — a step reads as reasonable while quietly costing a
-  non-negotiable. Naming them before the first step is also what makes the
-  checkpoint trigger usable mid-run; discovering a principle after the diff
-  exists is the expensive order.
-  The ad-hoc path has no milestone plan and so no `## Principle exceptions`
-  section to consult: every bend here is undecided by definition, and stops
-  for the user.
+- **Standing principles**: apply the scope-gate principle check from **Standing
+  principles at the scope gate** in the shared apply conventions. The ad-hoc
+  path has no `## Principle exceptions` section, so every bend here is undecided
+  by definition and stops for the user.
 
 ### 3. Implement — step by step
 

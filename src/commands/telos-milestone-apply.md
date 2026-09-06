@@ -48,6 +48,11 @@ same steps in a worse form — un-interleaved, un-deduplicated, and stale
 wherever the merge reordered them. A six-task milestone is seven files this
 way, not thirteen.
 
+For the **code** a scoped step builds on — a prior step's output, an upstream
+service, the interface a caller expects — load it per **Loading code context
+cheaply** in the shared apply conventions: pull the contract, not the whole
+file, and let `telos-fact-checker` return the seam when that compresses.
+
 `.claude/telos/telos.sh board` gives the milestone's task list and step counts in one
 call if you only need the shape before choosing scope.
 
@@ -71,17 +76,11 @@ call if you only need the shape before choosing scope.
 North-star guard applies: if executing the scope would drift off-path, flag it
 here per the guard protocol before writing code.
 
-- **Standing principles**: read the non-negotiables in `spec/north_star.md` and
-  name any scoped step that bends one, in one line each. They constrain *how*
-  the work is done rather than what gets built, so they are invisible from the
-  plan alone — a step reads as reasonable while quietly costing a
-  non-negotiable. Naming them before the first step is also what makes the
-  checkpoint trigger usable mid-run; discovering a principle after the diff
-  exists is the expensive order.
-  A bend already accepted at the milestone gate appears as a row in the plan's
-  `## Principle exceptions` — read that section first: those steps proceed
-  without stopping, because the decision has been taken and recorded. A step
-  bending a principle with **no** row is undecided, and still stops.
+- **Standing principles**: apply the scope-gate principle check from **Standing
+  principles at the scope gate** in the shared apply conventions. For this
+  command: a bend already carried as a `## Principle exceptions` row in
+  `plan.md` proceeds without stopping; a step bending a principle with **no**
+  row is undecided and still stops.
 
 ### 3. Implement — step by step
 

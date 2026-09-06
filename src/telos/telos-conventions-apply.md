@@ -1,8 +1,55 @@
 # Telos conventions — applying a plan
 
-How an apply run paces itself, delegates to subagents, and decides whether a
-red check is its own. Loaded by `/telos-task-apply` and
+How an apply run paces itself, loads context, delegates to subagents, and
+decides whether a red check is its own. Loaded by `/telos-task-apply` and
 `/telos-milestone-apply`. Read with `telos-conventions.md` (core).
+
+## Loading code context cheaply (apply commands)
+
+The plan is the script, but each step still has to load the code it changes
+and the **seam it builds on** — a prior step's output, an upstream service,
+the interface a caller expects. On a typical apply run this load is the single
+largest cost, and most of it is avoidable:
+
+- **Pull the contract, not the whole file.** When a step needs how something
+  is *called* — a signature, a return/DTO shape, the public surface of a
+  module — get exactly that: an interface or signature lookup, a code-graph
+  query, or a `telos-fact-checker` recon asked to return the seam and nothing
+  else. Reading a large service end to end to use one method is the default
+  waste here. This is **Delegating to agents** rule 2 (delegate when the
+  output compresses) applied to reading code — and *compression*, not
+  parallelism, is the trigger, so it holds on a single-track run too.
+- **Range-limit the reads you keep.** When you do open a known large file,
+  read the one class or function the step touches, not the module.
+- **A new file that mirrors an existing one** — a second handler, a parallel
+  template, another test module — is copied from its sibling and edited down,
+  not composed from a blank file. You pay for the delta, not for re-deriving
+  a shape the repo already contains.
+
+A full read is still right when a step's decision genuinely turns on a file's
+whole shape — a design's reasoning, a plan step's detail, a capability spec.
+The rule is against reading a file to learn one line of it.
+
+## Standing principles at the scope gate (apply commands)
+
+Both apply commands, at the scope gate, read the non-negotiables in
+`spec/north_star.md` and name any scoped step that bends one, one line each.
+Principles constrain *how* the work is done rather than what gets built, so
+they are invisible from the plan alone — a step reads as reasonable while
+quietly costing a non-negotiable. Naming them before the first step is also
+what makes the checkpoint trigger usable mid-run; discovering a principle
+after the diff exists is the expensive order.
+
+What a named bend then does differs by command:
+
+- **`/telos-milestone-apply`**: a bend already accepted at the milestone gate
+  is a row in the plan's `## Principle exceptions` — read that section first;
+  those steps proceed without stopping, the decision having been taken and
+  recorded. A step bending a principle with **no** row is undecided, and still
+  stops.
+- **`/telos-task-apply`**: the ad-hoc path has no milestone plan and so no
+  `## Principle exceptions` section to consult — every bend is undecided by
+  definition, and stops for the user.
 
 ## Review checkpoints (apply commands)
 
