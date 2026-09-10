@@ -68,13 +68,34 @@ worked around.
 
 → **Output**: verified-complete verdict, or a per-task list of what's missing
 
+### 2b. Sweep in completed tasks that were never in the milestone
+
+Look through `spec/tasks/` for tasks whose work is **already shipped** — every
+acceptance criterion in `detail.md`/`design.md` demonstrably true in the code —
+but which were never assigned to this milestone and never closed via
+`/telos-task-done`. Verify each one to the same standard as step 2 (evidence per
+criterion, no evidence → not swept). List the candidates and the evidence, then:
+
+- **Do not touch `plan.md`** and **do not run `/telos-milestone-update`** — the
+  milestone plan is left exactly as it is.
+- `git mv spec/tasks/<task> spec/done/<version>/` — the verified task rides along
+  in this release.
+- Its verified criteria are promoted in step 3 and it gets a changelog line in
+  step 5, exactly like a task that was in the milestone.
+
+A task in `spec/tasks/` that is **not** fully shipped stays put — this sweep only
+picks up work that is done in reality.
+
+→ **Output**: list of swept-in tasks (or none), each moved into
+`spec/done/<version>/`
+
 ### 3. Promote the verified behavior (`spec/capabilities/`)
 
 Step 2 just confirmed every criterion of every task is true in the code. That
 result is the only thing in the whole workflow that describes the **system**
 rather than a change to it — record it before the milestone is archived away.
 Per the **capability specs** rules in the shared conventions, working task by
-task in plan order:
+task in plan order — then any tasks swept in at step 2b, in `ls` order:
 
 1. For each verified criterion that states **observable behavior**, add a line
    to `spec/capabilities/<name>.md`, followed by the task's `<TYPE>-<slug>`
@@ -119,7 +140,8 @@ separate log file is written or created.
 Look for a changelog file at the repo root (`CHANGELOG.md`, `CHANGELOG`, or
 whatever casing/extension the project already uses — don't create one if
 none exists). If found, add an entry for `<version>` summarizing what shipped
-— one line per task, drawn from the milestone's `plan.md`/task titles —
+— one line per task, drawn from the milestone's `plan.md`/task titles, plus a
+line for each task swept in at step 2b —
 following the file's existing format and section conventions. Entries the
 apply runs already left under unreleased/next are moved into that section, not
 repeated below it. Stage it with the rest of the release commit; never commit
@@ -177,6 +199,10 @@ them is the user's job — suggest, never run.
 - **Never commit or tag yourself**: move files, then stop — but always hand
   the user the concrete commit/tag commands so the release actually gets
   finished; the user reviews and runs them.
+- **Completed strays ride the release**: a task in `spec/done/tasks/` that is
+  already shipped in reality is swept into `spec/done/<version>/` at close and
+  promoted like any other — without editing `plan.md` or running
+  `/telos-milestone-update`. Unfinished tasks are never swept.
 - **Changelog is opt-in, never invented**: update one only if the project
   already has a changelog file; don't create the convention for a project
   that doesn't use it. `spec/capabilities/` is not opt-in — it is part of
