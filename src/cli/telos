@@ -10,7 +10,6 @@ from pathlib import Path
 from copy import deepcopy
 
 TELOS_CFG = ".telos.json"
-PROJECTS_CFG = ".projects.json"
 
 KNOWN_AGENTS = ["claude", "codex", "cursor-agent", "gemini", "aider"]
 
@@ -32,6 +31,7 @@ TELOS_DEFAULT_CONFIG = {
         "branch": "develop",
     },
     "agent": None,
+    "projects": {},
 }
 
 
@@ -62,9 +62,9 @@ class Telos:
     def _save_config(self):
         Config.write(self._config_path, self._config)
 
-    def add_project(self, name, repo, branch=None, type_=None, desc=None):
-        projects_path = os.path.join(self._path, PROJECTS_CFG)
-        projects = Config.read(projects_path, {})
+    def add_project(self, repo, branch=None, type_=None, desc=None):
+        projects = self._config["projects"]
+        name = repo.rstrip("/").rsplit("/", 1)[-1].removesuffix(".git")
         if name in projects:
             sys.exit(f"project '{name}' already exists")
 
@@ -81,22 +81,11 @@ class Telos:
             "type": type_,
             "desc": desc,
         }
-        Config.write(projects_path, projects)
+        self._save_config()
+        return name
 
     def list_projects(self):
-        projects_path = os.path.join(self._path, PROJECTS_CFG)
-        return Config.read(projects_path, {})
-
-    def edit_projects(self):
-        projects_path = os.path.join(self._path, PROJECTS_CFG)
-        if not Path(projects_path).exists():
-            Config.write(projects_path, {})
-        self._edit_file(projects_path)
-
-    @staticmethod
-    def _edit_file(path):
-        editor = os.environ.get("VISUAL") or os.environ.get("EDITOR") or "vi"
-        subprocess.run([editor, path])
+        return self._config["projects"]
 
     def init(self, repo: str = None, branch: str = None):
         for key, dirs in self._config.items():
@@ -129,9 +118,6 @@ class Telos:
     def src(self):
         return self._config["src"]["repo"] or self._config["src_dir"]
 
-    def edit_config(self):
-        self._edit_file(self.config_path)
-
     @staticmethod
     def _choose_agent():
         found = [a for a in KNOWN_AGENTS if shutil.which(a)]
@@ -153,18 +139,12 @@ def cmd_init(args):
     print(f"  agent: {telos.agent or 'none detected'}")
     print(f"  src: {telos.src}")
     print(f"  config: {telos.config_path}")
-    print(
-        "Edit settings anytime by changing that file directly, or run `telos config edit`."
-    )
-
-
-def cmd_config_edit(args):
-    Telos().edit_config()
+    print("Edit settings anytime by changing that file directly.")
 
 
 def cmd_project_add(args):
-    Telos().add_project(args.name, args.repo, args.branch, args.type, args.desc)
-    print(f"project '{args.name}' added")
+    name = Telos().add_project(args.repo, args.branch, args.type, args.desc)
+    print(f"project '{name}' added")
 
 
 def cmd_project_list(args):
@@ -176,10 +156,6 @@ def cmd_project_list(args):
         print(f"{name}\t{p['type']}\t{p['branch']}\t{p['repo']}\t{p['desc']}")
 
 
-def cmd_project_edit(args):
-    Telos().edit_projects()
-
-
 def build_parser():
     parser = argparse.ArgumentParser(prog="telos")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -189,19 +165,9 @@ def build_parser():
     p_init.add_argument("branch", nargs="?", help="branch to clone and use as default")
     p_init.set_defaults(func=cmd_init)
 
-    p_config = sub.add_parser("config", help="manage the telos configuration")
-    sub_config = p_config.add_subparsers(dest="config_command", required=True)
-    p_config_edit = sub_config.add_parser(
-        "edit", help="open .telos.json in your editor"
-    )
-    p_config_edit.set_defaults(func=cmd_config_edit)
-
     p_project = sub.add_parser("project", help="manage tracked projects")
     sub_project = p_project.add_subparsers(dest="project_command", required=True)
     p_project_add = sub_project.add_parser("add", help="clone and register a project")
-    p_project_add.add_argument(
-        "name", help="project name, used as directory under projects_dir"
-    )
     p_project_add.add_argument("repo", help="repo to clone")
     p_project_add.add_argument(
         "branch",
@@ -219,11 +185,6 @@ def build_parser():
 
     p_project_list = sub_project.add_parser("list", help="list registered projects")
     p_project_list.set_defaults(func=cmd_project_list)
-
-    p_project_edit = sub_project.add_parser(
-        "edit", help="open .projects.json in your editor"
-    )
-    p_project_edit.set_defaults(func=cmd_project_edit)
 
     return parser
 
