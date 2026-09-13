@@ -3,12 +3,15 @@
 import argparse
 import json
 import os
+import shutil
 import subprocess
 import sys
 from pathlib import Path
 from copy import deepcopy
 
 TELOS_CFG = ".telos.json"
+
+KNOWN_AGENTS = ["claude", "codex", "cursor-agent", "gemini", "aider"]
 
 BOARD_DIRS = {
     "ideas_dir": os.path.join("board", "ideas"),
@@ -27,6 +30,7 @@ TELOS_DEFAULT_CONFIG = {
         "repo": "",
         "branch": "develop",
     },
+    "agent": None,
 }
 
 
@@ -48,13 +52,14 @@ class Telos:
 
     def __init__(self):
         self._path = str(Path(".").resolve())
+        self._config_path = os.path.join(self._path, TELOS_CFG)
         self._config = Config.read(
-            os.path.join(self._path, TELOS_CFG),
+            self._config_path,
             TELOS_DEFAULT_CONFIG,
         )
 
     def _save_config(self):
-        Config.write(os.path.join(self._path, TELOS_CFG), self._config)
+        Config.write(self._config_path, self._config)
 
     def init(self, repo: str = None, branch: str = None):
         for key, dirs in self._config.items():
@@ -71,12 +76,54 @@ class Telos:
         else:
             src_dir.mkdir(parents=True, exist_ok=True)
 
+        self._config["agent"] = self._choose_agent()
+
         self._save_config()
+
+    @property
+    def config_path(self):
+        return self._config_path
+
+    @property
+    def agent(self):
+        return self._config["agent"]
+
+    @property
+    def src(self):
+        return self._config["src"]["repo"] or self._config["src_dir"]
+
+    def edit_config(self):
+        editor = os.environ.get("VISUAL") or os.environ.get("EDITOR") or "vi"
+        subprocess.run([editor, self.config_path])
+
+    @staticmethod
+    def _choose_agent():
+        found = [a for a in KNOWN_AGENTS if shutil.which(a)]
+        if not found:
+            return None
+        if len(found) == 1:
+            return found[0]
+        print("Multiple AI agents found:")
+        for i, name in enumerate(found, 1):
+            print(f"  {i}. {name}")
+        choice = input(f"Choose agent [1-{len(found)}]: ").strip()
+        return found[int(choice) - 1]
 
 
 def cmd_init(args):
-    Telos().init(args.repo, args.branch)
+    telos = Telos()
+    telos.init(args.repo, args.branch)
     print("telos initialized")
+    print(f"  agent: {telos.agent or 'none detected'}")
+    print(f"  src: {telos.src}")
+    print(f"  config: {telos.config_path}")
+    print(
+        "Edit settings anytime by changing that file directly, or run `telos config edit`."
+    )
+
+
+def cmd_config_edit(args):
+    Telos().edit_config()
 
 
 def build_parser():
@@ -87,6 +134,13 @@ def build_parser():
     p_init.add_argument("repo", nargs="?", help="repo to clone into src_dir")
     p_init.add_argument("branch", nargs="?", help="branch to clone and use as default")
     p_init.set_defaults(func=cmd_init)
+
+    p_config = sub.add_parser("config", help="manage the telos configuration")
+    sub_config = p_config.add_subparsers(dest="config_command", required=True)
+    p_config_edit = sub_config.add_parser(
+        "edit", help="open .telos.json in your editor"
+    )
+    p_config_edit.set_defaults(func=cmd_config_edit)
 
     return parser
 
