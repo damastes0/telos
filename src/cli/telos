@@ -1,0 +1,95 @@
+#!/usr/bin/env python3
+
+import argparse
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+from copy import deepcopy
+
+TELOS_CFG = ".telos.json"
+
+BOARD_DIRS = {
+    "ideas_dir": os.path.join("board", "ideas"),
+    "preparation_dir": os.path.join("board", "preparation"),
+    "backlog_dir": os.path.join("board", "backlog"),
+    "todo_dir": os.path.join("board", "todo"),
+    "inprogress_dir": os.path.join("board", "inprogress"),
+    "review_dir": os.path.join("board", "review"),
+    "done_dir": os.path.join("board", "done"),
+}
+TELOS_DEFAULT_CONFIG = {
+    **BOARD_DIRS,
+    "src_dir": os.path.join("src"),
+    "projects_dir": os.path.join("projects"),
+    "src": {
+        "repo": "",
+        "branch": "develop",
+    },
+}
+
+
+class Config:
+    @staticmethod
+    def read(path: str, default: dict = None):
+        if not Path(path).exists():
+            return deepcopy(default) if default is not None else {}
+        return json.loads(Path(path).read_text())
+
+    @staticmethod
+    def write(path: str, config: dict):
+        Path(path).write_text(json.dumps(config, indent=2) + "\n")
+
+
+class Telos:
+    _config: dict
+    _projects: dict
+
+    def __init__(self):
+        self._path = str(Path(".").resolve())
+        self._config = Config.read(
+            os.path.join(self._path, TELOS_CFG),
+            TELOS_DEFAULT_CONFIG,
+        )
+
+    def _save_config(self):
+        Config.write(os.path.join(self._path, TELOS_CFG), self._config)
+
+    def init(self, repo: str = None):
+        for key, dirs in self._config.items():
+            if key in BOARD_DIRS:
+                Path(self._path, dirs).mkdir(parents=True, exist_ok=True)
+
+        self._save_config()
+
+        src_dir = Path(self._path, self._config["src_dir"])
+        if repo:
+            subprocess.run(["git", "clone", repo, str(src_dir)], check=True)
+        else:
+            src_dir.mkdir(parents=True, exist_ok=True)
+
+
+def cmd_init(args):
+    Telos().init(args.repo)
+    print("telos initialized")
+
+
+def build_parser():
+    parser = argparse.ArgumentParser(prog="telos")
+    sub = parser.add_subparsers(dest="command", required=True)
+
+    p_init = sub.add_parser("init", help="initialize telos in the current directory")
+    p_init.add_argument("repo", nargs="?", help="repo to clone into src_dir")
+    p_init.set_defaults(func=cmd_init)
+
+    return parser
+
+
+def main():
+    args = build_parser().parse_args()
+    args.func(args)
+
+
+if __name__ == "__main__":
+    main()

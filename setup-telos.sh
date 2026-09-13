@@ -17,8 +17,8 @@ mkdir -p "$destination_dir/.claude"
 rm -f "$destination_dir/.claude/commands"/telos-*.md \
       "$destination_dir/.claude/telos/telos-conventions"*.md
 
-# src/ mirrors .claude/ one-to-one, so the install is a straight copy.
-cp -Rf "$script_dir/src/." "$destination_dir/.claude/"
+# src/ai/ mirrors .claude/ one-to-one, so the install is a straight copy.
+cp -Rf "$script_dir/src/ai/." "$destination_dir/.claude/"
 chmod +x "$destination_dir/.claude/telos/telos.sh"
 
 # Files earlier versions installed, which nothing reads any more. The project's
@@ -50,9 +50,9 @@ AGENTS
 
 echo "Telos installed in $destination_dir"
 echo "  .claude/telos/        conventions + telos.sh"
-echo "  .claude/commands/     $(ls "$script_dir/src/commands" | wc -l) slash commands"
+echo "  .claude/commands/     $(ls "$script_dir/src/ai/commands" | wc -l) slash commands"
 echo "  .claude/skills/telos/ workflow skill (auto-discovered)"
-echo "  .claude/agents/       $(ls "$script_dir/src/agents" | wc -l) subagents"
+echo "  .claude/agents/       $(ls "$script_dir/src/ai/agents" | wc -l) subagents"
 [ -n "$stale" ] && echo "  removed stale:$stale"
 [ -n "$kept" ] && echo "  left alone (not written by telos):$kept"
 echo
