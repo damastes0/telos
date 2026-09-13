@@ -176,7 +176,11 @@ def build_parser():
         help="branch to clone (default: develop)",
     )
     p_project_add.add_argument(
-        "type", nargs="?", default="ro", help="project type (default: ro)"
+        "type",
+        nargs="?",
+        default="ro",
+        choices=["ro", "rw"],
+        help="project type: ro = read-only, rw = read-write (default: ro)",
     )
     p_project_add.add_argument(
         "desc", nargs="?", default="", help="project description"
