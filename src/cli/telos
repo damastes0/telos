@@ -56,22 +56,26 @@ class Telos:
     def _save_config(self):
         Config.write(os.path.join(self._path, TELOS_CFG), self._config)
 
-    def init(self, repo: str = None):
+    def init(self, repo: str = None, branch: str = None):
         for key, dirs in self._config.items():
             if key in BOARD_DIRS:
                 Path(self._path, dirs).mkdir(parents=True, exist_ok=True)
 
-        self._save_config()
-
         src_dir = Path(self._path, self._config["src_dir"])
         if repo:
-            subprocess.run(["git", "clone", repo, str(src_dir)], check=True)
+            branch = branch or self._config["src"]["branch"]
+            subprocess.run(
+                ["git", "clone", "-b", branch, repo, str(src_dir)], check=True
+            )
+            self._config["src"] = {"repo": repo, "branch": branch}
         else:
             src_dir.mkdir(parents=True, exist_ok=True)
 
+        self._save_config()
+
 
 def cmd_init(args):
-    Telos().init(args.repo)
+    Telos().init(args.repo, args.branch)
     print("telos initialized")
 
 
@@ -81,6 +85,7 @@ def build_parser():
 
     p_init = sub.add_parser("init", help="initialize telos in the current directory")
     p_init.add_argument("repo", nargs="?", help="repo to clone into src_dir")
+    p_init.add_argument("branch", nargs="?", help="branch to clone and use as default")
     p_init.set_defaults(func=cmd_init)
 
     return parser
