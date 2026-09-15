@@ -10,41 +10,114 @@ from pathlib import Path
 from copy import deepcopy
 
 TELOS_CFG = ".telos.json"
+BOARD_DIR = "board"
 
-KNOWN_AGENTS = ["claude", "codex", "cursor-agent", "gemini", "aider"]
-
-BOARD_DIRS = {
-    "ideas_dir": os.path.join("board", "ideas"),
-    "preparation_dir": os.path.join("board", "preparation"),
-    "backlog_dir": os.path.join("board", "backlog"),
-    "todo_dir": os.path.join("board", "todo"),
-    "inprogress_dir": os.path.join("board", "inprogress"),
-    "review_dir": os.path.join("board", "review"),
-    "done_dir": os.path.join("board", "done"),
-}
 TELOS_DEFAULT_CONFIG = {
-    **BOARD_DIRS,
-    "src_dir": os.path.join("src"),
-    "projects_dir": os.path.join("projects"),
+    "board": {
+        "ideas": os.path.join(BOARD_DIR, "ideas"),
+        "preparation": os.path.join(BOARD_DIR, "preparation"),
+        "backlog": os.path.join(BOARD_DIR, "backlog"),
+        "todo": os.path.join(BOARD_DIR, "todo"),
+        "inprogress": os.path.join(BOARD_DIR, "inprogress"),
+        "review": os.path.join(BOARD_DIR, "review"),
+        "done": os.path.join(BOARD_DIR, "done"),
+    },
+    "src_dir": "src",
     "src": {
         "repo": "",
         "branch": "develop",
     },
     "agent": None,
+    "projects_dir": "projects",
     "projects": {},
 }
 
 
+class Agent:
+    dir: str
+    config: str
+    cmd: str
+
+    @property
+    def config(self):
+        return os.path.join(self.dir, self.config)
+
+    @property
+    def skills_dir(self):
+        return os.path.join(self.dir, "skills")
+
+    @classmethod
+    def get(cls, name: str):
+        agent_cls = KNOWN_AGENTS.get(name)
+        if agent_cls is None:
+            raise ValueError(f"Unknown or unsupported agent '{name}'")
+        return agent_cls()
+
+
+class ClaudeAgent(Agent):
+    dir = ".claude"
+    config = "AGENTS.md"
+    cmd = "claude"
+
+
+class CopilotAgent(Agent):
+    dir = ".github"
+    config = "AGENTS.md"
+    cmd = "copilot"
+
+
+KNOWN_AGENTS = {"claude": ClaudeAgent, "copilot": CopilotAgent}
+
+
 class Config:
-    @staticmethod
-    def read(path: str, default: dict = None):
-        if not Path(path).exists():
-            return deepcopy(default) if default is not None else {}
-        return json.loads(Path(path).read_text())
+    def __init__(self, path: str, default: dict = None):
+        self.path = path
+        self.config = self._read(default or {})
+
+    def _read(self, default: dict[str, any]):
+        if not Path(self.path).exists():
+            return deepcopy(default)
+        return json.loads(Path(self.path).read_text())
 
     @staticmethod
     def write(path: str, config: dict):
         Path(path).write_text(json.dumps(config, indent=2) + "\n")
+
+
+class Project:
+    def __init__(self, path: str, repo: str, branch: str):
+        self.path = path
+        self.repo = repo
+        self.branch = branch
+
+    def clone(self) -> int:
+        return subprocess.run(
+            ["git", "clone", "-b", self.branch, self.repo, self.path], check=True
+        ).returncode
+
+
+class Projects:
+    def __init__(self, path: str, config: dict):
+        self.path = path
+        self.config = config
+
+    def add(self, repo: str, branch: str, type_: str) -> str:
+        name = repo.rstrip("/").rsplit("/", 1)[-1].removesuffix(".git")
+        if name in self.config:
+            sys.exit(f"project '{name}' already exists")
+
+        Path(self.path).mkdir(exist_ok=True)
+
+        project = Project(os.path.join(self.path, name), repo, branch)
+        if project.clone() != 0:
+            sys.exit(f"Failed to clone project '{name}'")
+
+        self.config[name] = {
+            "repo": repo,
+            "branch": branch,
+            "type": type_,
+        }
+        return name
 
 
 class Telos:
@@ -52,74 +125,54 @@ class Telos:
     _projects: dict
 
     def __init__(self):
-        self._path = str(Path(".").resolve())
-        self._config_path = os.path.join(self._path, TELOS_CFG)
-        self._config = Config.read(
-            self._config_path,
+        self._config = Config(
+            TELOS_CFG,
             TELOS_DEFAULT_CONFIG,
+        ).config
+        self._projects = Projects(
+            self._config["projects_dir"],
+            self._config["projects"],
         )
 
-    def _save_config(self):
-        Config.write(self._config_path, self._config)
-
-    def add_project(self, repo, branch=None, type_=None, desc=None):
-        projects = self._config["projects"]
-        name = repo.rstrip("/").rsplit("/", 1)[-1].removesuffix(".git")
-        if name in projects:
-            sys.exit(f"project '{name}' already exists")
-
-        branch = branch or "develop"
-        type_ = type_ or "ro"
-        desc = desc or ""
-
-        dest = Path(self._path, self._config["projects_dir"], name)
-        subprocess.run(["git", "clone", "-b", branch, repo, str(dest)], check=True)
-
-        projects[name] = {
-            "repo": repo,
-            "branch": branch,
-            "type": type_,
-            "desc": desc,
-        }
-        self._save_config()
-        return name
-
-    def list_projects(self):
-        return self._config["projects"]
-
-    def init(self, repo: str = None, branch: str = None):
-        for key, dirs in self._config.items():
-            if key in BOARD_DIRS:
-                Path(self._path, dirs).mkdir(parents=True, exist_ok=True)
-
-        src_dir = Path(self._path, self._config["src_dir"])
-        if repo:
-            branch = branch or self._config["src"]["branch"]
-            subprocess.run(
-                ["git", "clone", "-b", branch, repo, str(src_dir)], check=True
-            )
-            self._config["src"] = {"repo": repo, "branch": branch}
-        else:
-            src_dir.mkdir(parents=True, exist_ok=True)
-
-        self._config["agent"] = self._choose_agent()
-
-        self._save_config()
+    def save(self):
+        Config.write(TELOS_CFG, self._config)
 
     @property
-    def config_path(self):
-        return self._config_path
+    def projects(self):
+        return self._projects
 
     @property
     def agent(self):
-        return self._config["agent"]
+        return Agent.get(self._config["agent"])
 
     @property
     def src(self):
-        return self._config["src"]["repo"] or self._config["src_dir"]
+        return Project(
+            self._config["src_dir"],
+            self._config["src"]["repo"],
+            self._config["src"]["branch"],
+        )
 
+    def set_agent(self, agent: str):
+        self._config["agent"] = agent
+
+    def set_src(self, repo: str, branch: str):
+        self._config["src"]["repo"] = repo
+        self._config["src"]["branch"] = branch
+        if (
+            Project(
+                self._config["src_dir"],
+                self._config["src"]["repo"],
+                self._config["src"]["branch"],
+            ).clone()
+            != 0
+        ):
+            sys.exit(f"Failed to clone src project")
+
+
+class Cli:
     @staticmethod
-    def _choose_agent():
+    def choose_agent():
         found = [a for a in KNOWN_AGENTS if shutil.which(a)]
         if not found:
             return None
@@ -131,29 +184,27 @@ class Telos:
         choice = input(f"Choose agent [1-{len(found)}]: ").strip()
         return found[int(choice) - 1]
 
+    @staticmethod
+    def init(cls, args):
+        telos = Telos()
 
-def cmd_init(args):
-    telos = Telos()
-    telos.init(args.repo, args.branch)
-    print("telos initialized")
-    print(f"  agent: {telos.agent or 'none detected'}")
-    print(f"  src: {telos.src}")
-    print(f"  config: {telos.config_path}")
-    print("Edit settings anytime by changing that file directly.")
+        agent = Cli.choose_agent()
+        if not agent:
+            sys.exit("No AI agent found")
+        telos.set_src(args.repo, args.branch)
+        telos.set_agent(agent)
+        telos.save()
 
+        print("telos initialized")
+        print(f"Edit settings anytime by changing that file directly ({TELOS_CFG}).")
 
-def cmd_project_add(args):
-    name = Telos().add_project(args.repo, args.branch, args.type, args.desc)
-    print(f"project '{name}' added")
+    @staticmethod
+    def project_add(cls, args):
+        telos = Telos()
+        name = telos.projects.add(repo=args.repo, branch=args.branch, type_=args.type)
 
-
-def cmd_project_list(args):
-    projects = Telos().list_projects()
-    if not projects:
-        print("no projects registered")
-        return
-    for name, p in projects.items():
-        print(f"{name}\t{p['type']}\t{p['branch']}\t{p['repo']}\t{p['desc']}")
+        telos.save()
+        print(f"project '{name}' added")
 
 
 def build_parser():
@@ -161,9 +212,17 @@ def build_parser():
     sub = parser.add_subparsers(dest="command", required=True)
 
     p_init = sub.add_parser("init", help="initialize telos in the current directory")
-    p_init.add_argument("repo", nargs="?", help="repo to clone into src_dir")
-    p_init.add_argument("branch", nargs="?", help="branch to clone and use as default")
-    p_init.set_defaults(func=cmd_init)
+    p_init.add_argument(
+        "repo",
+        help="repo to clone into src_dir",
+    )
+    p_init.add_argument(
+        "branch",
+        nargs="?",
+        help="branch to clone and use as default",
+        default="develop",
+    )
+    p_init.set_defaults(func=Cli.init)
 
     p_project = sub.add_parser("project", help="manage tracked projects")
     sub_project = p_project.add_subparsers(dest="project_command", required=True)
@@ -182,20 +241,14 @@ def build_parser():
         choices=["ro", "rw"],
         help="project type: ro = read-only, rw = read-write (default: ro)",
     )
-    p_project_add.add_argument(
-        "desc", nargs="?", default="", help="project description"
-    )
-    p_project_add.set_defaults(func=cmd_project_add)
-
-    p_project_list = sub_project.add_parser("list", help="list registered projects")
-    p_project_list.set_defaults(func=cmd_project_list)
+    p_project_add.set_defaults(func=Cli.project_add)
 
     return parser
 
 
 def main():
     args = build_parser().parse_args()
-    args.func(args)
+    args.func(Cli, args)
 
 
 if __name__ == "__main__":
