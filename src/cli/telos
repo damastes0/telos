@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env python
 
 import argparse
 import json
@@ -6,9 +6,12 @@ import os
 import shutil
 import subprocess
 import sys
+import jinja2
 from pathlib import Path
 from copy import deepcopy
 
+SCRIPT_LOCATION = os.path.dirname(os.path.realpath(__file__))
+TEMPLATES_DIR = os.path.join(SCRIPT_LOCATION, "..", "templates")
 TELOS_CFG = ".telos.json"
 BOARD_DIR = "board"
 
@@ -31,6 +34,97 @@ TELOS_DEFAULT_CONFIG = {
     "projects_dir": "projects",
     "projects": {},
 }
+
+PRIORITIES = [0, 1, 2, 3]
+TYPES = {
+    "SEC": "security issue",
+    "BUG": "defect",
+    "PERF": "performance issue",
+    "TEST": "testing",
+    "REF": "refactor",
+    "FEAT": "feature to build",
+    "DOC": "documentation",
+}
+TASK_NAME_FORMAT = "P<priority>-<repo>-<type>-<slug>"
+
+
+class Task:
+    def __init__(self, path: str):
+        self.path = path
+
+        file_name = os.path.basename(path).removesuffix(".md")
+        priority, repo, _type, slug = file_name.split("-", 4)
+
+        self.name = file_name.removeprefix(f"{priority}-")
+
+        self.priority = int(priority.removeprefix("P"))
+        self.repo = repo
+        self.type = _type
+        self.slug = slug
+        self.description = None
+
+    @staticmethod
+    def new(dst: str, priority: int, type_: str, repo: str, slug: str) -> "Task":
+        slug = slug.lower().replace(" ", "_").replace("-", "_")
+
+        name = TASK_NAME_FORMAT.replace("<priority>", str(priority))
+        name = name.replace("<type>", type_)
+        name = name.replace("<repo>", repo)
+        name = name.replace("<slug>", slug)
+
+        path = os.path.join(dst, f"{name}.md")
+
+        return Task(path)
+
+    def exists(self) -> bool:
+        return os.path.exists(self.path)
+
+    def save(self):
+        Path(self.path).parent.mkdir(parents=True, exist_ok=True)
+        Path(self.path).write_text(self.description)
+
+    def from_template(self, template: str, **kwargs):
+        env = jinja2.Environment(loader=jinja2.FileSystemLoader(TEMPLATES_DIR))
+        try:
+            template_obj = env.get_template(template)
+        except jinja2.TemplateNotFound:
+            raise FileNotFoundError(
+                f"Template '{template}' not found in '{TEMPLATES_DIR}'"
+            )
+        self.description = template_obj.render(**kwargs)
+
+
+class Board:
+    def __init__(self, path: str):
+        self.path = path
+
+    def find(self, name: str) -> list[str]:
+        if not os.path.exists(self.path):
+            return []
+        return [f for f in os.listdir(self.path) if f.endswith(".md") and name in f]
+
+    def new_task(self, priority: int, type_: str, repo: str, slug: str):
+        task = Task.new(self.path, priority, type_, repo, slug)
+
+        if task.exists():
+            sys.exit(f"Task '{task.path}' already exists.")
+
+        tasks = self.find(task.name)
+        if tasks:
+            sys.exit(f"Duplicate task '{os.path.join(self.path, tasks[0])}'.")
+
+        return task
+
+
+class Boards:
+    def __init__(self, **kargs):
+        self.ideas = Board(kargs.get("ideas"))
+        self.preparation = Board(kargs.get("preparation"))
+        self.backlog = Board(kargs.get("backlog"))
+        self.todo = Board(kargs.get("todo"))
+        self.inprogress = Board(kargs.get("inprogress"))
+        self.review = Board(kargs.get("review"))
+        self.done = Board(kargs.get("done"))
 
 
 class Agent:
@@ -101,6 +195,9 @@ class Projects:
         self.path = path
         self.config = config
 
+    def names(self) -> list[str]:
+        return list(self.config.keys())
+
     def add(self, repo: str, branch: str, type_: str) -> str:
         name = repo.rstrip("/").rsplit("/", 1)[-1].removesuffix(".git")
         if name in self.config:
@@ -144,6 +241,10 @@ class Telos:
     @property
     def agent(self):
         return Agent.get(self._config["agent"])
+
+    @property
+    def boards(self):
+        return Boards(**self._config["board"])
 
     @property
     def src(self):
@@ -191,9 +292,23 @@ class Cli:
         agent = Cli.choose_agent()
         if not agent:
             sys.exit("No AI agent found")
+
         telos.set_src(args.repo, args.branch)
         telos.set_agent(agent)
         telos.save()
+
+        task = telos.boards.todo.new_task(
+            0,
+            "DOC",
+            "telos",
+            "project-init",
+        )
+        task.from_template(
+            "tasks/init.md.j2",
+            repo=args.repo,
+            branch=args.branch,
+        )
+        task.save()
 
         print("telos initialized")
         print(f"Edit settings anytime by changing that file directly ({TELOS_CFG}).")
