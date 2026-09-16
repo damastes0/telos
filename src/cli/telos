@@ -307,6 +307,7 @@ class Cli:
             "tasks/init.md.j2",
             repo=args.repo,
             branch=args.branch,
+            agent_config=telos.agent.config,
         )
         task.save()
 
