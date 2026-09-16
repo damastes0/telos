@@ -1,6 +1,6 @@
 # Project init — define the project with an expert panel
 
-Repo: `{{ repo }}` (branch `{{ branch }}`)
+Repo: `{{ repo }}` (branch `{{ branch }}`) cloned into `{{ src_dir }}`
 
 Someone has an idea and an empty repository. Your job is to run a **guided
 interview** that turns that idea into three documents the whole project hangs on:
@@ -26,11 +26,15 @@ Rules of the interview:
 
 1. **One round at a time**, max ~5 questions per round; wait for answers.
 2. Never ask what you can read from the repo or from earlier answers.
-3. Always offer **concrete options or a draft to react to** — reacting is easier than
+3. If `{{ src_dir }}` is not empty, it holds a cloned repo — look there first for
+   answers (stack, structure, existing conventions). Never assume a finding is
+   right just because you read it in code: always show what you found and ask
+   the user to confirm or correct it before recording it as fact.
+4. Always offer **concrete options or a draft to react to** — reacting is easier than
    inventing. "A or B, or something else?" beats an open question.
-4. Challenge gently: vague scope, unbounded ambition, a metric that cannot be measured.
-5. When an answer is genuinely unknown, record it as an open question, do not invent it.
-6. Stop asking as soon as the three documents can be written honestly. Three rounds is
+5. Challenge gently: vague scope, unbounded ambition, a metric that cannot be measured.
+6. When an answer is genuinely unknown, record it as an open question, do not invent it.
+7. Stop asking as soon as the three documents can be written honestly. Three rounds is
    usually enough; more than five means you are gold-plating.
 
 ## Round 1 — the idea (Product/Business)

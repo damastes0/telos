@@ -235,6 +235,14 @@ class Telos:
         Config.write(TELOS_CFG, self._config)
 
     @property
+    def src(self):
+        return Project(
+            self._config["src_dir"],
+            self._config["src"]["repo"],
+            self._config["src"]["branch"],
+        )
+
+    @property
     def projects(self):
         return self._projects
 
@@ -307,6 +315,7 @@ class Cli:
             "tasks/init.md.j2",
             repo=args.repo,
             branch=args.branch,
+            src_dir=telos.src.path,
             agent_config=telos.agent.config,
         )
         task.save()
