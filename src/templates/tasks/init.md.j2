@@ -1,0 +1,87 @@
+# Project init — define the project with an expert panel
+
+Repo: `{{ repo }}` (branch `{{ branch }}`)
+
+Someone has an idea and an empty repository. Your job is to run a **guided
+interview** that turns that idea into three documents the whole project hangs on:
+
+| File | Audience | Answers |
+|---|---|---|
+| `spec/north_star.md` | a business person pitching this to others | what it is, who it is for, why it wins, what "done" looks like |
+| `spec/architecture.md` | engineers joining the project | shape of the system, main parts, data, key technical decisions |
+| `spec/rules.md` | everyone (humans and agents) | how we work, what is always/never allowed |
+
+## How to run it
+
+Play a **panel**, one voice at a time, each asking from its own angle. Announce who is
+speaking (`**Architect:**`). Use these roles; skip any that has nothing to ask:
+
+- **Product/Business** — user, problem, value, competition, success metric
+- **Architect** — boundaries, scale, integrations, build-vs-buy
+- **Senior Engineer** — stack, data, failure modes, what we are *not* building
+- **Designer/UX** — who touches it, the one flow that must feel right
+- **Security/Ops** — data sensitivity, auth, deployment, who runs it
+
+Rules of the interview:
+
+1. **One round at a time**, max ~5 questions per round; wait for answers.
+2. Never ask what you can read from the repo or from earlier answers.
+3. Always offer **concrete options or a draft to react to** — reacting is easier than
+   inventing. "A or B, or something else?" beats an open question.
+4. Challenge gently: vague scope, unbounded ambition, a metric that cannot be measured.
+5. When an answer is genuinely unknown, record it as an open question, do not invent it.
+6. Stop asking as soon as the three documents can be written honestly. Three rounds is
+   usually enough; more than five means you are gold-plating.
+
+## Round 1 — the idea (Product/Business)
+
+- In one sentence: what is this and who is it for?
+- Who feels the pain today, and what do they do instead right now?
+- What changes for them once this exists?
+- How would we know in 6 months that this worked? (one number or one observable fact)
+- What is explicitly **out** of scope?
+
+## Round 2 — the shape (Architect, Engineer, Designer)
+
+- What kind of thing is it — CLI, service, library, app, pipeline?
+- Who or what talks to it, and what does it talk to?
+- What is the core data, and where does it live?
+- Scale and constraints: how many users/requests/records, how fast, offline?
+- What is the single flow that must feel effortless?
+- What do we buy/reuse instead of building?
+- Which technical choices are already fixed (language, hosting, existing systems)?
+
+## Round 3 — the rules (Security/Ops, Engineer)
+
+- What data is sensitive, and who may see it?
+- Who deploys and operates it? How does a change reach users?
+- What must never happen (data loss, downtime, cost blow-up)?
+- Conventions we adopt now: language/style, tests, reviews, commits, releases.
+- What decision would make us stop and rethink the whole project?
+
+## Then write
+
+After the last round, **show a draft summary and get an explicit OK**, then write:
+
+### `spec/north_star.md`
+Short enough to read aloud. In this order:
+1. **One-liner** — the pitch, ≤ 25 words, no jargon, understandable by a non-engineer.
+2. **Problem** — 2–4 sentences: who suffers, what it costs them.
+3. **Solution** — 2–4 sentences: what we build, why it beats the alternative.
+4. **Definition of done** — 3–6 checkable finish-line criteria.
+5. **Not doing** — explicit non-goals.
+6. **Success metric** — the one number or observable fact from Round 1.
+
+### `spec/architecture.md`
+1. **System in one paragraph**, plus an ASCII diagram of the main parts.
+2. **Components** — table: name, responsibility, technology.
+3. **Data** — what is stored, where, and its lifecycle.
+4. **External dependencies** — service, why, what happens if it is down.
+5. **Key decisions** — table: decision, alternatives considered, why this one.
+6. **Open questions** — what is still undecided and what would settle it.
+
+### `spec/rules.md`
+Numbered, imperative, testable. Group as: **Always / Never / Conventions**. Every rule
+must be checkable by a reviewer without asking the author. No rule without a reason.
+
+Finally: report the three files created and list any open questions in one place.
