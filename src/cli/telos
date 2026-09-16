@@ -48,20 +48,32 @@ TYPES = {
 TASK_NAME_FORMAT = "P<priority>-<repo>-<type>-<slug>"
 
 
+DESCRIPTION_FILE = "description.md"
+SUMMARY_FILE = "summary.md"
+
+
 class Task:
     def __init__(self, path: str):
         self.path = path
 
-        file_name = os.path.basename(path).removesuffix(".md")
-        priority, repo, _type, slug = file_name.split("-", 4)
+        dir_name = os.path.basename(path)
+        priority, repo, _type, slug = dir_name.split("-", 4)
 
-        self.name = file_name.removeprefix(f"{priority}-")
+        self.name = dir_name.removeprefix(f"{priority}-")
 
         self.priority = int(priority.removeprefix("P"))
         self.repo = repo
         self.type = _type
         self.slug = slug
-        self.description = None
+        self._description = None
+
+    @property
+    def description_path(self) -> str:
+        return os.path.join(self.path, DESCRIPTION_FILE)
+
+    @property
+    def summary_path(self) -> str:
+        return os.path.join(self.path, SUMMARY_FILE)
 
     @staticmethod
     def new(dst: str, priority: int, type_: str, repo: str, slug: str) -> "Task":
@@ -72,16 +84,29 @@ class Task:
         name = name.replace("<repo>", repo)
         name = name.replace("<slug>", slug)
 
-        path = os.path.join(dst, f"{name}.md")
+        path = os.path.join(dst, name)
 
         return Task(path)
 
     def exists(self) -> bool:
-        return os.path.exists(self.path)
+        return os.path.exists(self.description_path)
+
+    def move(self, board: "Board"):
+        dst = os.path.join(board.path, os.path.basename(self.path))
+        Path(board.path).mkdir(parents=True, exist_ok=True)
+        shutil.move(self.path, dst)
+        self.path = dst
 
     def save(self):
-        Path(self.path).parent.mkdir(parents=True, exist_ok=True)
-        Path(self.path).write_text(self.description)
+        Path(self.path).mkdir(parents=True, exist_ok=True)
+        if self._description is not None:
+            Path(self.description_path).write_text(self._description)
+
+    @property
+    def description(self) -> str:
+        if self._description is None:
+            self._description = Path(self.description_path).read_text()
+        return self._description
 
     def from_template(self, template: str, **kwargs):
         env = jinja2.Environment(loader=jinja2.FileSystemLoader(TEMPLATES_DIR))
@@ -91,17 +116,25 @@ class Task:
             raise FileNotFoundError(
                 f"Template '{template}' not found in '{TEMPLATES_DIR}'"
             )
-        self.description = template_obj.render(**kwargs)
+        self._description = template_obj.render(**kwargs)
+
+    def prompt(self) -> str:
+        return self.description
 
 
 class Board:
-    def __init__(self, path: str):
+    def __init__(self, path: str, next_board: "Board" | None = None):
         self.path = path
+        self.next_board = next_board
 
     def find(self, name: str) -> list[str]:
         if not os.path.exists(self.path):
             return []
-        return [f for f in os.listdir(self.path) if f.endswith(".md") and name in f]
+        return [
+            f
+            for f in os.listdir(self.path)
+            if name in f and os.path.isdir(os.path.join(self.path, f))
+        ]
 
     def new_task(self, priority: int, type_: str, repo: str, slug: str):
         task = Task.new(self.path, priority, type_, repo, slug)
@@ -115,15 +148,47 @@ class Board:
 
         return task
 
+    def tasks(self) -> list[Task]:
+        if not os.path.exists(self.path):
+            return []
+        return [
+            Task(os.path.join(self.path, f))
+            for f in os.listdir(self.path)
+            if os.path.isdir(os.path.join(self.path, f))
+        ]
+
+    def next_task(self) -> "Task | None":
+        tasks = self.tasks()
+        if not tasks:
+            return None
+        # telos repo tasks always run first, regardless of priority
+        tasks.sort(key=lambda t: (t.repo != "telos", t.priority))
+        return tasks[0]
+
+    def prompt(self, task: "Task") -> str:
+        mv = (
+            f"Move task `{task.path}` to next board directory `{self.next_board.path}`."
+            if self.next_board
+            else ""
+        )
+        return f"""{task.description}
+
+        # Context for the AI agent
+        Exit early if context is insufficient.
+        Exit the session if the task cannot be completed.
+        Exit the session when task is completed, write summary to `{task.summary_path}`.
+        {mv}
+        """
+
 
 class Boards:
     def __init__(self, **kargs):
         self.ideas = Board(kargs.get("ideas"))
         self.preparation = Board(kargs.get("preparation"))
-        self.backlog = Board(kargs.get("backlog"))
-        self.todo = Board(kargs.get("todo"))
-        self.inprogress = Board(kargs.get("inprogress"))
-        self.review = Board(kargs.get("review"))
+        self.backlog = Board(kargs.get("backlog"), next_board=self.todo)
+        self.todo = Board(kargs.get("todo"), next_board=self.inprogress)
+        self.inprogress = Board(kargs.get("inprogress"), next_board=self.review)
+        self.review = Board(kargs.get("review"), next_board=self.done)
         self.done = Board(kargs.get("done"))
 
 
@@ -146,6 +211,9 @@ class Agent:
         if agent_cls is None:
             raise ValueError(f"Unknown or unsupported agent '{name}'")
         return agent_cls()
+
+    def run(self, prompt: str, cwd: str) -> int:
+        return subprocess.run([self.cmd, prompt], cwd=cwd, check=True).returncode
 
 
 class ClaudeAgent(Agent):
@@ -209,7 +277,10 @@ class Projects:
         if project.clone() != 0:
             sys.exit(f"Failed to clone project '{name}'")
 
+        name = "".join(c if c.isalnum() else "_" for c in name)
+
         self.config[name] = {
+            "path": project.path,
             "repo": repo,
             "branch": branch,
             "type": type_,
@@ -262,6 +333,15 @@ class Telos:
             self._config["src"]["branch"],
         )
 
+    def repo_dir(self, repo: str) -> str:
+        if repo == "telos":
+            return "."
+        if repo == "src":
+            return self._config["src_dir"]
+        if repo not in self._config["projects"]:
+            sys.exit(f"Unknown project '{repo}'")
+        return os.path.join(self._config["projects_dir"], repo)
+
     def set_agent(self, agent: str):
         self._config["agent"] = agent
 
@@ -313,8 +393,6 @@ class Cli:
         )
         task.from_template(
             "tasks/init.md.j2",
-            repo=args.repo,
-            branch=args.branch,
             src_dir=telos.src.path,
             agent_config=telos.agent.config,
         )
@@ -322,6 +400,23 @@ class Cli:
 
         print("telos initialized")
         print(f"Edit settings anytime by changing that file directly ({TELOS_CFG}).")
+
+    @staticmethod
+    def run(cls, args):
+        telos = Telos()
+
+        task = telos.boards.todo.next_task()
+        if task is None:
+            print("No tasks in todo")
+            return
+        inprogress = telos.boards.inprogress
+        task.move(inprogress)
+
+        repo_dir = telos.repo_dir(task.repo)
+        prompt = inprogress.prompt(task)
+
+        print(f"Running task '{task.name}' in '{repo_dir}'")
+        telos.agent.run(prompt, cwd=repo_dir)
 
     @staticmethod
     def project_add(cls, args):
@@ -367,6 +462,12 @@ def build_parser():
         help="project type: ro = read-only, rw = read-write (default: ro)",
     )
     p_project_add.set_defaults(func=Cli.project_add)
+
+    p_run = sub.add_parser(
+        "run",
+        help="run the next task from the todo board (telos tasks first, then by priority)",
+    )
+    p_run.set_defaults(func=Cli.run)
 
     return parser
 
