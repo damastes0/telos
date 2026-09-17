@@ -123,9 +123,10 @@ class Task:
 
 
 class Board:
-    def __init__(self, path: str, next_board: "Board" | None = None):
+    def __init__(self, path: str, *, next_board=None, interactive: bool = False):
         self.path = path
         self.next_board = next_board
+        self.interactive = interactive
 
     def find(self, name: str) -> list[str]:
         if not os.path.exists(self.path):
@@ -165,31 +166,58 @@ class Board:
         tasks.sort(key=lambda t: (t.repo != "telos", t.priority))
         return tasks[0]
 
-    def prompt(self, task: "Task") -> str:
-        mv = (
+    def prompt(self, task: "Task", interactive: bool) -> str:
+        move_to_next_board_str = (
             f"Move task `{task.path}` to next board directory `{self.next_board.path}`."
             if self.next_board
             else ""
         )
+        non_interactive_str = ""
+        if not interactive:
+            non_interactive_str = "This runs headless. The process exits automatically when you finish your response, do not wait for further input or ask clarifying questions."
+
         return f"""{task.description}
 
         # Context for the AI agent
-        Exit early if context is insufficient.
-        Exit the session if the task cannot be completed.
-        Exit the session when task is completed, write summary to `{task.summary_path}`.
-        {mv}
+        {non_interactive_str}
+        If context is insufficient to proceed: write the reason to
+        `{task.summary_path}` and stop, do not attempt partial work.
+        If the task completes: write a summary to `{task.summary_path}`.
+        {move_to_next_board_str}
         """
 
 
 class Boards:
     def __init__(self, **kargs):
-        self.ideas = Board(kargs.get("ideas"))
-        self.preparation = Board(kargs.get("preparation"))
-        self.backlog = Board(kargs.get("backlog"), next_board=self.todo)
-        self.todo = Board(kargs.get("todo"), next_board=self.inprogress)
-        self.inprogress = Board(kargs.get("inprogress"), next_board=self.review)
-        self.review = Board(kargs.get("review"), next_board=self.done)
         self.done = Board(kargs.get("done"))
+        self.review = Board(
+            kargs.get("review"),
+            next_board=self.done,
+            interactive=True,
+        )
+        self.inprogress = Board(
+            kargs.get("inprogress"),
+            next_board=self.review,
+            interactive=False,
+        )
+        self.todo = Board(
+            kargs.get("todo"),
+            next_board=self.inprogress,
+            interactive=False,
+        )
+        self.backlog = Board(
+            kargs.get("backlog"),
+            next_board=self.todo,
+            interactive=False,
+        )
+        self.preparation = Board(
+            kargs.get("preparation"),
+            interactive=True,
+        )
+        self.ideas = Board(
+            kargs.get("ideas"),
+            interactive=True,
+        )
 
 
 class Agent:
@@ -212,20 +240,23 @@ class Agent:
             raise ValueError(f"Unknown or unsupported agent '{name}'")
         return agent_cls()
 
-    def run(self, prompt: str, cwd: str) -> int:
-        return subprocess.run([self.cmd, prompt], cwd=cwd, check=True).returncode
+    def run(self, prompt: str, cwd: str, interactive: bool = False) -> int:
+        cmd = self.cmd if interactive else self.non_interactive
+        return subprocess.run([*cmd, prompt], cwd=cwd, check=True).returncode
 
 
 class ClaudeAgent(Agent):
     dir = ".claude"
     config = "AGENTS.md"
-    cmd = "claude"
+    cmd = ["claude"]
+    non_interactive = ["claude", "-p"]
 
 
 class CopilotAgent(Agent):
     dir = ".github"
     config = "AGENTS.md"
-    cmd = "copilot"
+    cmd = ["copilot"]
+    non_interactive = ["copilot", "-p"]
 
 
 KNOWN_AGENTS = {"claude": ClaudeAgent, "copilot": CopilotAgent}
@@ -255,6 +286,20 @@ class Project:
     def clone(self) -> int:
         return subprocess.run(
             ["git", "clone", "-b", self.branch, self.repo, self.path], check=True
+        ).returncode
+
+    def init_empty(self) -> int:
+        subprocess.run(["git", "init", "-b", "main", self.path], check=True)
+        subprocess.run(
+            ["git", "commit", "--allow-empty", "-m", "Initial commit"],
+            cwd=self.path,
+            check=True,
+        )
+        subprocess.run(["git", "branch", "develop"], cwd=self.path, check=True)
+        if self.branch not in ("main", "develop"):
+            subprocess.run(["git", "branch", self.branch], cwd=self.path, check=True)
+        return subprocess.run(
+            ["git", "checkout", self.branch], cwd=self.path, check=True
         ).returncode
 
 
@@ -348,15 +393,16 @@ class Telos:
     def set_src(self, repo: str, branch: str):
         self._config["src"]["repo"] = repo
         self._config["src"]["branch"] = branch
-        if (
-            Project(
-                self._config["src_dir"],
-                self._config["src"]["repo"],
-                self._config["src"]["branch"],
-            ).clone()
-            != 0
-        ):
-            sys.exit(f"Failed to clone src project")
+
+        project = Project(
+            self._config["src_dir"],
+            self._config["src"]["repo"],
+            self._config["src"]["branch"],
+        )
+
+        ret = project.clone() if repo else project.init_empty()
+        if ret != 0:
+            sys.exit(f"Failed to initialize src project")
 
 
 class Cli:
@@ -405,18 +451,19 @@ class Cli:
     def run(cls, args):
         telos = Telos()
 
-        task = telos.boards.todo.next_task()
+        board = telos.boards.todo
+        task = board.next_task()
         if task is None:
             print("No tasks in todo")
             return
-        inprogress = telos.boards.inprogress
-        task.move(inprogress)
+        board = board.next_board
+        task.move(board)
 
         repo_dir = telos.repo_dir(task.repo)
-        prompt = inprogress.prompt(task)
-
         print(f"Running task '{task.name}' in '{repo_dir}'")
-        telos.agent.run(prompt, cwd=repo_dir)
+        interactive = task.repo == "telos" or board.interactive
+        prompt = board.prompt(task, interactive=interactive)
+        telos.agent.run(prompt, cwd=repo_dir, interactive=interactive)
 
     @staticmethod
     def project_add(cls, args):
@@ -434,7 +481,9 @@ def build_parser():
     p_init = sub.add_parser("init", help="initialize telos in the current directory")
     p_init.add_argument(
         "repo",
-        help="repo to clone into src_dir",
+        nargs="?",
+        default="",
+        help="repo to clone into src_dir (default: create an empty git repo with main/develop branches)",
     )
     p_init.add_argument(
         "branch",
