@@ -25,6 +25,7 @@ TELOS_DEFAULT_CONFIG = {
         "review": os.path.join(BOARD_DIR, "review"),
         "done": os.path.join(BOARD_DIR, "done"),
     },
+    "spec_dir": "spec",
     "src_dir": "src",
     "src": {
         "repo": "",
@@ -50,6 +51,26 @@ TASK_NAME_FORMAT = "P<priority>-<repo>-<type>-<slug>"
 
 DESCRIPTION_FILE = "description.md"
 SUMMARY_FILE = "summary.md"
+
+
+class Template:
+    _env = None
+
+    @classmethod
+    def env(cls):
+        if cls._env is None:
+            cls._env = jinja2.Environment(loader=jinja2.FileSystemLoader(TEMPLATES_DIR))
+        return cls._env
+
+    @classmethod
+    def render(cls, template: str, **kwargs):
+        try:
+            template_obj = cls.env().get_template(template)
+        except jinja2.TemplateNotFound:
+            raise FileNotFoundError(
+                f"Template '{template}' not found in '{TEMPLATES_DIR}'"
+            )
+        return template_obj.render(**kwargs)
 
 
 class Task:
@@ -109,14 +130,7 @@ class Task:
         return self._description
 
     def from_template(self, template: str, **kwargs):
-        env = jinja2.Environment(loader=jinja2.FileSystemLoader(TEMPLATES_DIR))
-        try:
-            template_obj = env.get_template(template)
-        except jinja2.TemplateNotFound:
-            raise FileNotFoundError(
-                f"Template '{template}' not found in '{TEMPLATES_DIR}'"
-            )
-        self._description = template_obj.render(**kwargs)
+        self._description = Template.render(template, **kwargs)
 
     def prompt(self) -> str:
         return self.description
@@ -226,8 +240,8 @@ class Agent:
     cmd: str
 
     @property
-    def config(self):
-        return os.path.join(self.dir, self.config)
+    def config_path(self):
+        return self.config
 
     @property
     def skills_dir(self):
@@ -404,6 +418,40 @@ class Telos:
         if ret != 0:
             sys.exit(f"Failed to initialize src project")
 
+    def _init_tasks(self):
+        task = self.boards.todo.new_task(
+            0,
+            "DOC",
+            "telos",
+            "project-init",
+        )
+        task.from_template(
+            "tasks/init.md.j2",
+            src_dir=self.src.path,
+            agent_config=self.agent.config_path,
+        )
+        task.save()
+
+    def init(self):
+        telos_md = Template.render(
+            "spec/telos.md.j2",
+            config=self._config,
+            priorities=PRIORITIES,
+            types=TYPES,
+        )
+        agents_md = Template.render(
+            "agents.md.j2",
+            config=self._config,
+            agents=KNOWN_AGENTS,
+        )
+        spec_dir = self._config["spec_dir"]
+
+        Path(spec_dir).mkdir(parents=True, exist_ok=True)
+        Path(os.path.join(spec_dir, "telos.md")).write_text(telos_md)
+        Path(self.agent.config_path).write_text(agents_md)
+
+        self._init_tasks()
+
 
 class Cli:
     @staticmethod
@@ -429,23 +477,13 @@ class Cli:
 
         telos.set_src(args.repo, args.branch)
         telos.set_agent(agent)
+        telos.init()
         telos.save()
-
-        task = telos.boards.todo.new_task(
-            0,
-            "DOC",
-            "telos",
-            "project-init",
-        )
-        task.from_template(
-            "tasks/init.md.j2",
-            src_dir=telos.src.path,
-            agent_config=telos.agent.config,
-        )
-        task.save()
 
         print("telos initialized")
         print(f"Edit settings anytime by changing that file directly ({TELOS_CFG}).")
+        print("")
+        print("Now run 'telos run' to give project initial description.")
 
     @staticmethod
     def run(cls, args):

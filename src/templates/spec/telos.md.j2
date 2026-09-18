@@ -1,0 +1,71 @@
+# Telos
+
+Telos runs an AI agent ({{ config.agent }}) through a kanban-style board of tasks,
+one task at a time, via `telos run`. This file is your orientation: read it before
+touching the board.
+
+## Layout
+
+| Path | Purpose |
+|---|---|
+| `{{ config.spec_dir }}/` | project spec docs (this file, north_star.md, architecture.md, rules.md) |
+| `{{ config.src_dir }}/` | the project's own source repo ({{ config.src.repo or "empty repo, init'd locally" }}, branch `{{ config.src.branch }}`) |
+| `{{ config.projects_dir }}/` | other tracked repos, added with `telos project add <repo> [branch] [ro|rw]` |
+| `board/` | the task board, one subdirectory per stage |
+| `.telos.json` | config: board paths, agent, src repo, tracked projects |
+
+## Board stages
+
+Tasks move left to right. `telos run` only pulls from `todo`; earlier stages
+({{ config.board.ideas }}, {{ config.board.preparation }}, {{ config.board.backlog }})
+are filled and groomed by hand (or by a task that writes into them).
+
+```
+ideas -> preparation -> backlog -> todo -> inprogress -> review -> done
+```
+
+- **todo -> inprogress -> review**: run headless (no interactive input).
+- **review -> done**: interactive — a human or agent reviews before promoting.
+- **ideas, preparation**: interactive staging areas, never run directly.
+
+## Task format
+
+Each task is a directory named:
+
+```
+P<priority>-<repo>-<type>-<slug>
+```
+
+- `priority`: {% for p in priorities %}`{{ p }}`{% if not loop.last %}, {% endif %}{% endfor %} — 0 is highest.
+- `repo`: which repo the task applies to — `telos` (this repo), `src` ({{ config.src_dir }}),
+  or the name of a project added via `telos project add`.
+- `type`: one of
+{% for code, desc in types.items() %}
+  - `{{ code }}` — {{ desc }}
+{%- endfor %}
+- `slug`: lowercase, words separated by `_`.
+
+Example: `P1-src-FEAT-user_login`.
+
+Inside the task directory:
+
+- `description.md` — the task prompt, written before the task is queued. This is
+  what the agent receives as its instructions.
+- `summary.md` — written by the agent after running: either a completion summary,
+  or the reason it stopped if it couldn't proceed. Never start a task that already
+  has a `summary.md` without checking why it stopped.
+
+## Creating a task
+
+Create the directory (in `{{ config.board.backlog }}` or `{{ config.board.todo }}`)
+following the naming format above, then write `description.md` with the actual
+instructions for the agent. There's no dedicated CLI command for this yet — mkdir +
+write the file.
+
+## Running
+
+`telos run` picks the next task from `todo` — tasks against the `telos` repo always
+run first, then by priority — moves it to `inprogress`, and runs the configured
+agent against it, `cd`'d into that task's repo directory. On completion (or if it
+gets stuck) it must have written `summary.md`. Promote `inprogress -> review -> done`
+by hand once satisfied, or let a review-stage task do it.
