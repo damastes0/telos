@@ -10,6 +10,56 @@ import jinja2
 from pathlib import Path
 from copy import deepcopy
 
+try:
+    import termios
+    import tty
+except ImportError:
+    termios = None
+    tty = None
+
+
+def select_menu(options, prompt="Choose one"):
+    """Arrow-key select menu; falls back to numbered input if no TTY."""
+    if not (termios and tty and sys.stdin.isatty()):
+        print(prompt)
+        for i, name in enumerate(options, 1):
+            print(f"  {i}. {name}")
+        while True:
+            choice = input(f"[1-{len(options)}] (default 1): ").strip()
+            if not choice:
+                return options[0]
+            if choice.isdigit() and 1 <= int(choice) <= len(options):
+                return options[int(choice) - 1]
+            print(f"Invalid choice, enter a number between 1 and {len(options)}.")
+
+    idx = 0
+    fd = sys.stdin.fileno()
+    old_settings = termios.tcgetattr(fd)
+    print(f"{prompt} (use arrows, Enter to select):")
+    try:
+        tty.setcbreak(fd)
+        while True:
+            for i, name in enumerate(options):
+                marker = "> " if i == idx else "  "
+                print(f"\033[2K{marker}{name}")
+            key = sys.stdin.read(1)
+            if key == "\x1b":
+                key += sys.stdin.read(2)
+                if key == "\x1b[A":
+                    idx = (idx - 1) % len(options)
+                elif key == "\x1b[B":
+                    idx = (idx + 1) % len(options)
+            elif key in ("\r", "\n"):
+                print(f"\033[{len(options)}A", end="")
+                for name in options:
+                    print(f"\033[2K{name}")
+                print(f"\033[{len(options)}A", end="", flush=True)
+                break
+            print(f"\033[{len(options)}A", end="")
+    finally:
+        termios.tcsetattr(fd, termios.TCSADRAIN, old_settings)
+    return options[idx]
+
 SCRIPT_LOCATION = os.path.dirname(os.path.realpath(__file__))
 TEMPLATES_DIR = os.path.join(SCRIPT_LOCATION, "..", "templates")
 TELOS_CFG = ".telos.json"
@@ -461,11 +511,7 @@ class Cli:
             return None
         if len(found) == 1:
             return found[0]
-        print("Multiple AI agents found:")
-        for i, name in enumerate(found, 1):
-            print(f"  {i}. {name}")
-        choice = input(f"Choose agent [1-{len(found)}]: ").strip()
-        return found[int(choice) - 1]
+        return select_menu(found, "Multiple AI agents found")
 
     @staticmethod
     def init(cls, args):
