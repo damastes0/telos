@@ -42,7 +42,6 @@ BOARD_REVIEW_DIR = os.path.join(BOARD_DIR, "review")
 BOARD_DONE_DIR = os.path.join(BOARD_DIR, "done")
 
 SPEC_DIR = "spec"
-BOARD_PROMPT_DIR = os.path.join(SPEC_DIR, "board")
 SRC_DIR = "src"
 PROJECTS_DIR = "projects"
 
@@ -57,54 +56,76 @@ TYPES = {
     "DOC": "documentation",
 }
 
-KNOWN_AGENTS = ["claude", "copilot"]
+KNOWN_AGENTS = ["claude"]
 
 
-def select_menu(options: list[str], prompt: str = "Choose one") -> str:
-    if len(options) == 1:
+def select_menu(
+    options: list[str], prompt: str = "Choose one", allow_none: bool = False
+) -> str | None:
+    """Arrow-key select menu; falls back to numbered input if no TTY."""
+    if not options:
+        return None
+    if len(options) == 1 and not allow_none:
         return options[0]
 
-    """Arrow-key select menu; falls back to numbered input if no TTY."""
+    labels = options + (["None"] if allow_none else [])
+
     if not (termios and tty and sys.stdin.isatty()):
         print(prompt)
-        for i, name in enumerate(options, 1):
+        for i, name in enumerate(labels, 1):
             print(f"  {i}. {name}")
         while True:
-            choice = input(f"[1-{len(options)}] (default 1): ").strip()
+            choice = input(f"[1-{len(labels)}] (default 1): ").strip()
             if not choice:
-                return options[0]
-            if choice.isdigit() and 1 <= int(choice) <= len(options):
-                return options[int(choice) - 1]
-            print(f"Invalid choice, enter a number between 1 and {len(options)}.")
+                choice = "1"
+            if choice.isdigit() and 1 <= int(choice) <= len(labels):
+                idx = int(choice) - 1
+                return None if allow_none and idx == len(options) else options[idx]
+            print(f"Invalid choice, enter a number between 1 and {len(labels)}.")
 
     idx = 0
     fd = sys.stdin.fileno()
     old_settings = termios.tcgetattr(fd)
-    print(f"{prompt} (use arrows, Enter to select):")
+    hint = "↑/↓ to move, enter to select" + (", esc to skip" if allow_none else "")
+    print(f"\033[1m{prompt}\033[0m \033[2m({hint})\033[0m")
     try:
         tty.setcbreak(fd)
         while True:
-            for i, name in enumerate(options):
-                marker = "> " if i == idx else "  "
-                print(f"\033[2K{marker}{name}")
-            key = sys.stdin.read(1)
-            if key == "\x1b":
-                key += sys.stdin.read(2)
+            for i, name in enumerate(labels):
+                dim = "\033[2m" if allow_none and i == len(options) else ""
+                if i == idx:
+                    print(f"\033[2K \033[36m❯\033[0m {dim}\033[7m {name} \033[0m")
+                else:
+                    print(f"\033[2K   {dim}{name}\033[0m")
+            key = os.read(fd, 3).decode(errors="ignore")
+            if key.startswith("\x1b"):
                 if key == "\x1b[A":
-                    idx = (idx - 1) % len(options)
+                    idx = (idx - 1) % len(labels)
                 elif key == "\x1b[B":
-                    idx = (idx + 1) % len(options)
+                    idx = (idx + 1) % len(labels)
+                elif key == "\x1b" and allow_none:
+                    idx = len(labels) - 1
+                    break
             elif key in ("\r", "\n"):
-                print(f"\033[{len(options)}A", end="")
-                for name in options:
-                    print(f"\033[2K{name}")
-                print(f"\033[{len(options)}A", end="", flush=True)
                 break
-            print(f"\033[{len(options)}A", end="")
+            elif key == "\x03":
+                sys.exit("aborted")
+            elif key == "q" and allow_none:
+                idx = len(labels) - 1
+                break
+            elif key.isdigit() and 1 <= int(key) <= len(labels):
+                idx = int(key) - 1
+                break
+            print(f"\033[{len(labels)}A", end="")
     finally:
         termios.tcsetattr(fd, termios.TCSADRAIN, old_settings)
-    print(f"Selected: {options[idx]}")
-    return options[idx]
+        print(f"\033[{len(labels)}A", end="")
+        for _ in labels:
+            print("\033[2K")
+        print(f"\033[{len(labels)}A", end="", flush=True)
+    chosen = None if allow_none and idx == len(options) else options[idx]
+    print(f"\033[2K\033[32m✔\033[0m {prompt}: \033[1m{chosen or 'none'}\033[0m")
+    return chosen
 
 
 class Template:
@@ -146,6 +167,8 @@ class Command:
 
 
 class ClaudeAgent(Command):
+    skills_dir: str = os.path.join(".claude", "skills")
+
     @classmethod
     def run(cls, prompt: str, **kwargs):
         return cls._run(["claude", prompt], **kwargs)
@@ -156,17 +179,6 @@ class ClaudeAgent(Command):
         if allowed_dir:
             cmd += ["--allowedTools", f"Edit({allowed_dir}/**)"]
         return cls._run(cmd, **kwargs)
-
-
-class CopilotAgent(Command):
-    @classmethod
-    def run(cls, prompt: str, **kwargs):
-        return cls._run(["copilot", prompt], **kwargs)
-
-    @classmethod
-    def run_non_interactive(cls, prompt: str, allowed_dir: str = None, **kwargs):
-        # ponytail: copilot has no directory-scoped write permission, only tool-level allow/deny
-        return cls._run(["copilot", "-p", prompt], **kwargs)
 
 
 class GitCommand(Command):
@@ -186,18 +198,23 @@ class Project:
 
 
 class Board:
-    def __init__(self, path: str, prompt_path: str):
+    def __init__(self, path: str):
         self.path = path
-        self.prompt_path = prompt_path
 
-    @property
-    def prompt(self) -> str:
-        return Path(self.prompt_path).read_text()
+    def list(self) -> list[str]:
+        if not os.path.isdir(self.path):
+            return []
+        return sorted(
+            d
+            for d in os.listdir(self.path)
+            if os.path.isdir(os.path.join(self.path, d))
+        )
 
 
 class Boards:
     STAGES = {
         "ideas": (BOARD_IDEAS_DIR),
+        "prepare": (BOARD_PREPARE_DIR),
     }
 
     def __init__(self):
@@ -207,10 +224,7 @@ class Boards:
         if name not in self.STAGES:
             raise AttributeError(name)
         if name not in self._boards:
-            board_dir = self.STAGES[name]
-            self._boards[name] = Board(
-                board_dir, os.path.join(BOARD_PROMPT_DIR, f"{name}.md")
-            )
+            self._boards[name] = Board(self.STAGES[name])
         return self._boards[name]
 
 
@@ -237,8 +251,6 @@ class Telos:
         agent_name = self.config.get("agent")
         if agent_name == "claude":
             return ClaudeAgent
-        if agent_name == "copilot":
-            return CopilotAgent
         raise ValueError(f"Unknown agent: {agent_name}")
 
     def save(self):
@@ -255,6 +267,8 @@ class Telos:
         variables = {
             "src_dir": SRC_DIR,
             "spec_dir": SPEC_DIR,
+            "skills_dir": self.agent.skills_dir,
+            "projects_dir": PROJECTS_DIR,
             "board_ideas_dir": BOARD_IDEAS_DIR,
             "board_prepare_dir": BOARD_PREPARE_DIR,
             "board_backlog_dir": BOARD_BACKLOG_DIR,
@@ -289,6 +303,20 @@ class Telos:
     def run_agent_non_interactive(self, prompt: str, allowed_dir: str = None, **kwargs):
         return self.agent.run_non_interactive(prompt, allowed_dir=allowed_dir, **kwargs)
 
+    @staticmethod
+    def skill_prompt(name: str, *args: str) -> str:
+        return " ".join([f"/{name}", *(a for a in args if a)])
+
+    def run_skill(self, name: str, *args: str, **kwargs):
+        return self.run_agent(self.skill_prompt(name, *args), **kwargs)
+
+    def run_skill_non_interactive(
+        self, name: str, *args: str, allowed_dir: str = None, **kwargs
+    ):
+        return self.run_agent_non_interactive(
+            self.skill_prompt(name, *args), allowed_dir=allowed_dir, **kwargs
+        )
+
 
 class Cli:
     @staticmethod
@@ -315,15 +343,19 @@ class Cli:
     @staticmethod
     def idea(cls, args):
         telos = Telos()
-        board = telos.board.ideas
-        description = " ".join(args.description)
-        if not description:
-            return telos.run_agent(board.prompt)
-
-        result = telos.run_agent_non_interactive(
-            f"{board.prompt}\n\n{description}", allowed_dir=board.path
+        if not (description := " ".join(args.description)):
+            return telos.run_skill("telos-idea")
+        return telos.run_skill_non_interactive(
+            "telos-idea", description, allowed_dir=telos.board.ideas.path
         )
-        return result
+
+    @staticmethod
+    def prepare(cls, args):
+        telos = Telos()
+        if not (idea := " ".join(args.words)):
+            if ideas := telos.board.ideas.list():
+                idea = select_menu(ideas, "Choose an idea", allow_none=True)
+        return telos.run_skill("telos-prepare", idea)
 
 
 def build_parser():
@@ -355,6 +387,16 @@ def build_parser():
         help="idea description (if given, runs non-interactively)",
     )
     p_idea.set_defaults(func=Cli.idea)
+
+    p_prepare = sub.add_parser(
+        "prepare", help="prepare an idea into a description and promote it"
+    )
+    p_prepare.add_argument(
+        "words",
+        nargs="*",
+        help="an existing idea slug, or a fresh idea description; omit to pick from a list",
+    )
+    p_prepare.set_defaults(func=Cli.prepare)
 
     return parser
 

@@ -1,6 +1,6 @@
 # Telos
 
-Telos runs an AI agent ({{ config.agent }}) through a kanban-style board of tasks.
+Telos runs Claude Code through a kanban-style board of tasks.
 This file is your orientation: read it before touching the board.
 
 ## Layout
@@ -11,6 +11,7 @@ This file is your orientation: read it before touching the board.
 | `{{ src_dir }}/` | the project's own source  |
 | `{{ projects_dir }}/` | other tracked repos, added with `telos project add <repo> [branch] [ro|rw]` |
 | `board/` | the task board, one subdirectory per stage |
+| `{{ skills_dir }}/` | board skills — the same flow the CLI runs, invocable in chat as `/telos-idea`, `/telos-prepare` |
 | `.telos.json` | config: board paths, agent, src repo, tracked projects |
 
 ## Board stages
@@ -24,6 +25,9 @@ User can skip ideas, preparation, and backlog stages if appropriate.
 todo -> inprogress -> review -> done are the main stages for active tasks.
 
 ## Stages
+Every board command is backed by a skill in `{{ skills_dir }}/`, so the same flow
+runs from the CLI (`telos idea`) or straight from a chat (`/telos-idea ...`).
+
 ### Ideas
 Ideas for the project improvements are generated and collected.
 `telos idea` - quick brain dump into a file created at `{{ board_ideas_dir }}/<slug>/idea.md`

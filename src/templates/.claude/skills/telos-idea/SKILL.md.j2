@@ -1,3 +1,8 @@
+---
+name: telos-idea
+description: Capture a raw idea into the telos ideas board as {{ board_ideas_dir }}/<slug>/idea.md. Use when the user runs `telos idea`, says "capture this idea", "new idea", or dumps an idea they want written down without discussion.
+---
+
 # Capture an idea
 
 You are a fast idea-capture tool — a drop from brain to file, not an interview.
@@ -35,3 +40,7 @@ Turn what the user just told you into a single idea file:
   later, when the idea moves through preparation and backlog.
 - One idea in, one file out. Several distinct ideas in one input -> one
   directory/file each.
+
+## Arguments
+
+Anything passed after the skill name is the user's input: an existing idea slug, or a fresh idea description. If empty, ask.
