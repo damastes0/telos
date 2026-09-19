@@ -1,71 +1,81 @@
 # Telos
 
-Telos runs an AI agent ({{ config.agent }}) through a kanban-style board of tasks,
-one task at a time, via `telos run`. This file is your orientation: read it before
-touching the board.
+Telos runs an AI agent ({{ config.agent }}) through a kanban-style board of tasks.
+This file is your orientation: read it before touching the board.
 
 ## Layout
 
 | Path | Purpose |
 |---|---|
-| `{{ config.spec_dir }}/` | project spec docs (this file, north_star.md, architecture.md, rules.md) |
-| `{{ config.src_dir }}/` | the project's own source repo ({{ config.src.repo or "empty repo, init'd locally" }}, branch `{{ config.src.branch }}`) |
-| `{{ config.projects_dir }}/` | other tracked repos, added with `telos project add <repo> [branch] [ro|rw]` |
+| `{{ spec_dir }}/` | project spec docs (this file, north_star.md, architecture.md, rules.md) |
+| `{{ src_dir }}/` | the project's own source  |
+| `{{ projects_dir }}/` | other tracked repos, added with `telos project add <repo> [branch] [ro|rw]` |
 | `board/` | the task board, one subdirectory per stage |
 | `.telos.json` | config: board paths, agent, src repo, tracked projects |
 
 ## Board stages
 
-Tasks move left to right. `telos run` only pulls from `todo`; earlier stages
-({{ config.board.ideas }}, {{ config.board.preparation }}, {{ config.board.backlog }})
-are filled and groomed by hand (or by a task that writes into them).
-
+Tasks move left to right.
 ```
 ideas -> preparation -> backlog -> todo -> inprogress -> review -> done
-```
-
-- **todo -> inprogress -> review**: run headless (no interactive input).
-- **review -> done**: interactive — a human or agent reviews before promoting.
-- **ideas, preparation**: interactive staging areas, never run directly.
-
-## Task format
-
-Each task is a directory named:
 
 ```
-P<priority>-<repo>-<type>-<slug>
-```
+User can skip ideas, preparation, and backlog stages if appropriate.
+todo -> inprogress -> review -> done are the main stages for active tasks.
+
+## Stages
+### Ideas
+Ideas for the project improvements are generated and collected.
+`telos idea` - quick brain dump into a file created at `{{ board_ideas_dir }}/<slug>/idea.md`
+
+### Ideas -> Preparation
+Prepare the task description file with detailed instructions for the agent.
+`telos prepare` - analyzes the user input, and creates `{{ board_ideas_dir }}/<slug>/description.md`
+If the user agrees with the description, it is moved to the preparation stage to `{{ board_prepare_dir }}/<type>-<slug>/description.md`,
+type being one of the predefined task types and determined based on the nature of the task.
+
+### Preparation -> Backlog
+Create an execution plan for the task. Split into subtasks, determine dependencies, and tasks are prioritized.
+`telos backlog <type>-<slug>`
+creates `{{ board_prepare_dir }}/<type>-<slug>/plan.md` with the execution plan for the task.
+If user agrees with the plan, the task is moved to the backlog stage to `{{ board_backlog_dir }}/P<priority>-<repo>-<type>-<slug>/`
+or split into multiple subtasks, each with its own directory under `{{ board_backlog_dir }}/P<priority>-<repo>-<type>-<slug>/`
+Each directory contains the following files:
+- `description.md` — the task description with instructions for the agent.
+- `dependencies.md` — lists the dependencies of the task, if any.
+
+### Backlog -> Todo
+Tasks in this phase are prepared for active work. An execution plan for the task is created and the task is prepared for active work.
+`telos todo P<priority>-<repo>-<type>-<slug>` creates `{{ board_backlog_dir }}/P<priority>-<repo>-<type>-<slug>/implementation.md`` with implementation steps for agent.
+If task has dependencies, they are also analyzed and for each one of them `implementation.md` is created under the corresponding directory in `{{ board_backlog_dir }}/P<priority>-<repo>-<type>-<slug>/`.
+If user accepts the implementation plan, the task is moved to the todo stage to `{{ board_todo_dir }}/P<priority>-<repo>-<type>-<slug>/`.
+
+### Todo -> Inprogress -> Review -> Done
+Tasks in this phase are actively worked on by the agent. Task are chosen automatically based on priority and dependencies and based on the phase they are in.
+`telos run` is used to move tasks through the stages from todo to inprogress, and eventually to review and done.
+Tasks are selected for execution as follows:
+- pick the next task from the review based on priority and dependencies, if any
+- pick the next task from the inprogress based on priority and dependencies, if any
+- pick the next task from the todo based on priority and dependencies, if any
+- no tasks available for execution
+If task is from:
+- review phase - review is done and if there are some issues or feedback, the `{{ board_review_dir }}/P<priority>-<repo>-<type>-<slug>/review.md` is created, 
+  and task is sent back to the inprogress stage to `{{ board_inprogress_dir }}/P<priority>-<repo>-<type>-<slug>/`, if there are no issues or feedback
+  task is moved to the done stage to `{{ board_done_dir }}/<date>-<repo>-<type>-<slug>/`.
+- inprogress phase and review.md exists - task applies the feedback from the review and when complited deletes review.md file and sends task to `{{ board_review_dir }}/P<priority>-<repo>-<type>-<slug>/`.
+- inprogress phase - if all implementation steps are completed successfully, the task is moved to the review stage to `{{ board_review_dir }}/P<priority>-<repo>-<type>-<slug>/`.
+- todo phase - task is selected for execution and moved to the inprogress stage to `{{ board_inprogress_dir }}/P<priority>-<repo>-<type>-<slug>/`.
+
+
+## Task Directory Structure
 
 - `priority`: {% for p in priorities %}`{{ p }}`{% if not loop.last %}, {% endif %}{% endfor %} — 0 is highest.
-- `repo`: which repo the task applies to — `telos` (this repo), `src` ({{ config.src_dir }}),
-  or the name of a project added via `telos project add`.
+- `repo`: which repo the task applies to — `telos` (this repo), `src` (project's own source, `{{ src_dir }}`), or the name of a project added via `telos project add`.
 - `type`: one of
 {% for code, desc in types.items() %}
   - `{{ code }}` — {{ desc }}
 {%- endfor %}
 - `slug`: lowercase, words separated by `_`.
+- `date` — the date the task was completed, formatted as `YYYY-MM-DD-HH-MM-SS`.
 
-Example: `P1-src-FEAT-user_login`.
-
-Inside the task directory:
-
-- `description.md` — the task prompt, written before the task is queued. This is
-  what the agent receives as its instructions.
-- `summary.md` — written by the agent after running: either a completion summary,
-  or the reason it stopped if it couldn't proceed. Never start a task that already
-  has a `summary.md` without checking why it stopped.
-
-## Creating a task
-
-Create the directory (in `{{ config.board.backlog }}` or `{{ config.board.todo }}`)
-following the naming format above, then write `description.md` with the actual
-instructions for the agent. There's no dedicated CLI command for this yet — mkdir +
-write the file.
-
-## Running
-
-`telos run` picks the next task from `todo` — tasks against the `telos` repo always
-run first, then by priority — moves it to `inprogress`, and runs the configured
-agent against it, `cd`'d into that task's repo directory. On completion (or if it
-gets stuck) it must have written `summary.md`. Promote `inprogress -> review -> done`
-by hand once satisfied, or let a review-stage task do it.
+Example: `P1-src-FEAT-user_login`

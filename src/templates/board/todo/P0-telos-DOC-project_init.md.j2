@@ -67,7 +67,7 @@ Rules of the interview:
 
 After the last round, **show a draft summary and get an explicit OK**, then write:
 
-### `spec/north_star.md`
+### `{{ spec_dir }}/north_star.md`
 Short enough to read aloud. In this order:
 1. **One-liner** — the pitch, ≤ 25 words, no jargon, understandable by a non-engineer.
 2. **Problem** — 2–4 sentences: who suffers, what it costs them.
@@ -76,7 +76,7 @@ Short enough to read aloud. In this order:
 5. **Not doing** — explicit non-goals.
 6. **Success metric** — the one number or observable fact from Round 1.
 
-### `spec/architecture.md`
+### `{{ spec_dir }}/architecture.md`
 1. **System in one paragraph**, plus an ASCII diagram of the main parts.
 2. **Components** — table: name, responsibility, technology.
 3. **Data** — what is stored, where, and its lifecycle.
@@ -84,7 +84,7 @@ Short enough to read aloud. In this order:
 5. **Key decisions** — table: decision, alternatives considered, why this one.
 6. **Open questions** — what is still undecided and what would settle it.
 
-### `spec/rules.md`
+### `{{ spec_dir }}/rules.md`
 Numbered, imperative, testable. Group as: **Always / Never / Conventions**. Every rule
 must be checkable by a reviewer without asking the author. No rule without a reason.
 

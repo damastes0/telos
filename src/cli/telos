@@ -3,10 +3,12 @@
 import argparse
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
 import jinja2
+import yaml
 from pathlib import Path
 from copy import deepcopy
 
@@ -17,8 +19,51 @@ except ImportError:
     termios = None
     tty = None
 
+SCRIPT_LOCATION = os.path.dirname(os.path.realpath(__file__))
+TEMPLATES_DIR = os.path.join(SCRIPT_LOCATION, "..", "templates")
 
-def select_menu(options, prompt="Choose one"):
+CONFIG_PATH = ".telos.json"
+CONFIG_DEFAULT = {
+    "src": {
+        "repo": "",
+        "branch": "develop",
+    },
+    "agent": None,
+    "projects": {},
+}
+
+BOARD_DIR = "board"
+BOARD_IDEAS_DIR = os.path.join(BOARD_DIR, "ideas")
+BOARD_PREPARE_DIR = os.path.join(BOARD_DIR, "prepare")
+BOARD_BACKLOG_DIR = os.path.join(BOARD_DIR, "backlog")
+BOARD_TODO_DIR = os.path.join(BOARD_DIR, "todo")
+BOARD_INPROGRESS_DIR = os.path.join(BOARD_DIR, "inprogress")
+BOARD_REVIEW_DIR = os.path.join(BOARD_DIR, "review")
+BOARD_DONE_DIR = os.path.join(BOARD_DIR, "done")
+
+SPEC_DIR = "spec"
+BOARD_PROMPT_DIR = os.path.join(SPEC_DIR, "board")
+SRC_DIR = "src"
+PROJECTS_DIR = "projects"
+
+PRIORITIES = [0, 1, 2, 3]
+TYPES = {
+    "SEC": "security issue",
+    "BUG": "defect",
+    "PERF": "performance issue",
+    "TEST": "testing",
+    "REF": "refactor",
+    "FEAT": "feature to build",
+    "DOC": "documentation",
+}
+
+KNOWN_AGENTS = ["claude", "copilot"]
+
+
+def select_menu(options: list[str], prompt: str = "Choose one") -> str:
+    if len(options) == 1:
+        return options[0]
+
     """Arrow-key select menu; falls back to numbered input if no TTY."""
     if not (termios and tty and sys.stdin.isatty()):
         print(prompt)
@@ -58,49 +103,8 @@ def select_menu(options, prompt="Choose one"):
             print(f"\033[{len(options)}A", end="")
     finally:
         termios.tcsetattr(fd, termios.TCSADRAIN, old_settings)
+    print(f"Selected: {options[idx]}")
     return options[idx]
-
-SCRIPT_LOCATION = os.path.dirname(os.path.realpath(__file__))
-TEMPLATES_DIR = os.path.join(SCRIPT_LOCATION, "..", "templates")
-TELOS_CFG = ".telos.json"
-BOARD_DIR = "board"
-
-TELOS_DEFAULT_CONFIG = {
-    "board": {
-        "ideas": os.path.join(BOARD_DIR, "ideas"),
-        "preparation": os.path.join(BOARD_DIR, "preparation"),
-        "backlog": os.path.join(BOARD_DIR, "backlog"),
-        "todo": os.path.join(BOARD_DIR, "todo"),
-        "inprogress": os.path.join(BOARD_DIR, "inprogress"),
-        "review": os.path.join(BOARD_DIR, "review"),
-        "done": os.path.join(BOARD_DIR, "done"),
-    },
-    "spec_dir": "spec",
-    "src_dir": "src",
-    "src": {
-        "repo": "",
-        "branch": "develop",
-    },
-    "agent": None,
-    "projects_dir": "projects",
-    "projects": {},
-}
-
-PRIORITIES = [0, 1, 2, 3]
-TYPES = {
-    "SEC": "security issue",
-    "BUG": "defect",
-    "PERF": "performance issue",
-    "TEST": "testing",
-    "REF": "refactor",
-    "FEAT": "feature to build",
-    "DOC": "documentation",
-}
-TASK_NAME_FORMAT = "P<priority>-<repo>-<type>-<slug>"
-
-
-DESCRIPTION_FILE = "description.md"
-SUMMARY_FILE = "summary.md"
 
 
 class Template:
@@ -123,222 +127,52 @@ class Template:
         return template_obj.render(**kwargs)
 
 
-class Task:
-    def __init__(self, path: str):
-        self.path = path
-
-        dir_name = os.path.basename(path)
-        priority, repo, _type, slug = dir_name.split("-", 4)
-
-        self.name = dir_name.removeprefix(f"{priority}-")
-
-        self.priority = int(priority.removeprefix("P"))
-        self.repo = repo
-        self.type = _type
-        self.slug = slug
-        self._description = None
-
-    @property
-    def description_path(self) -> str:
-        return os.path.join(self.path, DESCRIPTION_FILE)
-
-    @property
-    def summary_path(self) -> str:
-        return os.path.join(self.path, SUMMARY_FILE)
-
-    @staticmethod
-    def new(dst: str, priority: int, type_: str, repo: str, slug: str) -> "Task":
-        slug = slug.lower().replace(" ", "_").replace("-", "_")
-
-        name = TASK_NAME_FORMAT.replace("<priority>", str(priority))
-        name = name.replace("<type>", type_)
-        name = name.replace("<repo>", repo)
-        name = name.replace("<slug>", slug)
-
-        path = os.path.join(dst, name)
-
-        return Task(path)
-
-    def exists(self) -> bool:
-        return os.path.exists(self.description_path)
-
-    def move(self, board: "Board"):
-        dst = os.path.join(board.path, os.path.basename(self.path))
-        Path(board.path).mkdir(parents=True, exist_ok=True)
-        shutil.move(self.path, dst)
-        self.path = dst
-
-    def save(self):
-        Path(self.path).mkdir(parents=True, exist_ok=True)
-        if self._description is not None:
-            Path(self.description_path).write_text(self._description)
-
-    @property
-    def description(self) -> str:
-        if self._description is None:
-            self._description = Path(self.description_path).read_text()
-        return self._description
-
-    def from_template(self, template: str, **kwargs):
-        self._description = Template.render(template, **kwargs)
-
-    def prompt(self) -> str:
-        return self.description
-
-
-class Board:
-    def __init__(self, path: str, *, next_board=None, interactive: bool = False):
-        self.path = path
-        self.next_board = next_board
-        self.interactive = interactive
-
-    def find(self, name: str) -> list[str]:
-        if not os.path.exists(self.path):
-            return []
-        return [
-            f
-            for f in os.listdir(self.path)
-            if name in f and os.path.isdir(os.path.join(self.path, f))
-        ]
-
-    def new_task(self, priority: int, type_: str, repo: str, slug: str):
-        task = Task.new(self.path, priority, type_, repo, slug)
-
-        if task.exists():
-            sys.exit(f"Task '{task.path}' already exists.")
-
-        tasks = self.find(task.name)
-        if tasks:
-            sys.exit(f"Duplicate task '{os.path.join(self.path, tasks[0])}'.")
-
-        return task
-
-    def tasks(self) -> list[Task]:
-        if not os.path.exists(self.path):
-            return []
-        return [
-            Task(os.path.join(self.path, f))
-            for f in os.listdir(self.path)
-            if os.path.isdir(os.path.join(self.path, f))
-        ]
-
-    def next_task(self) -> "Task | None":
-        tasks = self.tasks()
-        if not tasks:
-            return None
-        # telos repo tasks always run first, regardless of priority
-        tasks.sort(key=lambda t: (t.repo != "telos", t.priority))
-        return tasks[0]
-
-    def prompt(self, task: "Task", interactive: bool) -> str:
-        move_to_next_board_str = (
-            f"Move task `{task.path}` to next board directory `{self.next_board.path}`."
-            if self.next_board
-            else ""
-        )
-        non_interactive_str = ""
-        if not interactive:
-            non_interactive_str = "This runs headless. The process exits automatically when you finish your response, do not wait for further input or ask clarifying questions."
-
-        return f"""{task.description}
-
-        # Context for the AI agent
-        {non_interactive_str}
-        If context is insufficient to proceed: write the reason to
-        `{task.summary_path}` and stop, do not attempt partial work.
-        If the task completes: write a summary to `{task.summary_path}`.
-        {move_to_next_board_str}
-        """
-
-
-class Boards:
-    def __init__(self, **kargs):
-        self.done = Board(kargs.get("done"))
-        self.review = Board(
-            kargs.get("review"),
-            next_board=self.done,
-            interactive=True,
-        )
-        self.inprogress = Board(
-            kargs.get("inprogress"),
-            next_board=self.review,
-            interactive=False,
-        )
-        self.todo = Board(
-            kargs.get("todo"),
-            next_board=self.inprogress,
-            interactive=False,
-        )
-        self.backlog = Board(
-            kargs.get("backlog"),
-            next_board=self.todo,
-            interactive=False,
-        )
-        self.preparation = Board(
-            kargs.get("preparation"),
-            interactive=True,
-        )
-        self.ideas = Board(
-            kargs.get("ideas"),
-            interactive=True,
-        )
-
-
-class Agent:
-    dir: str
-    config: str
-    cmd: str
-
-    @property
-    def config_path(self):
-        return self.config
-
-    @property
-    def skills_dir(self):
-        return os.path.join(self.dir, "skills")
-
-    @classmethod
-    def get(cls, name: str):
-        agent_cls = KNOWN_AGENTS.get(name)
-        if agent_cls is None:
-            raise ValueError(f"Unknown or unsupported agent '{name}'")
-        return agent_cls()
-
-    def run(self, prompt: str, cwd: str, interactive: bool = False) -> int:
-        cmd = self.cmd if interactive else self.non_interactive
-        return subprocess.run([*cmd, prompt], cwd=cwd, check=True).returncode
-
-
-class ClaudeAgent(Agent):
-    dir = ".claude"
-    config = "AGENTS.md"
-    cmd = ["claude"]
-    non_interactive = ["claude", "-p"]
-
-
-class CopilotAgent(Agent):
-    dir = ".github"
-    config = "AGENTS.md"
-    cmd = ["copilot"]
-    non_interactive = ["copilot", "-p"]
-
-
-KNOWN_AGENTS = {"claude": ClaudeAgent, "copilot": CopilotAgent}
-
-
 class Config:
     def __init__(self, path: str, default: dict = None):
         self.path = path
-        self.config = self._read(default or {})
+        if Path(self.path).exists():
+            self.config = yaml.safe_load(Path(self.path).read_text())
+        else:
+            self.config = deepcopy(default or {})
 
-    def _read(self, default: dict[str, any]):
-        if not Path(self.path).exists():
-            return deepcopy(default)
-        return json.loads(Path(self.path).read_text())
+    def save(self):
+        Path(self.path).write_text(yaml.safe_dump(self.config, indent=2))
 
+
+class Command:
     @staticmethod
-    def write(path: str, config: dict):
-        Path(path).write_text(json.dumps(config, indent=2) + "\n")
+    def _run(*args, **kwargs):
+        return subprocess.run(*args, **kwargs, check=True).returncode
+
+
+class ClaudeAgent(Command):
+    @classmethod
+    def run(cls, prompt: str, **kwargs):
+        return cls._run(["claude", prompt], **kwargs)
+
+    @classmethod
+    def run_non_interactive(cls, prompt: str, allowed_dir: str = None, **kwargs):
+        cmd = ["claude", "-p", prompt]
+        if allowed_dir:
+            cmd += ["--allowedTools", f"Edit({allowed_dir}/**)"]
+        return cls._run(cmd, **kwargs)
+
+
+class CopilotAgent(Command):
+    @classmethod
+    def run(cls, prompt: str, **kwargs):
+        return cls._run(["copilot", prompt], **kwargs)
+
+    @classmethod
+    def run_non_interactive(cls, prompt: str, allowed_dir: str = None, **kwargs):
+        # ponytail: copilot has no directory-scoped write permission, only tool-level allow/deny
+        return cls._run(["copilot", "-p", prompt], **kwargs)
+
+
+class GitCommand(Command):
+    @classmethod
+    def clone(cls, repo: str, branch: str, path: str, **kwargs) -> int:
+        return cls._run(["git", "clone", "-b", branch, repo, path], **kwargs)
 
 
 class Project:
@@ -348,214 +182,148 @@ class Project:
         self.branch = branch
 
     def clone(self) -> int:
-        return subprocess.run(
-            ["git", "clone", "-b", self.branch, self.repo, self.path], check=True
-        ).returncode
-
-    def init_empty(self) -> int:
-        subprocess.run(["git", "init", "-b", "main", self.path], check=True)
-        subprocess.run(
-            ["git", "commit", "--allow-empty", "-m", "Initial commit"],
-            cwd=self.path,
-            check=True,
-        )
-        subprocess.run(["git", "branch", "develop"], cwd=self.path, check=True)
-        if self.branch not in ("main", "develop"):
-            subprocess.run(["git", "branch", self.branch], cwd=self.path, check=True)
-        return subprocess.run(
-            ["git", "checkout", self.branch], cwd=self.path, check=True
-        ).returncode
+        return GitCommand.clone(self.repo, self.branch, self.path)
 
 
-class Projects:
-    def __init__(self, path: str, config: dict):
+class Board:
+    def __init__(self, path: str, prompt_path: str):
         self.path = path
-        self.config = config
+        self.prompt_path = prompt_path
 
-    def names(self) -> list[str]:
-        return list(self.config.keys())
+    @property
+    def prompt(self) -> str:
+        return Path(self.prompt_path).read_text()
 
-    def add(self, repo: str, branch: str, type_: str) -> str:
-        name = repo.rstrip("/").rsplit("/", 1)[-1].removesuffix(".git")
-        if name in self.config:
-            sys.exit(f"project '{name}' already exists")
 
-        Path(self.path).mkdir(exist_ok=True)
+class Boards:
+    STAGES = {
+        "ideas": (BOARD_IDEAS_DIR),
+    }
 
-        project = Project(os.path.join(self.path, name), repo, branch)
-        if project.clone() != 0:
-            sys.exit(f"Failed to clone project '{name}'")
+    def __init__(self):
+        self._boards = {}
 
-        name = "".join(c if c.isalnum() else "_" for c in name)
-
-        self.config[name] = {
-            "path": project.path,
-            "repo": repo,
-            "branch": branch,
-            "type": type_,
-        }
-        return name
+    def __getattr__(self, name: str) -> Board:
+        if name not in self.STAGES:
+            raise AttributeError(name)
+        if name not in self._boards:
+            board_dir = self.STAGES[name]
+            self._boards[name] = Board(
+                board_dir, os.path.join(BOARD_PROMPT_DIR, f"{name}.md")
+            )
+        return self._boards[name]
 
 
 class Telos:
     _config: dict
-    _projects: dict
 
     def __init__(self):
         self._config = Config(
-            TELOS_CFG,
-            TELOS_DEFAULT_CONFIG,
-        ).config
-        self._projects = Projects(
-            self._config["projects_dir"],
-            self._config["projects"],
+            CONFIG_PATH,
+            CONFIG_DEFAULT,
         )
+        self._boards = Boards()
+
+    @property
+    def config(self):
+        return self._config.config
+
+    @property
+    def board(self) -> Boards:
+        return self._boards
+
+    @property
+    def agent(self) -> Command:
+        agent_name = self.config.get("agent")
+        if agent_name == "claude":
+            return ClaudeAgent
+        if agent_name == "copilot":
+            return CopilotAgent
+        raise ValueError(f"Unknown agent: {agent_name}")
 
     def save(self):
-        Config.write(TELOS_CFG, self._config)
-
-    @property
-    def src(self):
-        return Project(
-            self._config["src_dir"],
-            self._config["src"]["repo"],
-            self._config["src"]["branch"],
-        )
-
-    @property
-    def projects(self):
-        return self._projects
-
-    @property
-    def agent(self):
-        return Agent.get(self._config["agent"])
-
-    @property
-    def boards(self):
-        return Boards(**self._config["board"])
-
-    @property
-    def src(self):
-        return Project(
-            self._config["src_dir"],
-            self._config["src"]["repo"],
-            self._config["src"]["branch"],
-        )
-
-    def repo_dir(self, repo: str) -> str:
-        if repo == "telos":
-            return "."
-        if repo == "src":
-            return self._config["src_dir"]
-        if repo not in self._config["projects"]:
-            sys.exit(f"Unknown project '{repo}'")
-        return os.path.join(self._config["projects_dir"], repo)
+        self._config.save()
 
     def set_agent(self, agent: str):
-        self._config["agent"] = agent
+        self.config["agent"] = agent
 
-    def set_src(self, repo: str, branch: str):
-        self._config["src"]["repo"] = repo
-        self._config["src"]["branch"] = branch
+    def set_repo(self, repo: str, branch: str):
+        self.config["src"]["repo"] = repo
+        self.config["src"]["branch"] = branch
 
-        project = Project(
-            self._config["src_dir"],
-            self._config["src"]["repo"],
-            self._config["src"]["branch"],
-        )
+    def update(self) -> int:
+        variables = {
+            "src_dir": SRC_DIR,
+            "spec_dir": SPEC_DIR,
+            "board_ideas_dir": BOARD_IDEAS_DIR,
+            "board_prepare_dir": BOARD_PREPARE_DIR,
+            "board_backlog_dir": BOARD_BACKLOG_DIR,
+            "board_todo_dir": BOARD_TODO_DIR,
+            "board_inprogress_dir": BOARD_INPROGRESS_DIR,
+            "board_review_dir": BOARD_REVIEW_DIR,
+            "board_done_dir": BOARD_DONE_DIR,
+            "priorities": PRIORITIES,
+            "types": TYPES,
+            "config": self.config,
+        }
+        for root, _, files in os.walk(TEMPLATES_DIR):
+            for template in files:
+                if template.endswith(".j2"):
+                    template_full_path = os.path.join(root, template)
+                    template_path = os.path.relpath(template_full_path, TEMPLATES_DIR)
+                    content = Template.render(template_path, **variables)
+                    output_path = template_path[:-3]
+                    Path(output_path).parent.mkdir(parents=True, exist_ok=True)
+                    Path(output_path).write_text(content)
+        return 0
 
-        ret = project.clone() if repo else project.init_empty()
-        if ret != 0:
-            sys.exit(f"Failed to initialize src project")
+    def init(self) -> int:
+        repo = self.config["src"]["repo"]
+        if repo and Project(SRC_DIR, repo, self.config["src"]["branch"]).clone():
+            return 1
+        return self.update()
 
-    def _init_tasks(self):
-        task = self.boards.todo.new_task(
-            0,
-            "DOC",
-            "telos",
-            "project-init",
-        )
-        task.from_template(
-            "tasks/init.md.j2",
-            src_dir=self.src.path,
-            agent_config=self.agent.config_path,
-        )
-        task.save()
+    def run_agent(self, prompt: str, **kwargs):
+        return self.agent.run(prompt, **kwargs)
 
-    def init(self):
-        telos_md = Template.render(
-            "spec/telos.md.j2",
-            config=self._config,
-            priorities=PRIORITIES,
-            types=TYPES,
-        )
-        agents_md = Template.render(
-            "agents.md.j2",
-            config=self._config,
-            agents=KNOWN_AGENTS,
-        )
-        spec_dir = self._config["spec_dir"]
-
-        Path(spec_dir).mkdir(parents=True, exist_ok=True)
-        Path(os.path.join(spec_dir, "telos.md")).write_text(telos_md)
-        Path(self.agent.config_path).write_text(agents_md)
-
-        self._init_tasks()
+    def run_agent_non_interactive(self, prompt: str, allowed_dir: str = None, **kwargs):
+        return self.agent.run_non_interactive(prompt, allowed_dir=allowed_dir, **kwargs)
 
 
 class Cli:
     @staticmethod
-    def choose_agent():
-        found = [a for a in KNOWN_AGENTS if shutil.which(a)]
-        if not found:
-            return None
-        if len(found) == 1:
-            return found[0]
-        return select_menu(found, "Multiple AI agents found")
-
-    @staticmethod
     def init(cls, args):
-        telos = Telos()
-
-        agent = Cli.choose_agent()
-        if not agent:
+        if not (found := [a for a in KNOWN_AGENTS if shutil.which(a)]):
             sys.exit("No AI agent found")
+        agent = select_menu(found, "Multiple AI agents found")
 
-        telos.set_src(args.repo, args.branch)
+        telos = Telos()
+        telos.set_repo(args.repo, args.branch)
         telos.set_agent(agent)
+        telos.save()
+
         telos.init()
-        telos.save()
 
-        print("telos initialized")
-        print(f"Edit settings anytime by changing that file directly ({TELOS_CFG}).")
-        print("")
-        print("Now run 'telos run' to give project initial description.")
+        print(f"telos initialized({CONFIG_PATH})")
+        print("run 'telos run' to describe your project")
 
     @staticmethod
-    def run(cls, args):
+    def update(cls, args):
         telos = Telos()
-
-        board = telos.boards.todo
-        task = board.next_task()
-        if task is None:
-            print("No tasks in todo")
-            return
-        board = board.next_board
-        task.move(board)
-
-        repo_dir = telos.repo_dir(task.repo)
-        print(f"Running task '{task.name}' in '{repo_dir}'")
-        interactive = task.repo == "telos" or board.interactive
-        prompt = board.prompt(task, interactive=interactive)
-        telos.agent.run(prompt, cwd=repo_dir, interactive=interactive)
+        telos.update()
 
     @staticmethod
-    def project_add(cls, args):
+    def idea(cls, args):
         telos = Telos()
-        name = telos.projects.add(repo=args.repo, branch=args.branch, type_=args.type)
+        board = telos.board.ideas
+        description = " ".join(args.description)
+        if not description:
+            return telos.run_agent(board.prompt)
 
-        telos.save()
-        print(f"project '{name}' added")
+        result = telos.run_agent_non_interactive(
+            f"{board.prompt}\n\n{description}", allowed_dir=board.path
+        )
+        return result
 
 
 def build_parser():
@@ -577,30 +345,16 @@ def build_parser():
     )
     p_init.set_defaults(func=Cli.init)
 
-    p_project = sub.add_parser("project", help="manage tracked projects")
-    sub_project = p_project.add_subparsers(dest="project_command", required=True)
-    p_project_add = sub_project.add_parser("add", help="clone and register a project")
-    p_project_add.add_argument("repo", help="repo to clone")
-    p_project_add.add_argument(
-        "branch",
-        nargs="?",
-        default="develop",
-        help="branch to clone (default: develop)",
-    )
-    p_project_add.add_argument(
-        "type",
-        nargs="?",
-        default="ro",
-        choices=["ro", "rw"],
-        help="project type: ro = read-only, rw = read-write (default: ro)",
-    )
-    p_project_add.set_defaults(func=Cli.project_add)
+    p_update = sub.add_parser("update", help="update telos templates")
+    p_update.set_defaults(func=Cli.update)
 
-    p_run = sub.add_parser(
-        "run",
-        help="run the next task from the todo board (telos tasks first, then by priority)",
+    p_idea = sub.add_parser("idea", help="run the agent on the ideas board prompt")
+    p_idea.add_argument(
+        "description",
+        nargs="*",
+        help="idea description (if given, runs non-interactively)",
     )
-    p_run.set_defaults(func=Cli.run)
+    p_idea.set_defaults(func=Cli.idea)
 
     return parser
 
