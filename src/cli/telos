@@ -45,6 +45,8 @@ SPEC_DIR = "spec"
 SRC_DIR = "src"
 PROJECTS_DIR = "projects"
 
+IDEA_FILE = "idea.md"
+
 PRIORITIES = [0, 1, 2, 3]
 TYPES = {
     "SEC": "security issue",
@@ -197,6 +199,27 @@ class Project:
         return GitCommand.clone(self.repo, self.branch, self.path)
 
 
+class Task:
+    def __init__(self, path: str):
+        self.path = path
+
+    def exists(self) -> bool:
+        return os.path.isdir(self.path)
+
+    def remove(self):
+        if self.exists():
+            shutil.rmtree(self.path)
+
+    @property
+    def idea(self) -> str | None:
+        if not hasattr(self, "_idea"):
+            path = os.path.join(self.path, IDEA_FILE)
+            if not os.path.isfile(path):
+                return None
+            self._idea = Path(path).read_text()
+        return self._idea
+
+
 class Board:
     def __init__(self, path: str):
         self.path = path
@@ -209,6 +232,22 @@ class Board:
             for d in os.listdir(self.path)
             if os.path.isdir(os.path.join(self.path, d))
         )
+
+    def task(self, slug: str) -> Task | None:
+        task = Task(os.path.join(self.path, slug))
+        return task if task.exists() else None
+
+    def remove(self, slug: str):
+        task = Task(os.path.join(self.path, slug))
+        if not task.exists():
+            sys.exit(f"{slug} does not exist in `{self.path}`")
+        task.remove()
+
+    def idea(self, slug: str) -> str:
+        task = Task(os.path.join(self.path, slug))
+        if not task.exists():
+            sys.exit(f"{slug} does not exist in `{self.path}`")
+        return task.idea()
 
 
 class Boards:
@@ -343,10 +382,35 @@ class Cli:
     @staticmethod
     def idea(cls, args):
         telos = Telos()
-        if not (description := " ".join(args.description)):
+        words = args.description or []
+        cmd, rest = (words[0], words[1:]) if words else (None, [])
+
+        if cmd == "ls":
+            for slug in telos.board.ideas.list():
+                print(slug)
+            return 0
+
+        if cmd in ("rm", "show"):
+            if len(rest) != 1:
+                sys.exit(f"usage: telos idea {cmd} <slug>")
+            if not (task := telos.board.ideas.task(rest[0])):
+                sys.exit(f"Task `{rest[0]}` does not exist")
+            if cmd == "rm":
+                task.remove()
+            else:
+                if task.idea is None:
+                    sys.exit(f"Idea for task `{rest[0]}` does not exist")
+                print(task.idea)
+            return 0
+
+        if cmd == "new":
+            words = rest
+
+        if not words:
             return telos.run_skill("telos-idea")
+
         return telos.run_skill_non_interactive(
-            "telos-idea", description, allowed_dir=telos.board.ideas.path
+            "telos-idea", " ".join(words), allowed_dir=telos.board.ideas.path
         )
 
     @staticmethod
