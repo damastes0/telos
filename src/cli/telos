@@ -46,6 +46,11 @@ SRC_DIR = "src"
 PROJECTS_DIR = "projects"
 
 IDEA_FILE = "idea.md"
+DEFINITION_FILE = "definition.md"
+IMPLEMENTATION_FILE = "implementation.md"
+SUMMARY_FILE = "summary.md"
+REVIEW_FILE = "review.md"
+DEPENDENCIES_FILE = "dependencies.md"
 
 PRIORITIES = [0, 1, 2, 3]
 TYPES = {
@@ -210,14 +215,47 @@ class Task:
         if self.exists():
             shutil.rmtree(self.path)
 
+    def _read(self, filename: str) -> str | None:
+        path = Path(os.path.join(self.path, filename))
+        if path.is_file():
+            return path.read_text()
+        return None
+
     @property
     def idea(self) -> str | None:
         if not hasattr(self, "_idea"):
-            path = os.path.join(self.path, IDEA_FILE)
-            if not os.path.isfile(path):
-                return None
-            self._idea = Path(path).read_text()
+            self._idea = self._read(IDEA_FILE)
         return self._idea
+
+    @property
+    def definition(self) -> str | None:
+        if not hasattr(self, "_definition"):
+            self._definition = self._read(DEFINITION_FILE)
+        return self._definition
+
+    @property
+    def implementation(self) -> str | None:
+        if not hasattr(self, "_implementation"):
+            self._implementation = self._read(IMPLEMENTATION_FILE)
+        return self._implementation
+
+    @property
+    def summary(self) -> str | None:
+        if not hasattr(self, "_summary"):
+            self._summary = self._read(SUMMARY_FILE)
+        return self._summary
+
+    @property
+    def review(self) -> str | None:
+        if not hasattr(self, "_review"):
+            self._review = self._read(REVIEW_FILE)
+        return self._review
+
+    @property
+    def dependencies(self) -> str | None:
+        if not hasattr(self, "_dependencies"):
+            self._dependencies = self._read(DEPENDENCIES_FILE)
+        return self._dependencies
 
 
 class Board:
@@ -233,21 +271,11 @@ class Board:
             if os.path.isdir(os.path.join(self.path, d))
         )
 
-    def task(self, slug: str) -> Task | None:
+    def task(self, slug: str | None) -> Task | None:
+        if not slug:
+            return None
         task = Task(os.path.join(self.path, slug))
         return task if task.exists() else None
-
-    def remove(self, slug: str):
-        task = Task(os.path.join(self.path, slug))
-        if not task.exists():
-            sys.exit(f"{slug} does not exist in `{self.path}`")
-        task.remove()
-
-    def idea(self, slug: str) -> str:
-        task = Task(os.path.join(self.path, slug))
-        if not task.exists():
-            sys.exit(f"{slug} does not exist in `{self.path}`")
-        return task.idea()
 
 
 class Boards:
@@ -382,27 +410,57 @@ class Cli:
         telos.update()
 
     @staticmethod
+    def _board_ls(board: Board) -> int:
+        for slug in board.list():
+            print(slug)
+        return 0
+
+    @staticmethod
+    def _choose_task(
+        board: Board,
+        slug: str | None = None,
+        *,
+        prompt: str = "Choose a task",
+        allow_none: bool = False,
+    ) -> str | None:
+        slugs = board.list()
+        if slug is None:
+            return select_menu(slugs, prompt, allow_none=allow_none)
+        if slug in slugs:
+            return slug
+        return None
+
+    @staticmethod
     def idea(cls, args):
         telos = Telos()
         words = args.description or []
         cmd, rest = (words[0], words[1:]) if words else (None, [])
 
         if cmd == "ls":
-            for slug in telos.board.ideas.list():
-                print(slug)
-            return 0
+            if len(rest) != 0:
+                sys.exit("usage: telos idea ls")
+            return Cli._board_ls(telos.board.ideas)
 
-        if cmd in ("rm", "show"):
+        if cmd == "rm":
             if len(rest) != 1:
-                sys.exit(f"usage: telos idea {cmd} <slug>")
+                sys.exit("usage: telos idea rm <slug>")
             if not (task := telos.board.ideas.task(rest[0])):
                 sys.exit(f"Task `{rest[0]}` does not exist")
-            if cmd == "rm":
-                task.remove()
-            else:
-                if task.idea is None:
-                    sys.exit(f"Idea for task `{rest[0]}` does not exist")
-                print(task.idea)
+            return task.remove()
+
+        if cmd == "show":
+            if len(rest) > 1:
+                sys.exit("usage: telos idea show [<slug>]")
+            if len(rest) == 1:
+                if not (task := telos.board.ideas.task(rest[0])):
+                    sys.exit(f"Task `{rest[0]}` does not exist")
+            if len(rest) == 0:
+                if not (slug := cls._choose_task(telos.board.ideas)):
+                    sys.exit("No task selected")
+                task = telos.board.ideas.task(slug)
+            if task.idea is None:
+                sys.exit(f"Idea for task `{task.slug}` does not exist")
+            print(task.idea)
             return 0
 
         if cmd == "new":
@@ -418,30 +476,75 @@ class Cli:
     @staticmethod
     def prepare(cls, args):
         telos = Telos()
-        if not (idea := " ".join(args.words)):
-            if ideas := telos.board.ideas.list():
-                idea = select_menu(ideas, "Choose an idea", allow_none=True)
-        return telos.run_skill("telos-prepare", idea)
+        words = args.words or []
+        cmd, rest = (words[0], words[1:]) if words else (None, [])
+
+        if cmd == "ls":
+            if len(rest) != 0:
+                sys.exit("usage: telos prepare ls")
+            return Cli._board_ls(telos.board.ideas)
+
+        if cmd == "rm":
+            if len(rest) != 1:
+                sys.exit("usage: telos prepare rm <slug>")
+            if (task := telos.board.prepare.task(rest[0])) is None:
+                sys.exit(f"Task `{rest[0]}` does not exist")
+            return task.remove()
+
+        if len(words) > 1:
+            return telos.run_skill("telos-prepare", " ".join(words))
+
+        if len(words) == 1:
+            if (task := telos.board.prepare.task(words[0])) is None:
+                sys.exit(f"Task `{words[0]}` does not exist")
+            return telos.run_skill("telos-prepare", words[0])
+
+        if slug := cls._choose_task(telos.board.ideas, args.slug, allow_none=True):
+            return telos.run_skill("telos-backlog", slug)
+
+        return 0
 
     @staticmethod
     def backlog(cls, args):
         telos = Telos()
-        if not (slug := args.slug):
-            if tasks := telos.board.prepare.list():
-                slug = select_menu(tasks, "Choose a task", allow_none=True)
-        if not slug:
-            return 0
-        return telos.run_skill("telos-backlog", slug)
+        backlog = telos.board.backlog
+
+        if args.cmd == "ls":
+            if len(args.rest) != 0:
+                sys.exit("usage: telos backlog ls")
+            return Cli._board_ls(backlog)
+
+        if args.cmd == "rm":
+            if len(args.rest) != 1:
+                sys.exit("usage: telos backlog rm <slug>")
+            if (task := backlog.task(args.rest[0])) is None:
+                sys.exit(f"Task `{args.rest[0]}` does not exist")
+            return task.remove()
+
+        if args.rest:
+            sys.exit("usage: telos backlog [<slug>]")
+
+        if slug := cls._choose_task(backlog, args.cmd):
+            return telos.run_skill("telos-backlog", slug)
+
+        return 0
 
     @staticmethod
     def todo(cls, args):
         telos = Telos()
-        if not (slug := args.slug):
-            if tasks := telos.board.backlog.list():
-                slug = select_menu(tasks, "Choose a task", allow_none=True)
-        if not slug:
-            return 0
-        return telos.run_skill("telos-todo", slug)
+
+        if args.cmd == "ls":
+            if len(args.rest) != 0:
+                sys.exit("usage: telos todo ls")
+            return Cli._board_ls(telos.board.todo)
+
+        if len(args.rest) != 0:
+            sys.exit("usage: telos todo [<slug>]")
+
+        if slug := cls._choose_task(telos.board.backlog, args.cmd):
+            return telos.run_skill("telos-todo", slug)
+
+        return 0
 
 
 def build_parser():
@@ -478,19 +581,25 @@ def build_parser():
         "prepare", help="prepare an idea into a description and promote it"
     )
     p_prepare.add_argument(
-        "words",
+        "description",
         nargs="*",
         help="an existing idea slug, or a fresh idea description; omit to pick from a list",
     )
     p_prepare.set_defaults(func=Cli.prepare)
 
     p_backlog = sub.add_parser(
-        "backlog", help="create an execution plan for a prepared task and move it to backlog"
+        "backlog",
+        help="create an execution plan for a prepared task and move it to backlog",
     )
     p_backlog.add_argument(
-        "slug",
+        "cmd",
         nargs="?",
-        help="a prepared task slug (<type>-<slug>); omit to pick from a list",
+        help="a prepared task slug (<type>-<slug>) or command; omit to pick from a list",
+    )
+    p_backlog.add_argument(
+        "rest",
+        nargs="*",
+        help=argparse.SUPPRESS,
     )
     p_backlog.set_defaults(func=Cli.backlog)
 
@@ -498,9 +607,14 @@ def build_parser():
         "todo", help="write implementation steps for a backlog task and move it to todo"
     )
     p_todo.add_argument(
-        "slug",
+        "cmd",
         nargs="?",
-        help="a backlog task slug (P<priority>-<repo>-<type>-<slug>); omit to pick from a list",
+        help="a backlog task command",
+    )
+    p_todo.add_argument(
+        "rest",
+        nargs="*",
+        help=argparse.SUPPRESS,
     )
     p_todo.set_defaults(func=Cli.todo)
 
