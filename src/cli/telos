@@ -255,6 +255,7 @@ class Boards:
         "ideas": (BOARD_IDEAS_DIR),
         "prepare": (BOARD_PREPARE_DIR),
         "backlog": (BOARD_BACKLOG_DIR),
+        "todo": (BOARD_TODO_DIR),
     }
 
     def __init__(self):
@@ -432,6 +433,16 @@ class Cli:
             return 0
         return telos.run_skill("telos-backlog", slug)
 
+    @staticmethod
+    def todo(cls, args):
+        telos = Telos()
+        if not (slug := args.slug):
+            if tasks := telos.board.backlog.list():
+                slug = select_menu(tasks, "Choose a task", allow_none=True)
+        if not slug:
+            return 0
+        return telos.run_skill("telos-todo", slug)
+
 
 def build_parser():
     parser = argparse.ArgumentParser(prog="telos")
@@ -482,6 +493,16 @@ def build_parser():
         help="a prepared task slug (<type>-<slug>); omit to pick from a list",
     )
     p_backlog.set_defaults(func=Cli.backlog)
+
+    p_todo = sub.add_parser(
+        "todo", help="write implementation steps for a backlog task and move it to todo"
+    )
+    p_todo.add_argument(
+        "slug",
+        nargs="?",
+        help="a backlog task slug (P<priority>-<repo>-<type>-<slug>); omit to pick from a list",
+    )
+    p_todo.set_defaults(func=Cli.todo)
 
     return parser
 

@@ -60,14 +60,21 @@ For each subtask, create:
 
 ```
 {{ board_backlog_dir }}/P<priority>-<repo>-<type>-<slug>/description.md
-{{ board_backlog_dir }}/P<priority>-<repo>-<type>-<slug>/dependencies.md
 ```
 
 - `description.md` — carried over from
   `{{ board_prepare_dir }}/<type>-<slug>/description.md`, narrowed to that
   subtask's scope.
-- `dependencies.md` — the subtask's dependencies, one per line as
-  `P<priority>-<repo>-<type>-<slug>`, or `none`.
+
+If the subtask has dependencies, also write:
+
+```
+{{ board_backlog_dir }}/P<priority>-<repo>-<type>-<slug>/dependencies.md
+```
+
+- `dependencies.md` — one dependency per line, as
+  `P<priority>-<repo>-<type>-<slug>`. Omit this file entirely when the
+  subtask has no dependencies — do not write it with `none` or empty.
 
 Once every subtask directory is written, remove the original
 `{{ board_prepare_dir }}/<type>-<slug>/` directory.

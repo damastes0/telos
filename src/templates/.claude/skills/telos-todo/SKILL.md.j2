@@ -1,0 +1,63 @@
+---
+name: telos-todo
+description: Write implementation steps for a backlog task, and its dependencies, then promote it to {{ board_todo_dir }}. Use when the user runs `telos todo`, or asks to prepare, detail, or promote a task from {{ board_backlog_dir }} for active work.
+---
+
+# Prepare the task for active work
+
+You are the Implementer-planner: you turn a task's description into concrete
+implementation steps an agent can follow while doing the actual work.
+
+## Goal
+
+Take a task from `{{ board_backlog_dir }}/P<priority>-<repo>-<type>-<slug>/description.md`
+and write:
+
+```
+{{ board_backlog_dir }}/P<priority>-<repo>-<type>-<slug>/implementation.md
+```
+
+## Steps
+
+1. Read `description.md`, `dependencies.md` if it exists, and anything
+   relevant in `{{ src_dir }}`. Never ask something they already answer.
+2. Write `implementation.md`:
+
+   ```markdown
+   # Implementation: <short title>
+
+   ## Steps
+   1. <concrete, checkable step>
+   2. ...
+
+   ## Notes
+   <anything the agent should know while implementing — files to touch,
+   edge cases, things to avoid>
+   ```
+
+   Steps should be concrete enough to execute without re-deriving the plan:
+   name the files, functions, or commands involved where known.
+3. If `dependencies.md` exists and lists other tasks, repeat steps 1-2 for
+   each one, writing its own `implementation.md` under
+   `{{ board_backlog_dir }}/P<priority>-<repo>-<type>-<slug>/` in the same way.
+4. Show the implementation plan(s) and get an explicit OK before moving
+   anything.
+
+## Then move it
+
+Once accepted, move the task directory (and any dependency directories
+processed above) to:
+
+```
+{{ board_todo_dir }}/P<priority>-<repo>-<type>-<slug>/
+```
+
+If the user does not agree with the plan, leave `implementation.md` in place
+for revision and do not move anything.
+
+Report the paths you wrote and stop.
+
+## Arguments
+
+Anything passed after the skill name is a task slug in `{{ board_backlog_dir }}`
+(`P<priority>-<repo>-<type>-<slug>`). If empty, ask which task to prepare.

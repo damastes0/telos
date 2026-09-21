@@ -46,7 +46,8 @@ If user agrees with the plan, the task is moved to the backlog stage to `{{ boar
 or split into multiple subtasks, each with its own directory under `{{ board_backlog_dir }}/P<priority>-<repo>-<type>-<slug>/`
 Each directory contains the following files:
 - `description.md` — the task description with instructions for the agent.
-- `dependencies.md` — lists the dependencies of the task, if any.
+- `dependencies.md` — lists the task's dependencies, one per line. Present
+  only when the task has dependencies; omitted otherwise.
 
 ### Backlog -> Todo
 Tasks in this phase are prepared for active work. An execution plan for the task is created and the task is prepared for active work.
