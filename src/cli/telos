@@ -254,6 +254,7 @@ class Boards:
     STAGES = {
         "ideas": (BOARD_IDEAS_DIR),
         "prepare": (BOARD_PREPARE_DIR),
+        "backlog": (BOARD_BACKLOG_DIR),
     }
 
     def __init__(self):
@@ -421,6 +422,16 @@ class Cli:
                 idea = select_menu(ideas, "Choose an idea", allow_none=True)
         return telos.run_skill("telos-prepare", idea)
 
+    @staticmethod
+    def backlog(cls, args):
+        telos = Telos()
+        if not (slug := args.slug):
+            if tasks := telos.board.prepare.list():
+                slug = select_menu(tasks, "Choose a task", allow_none=True)
+        if not slug:
+            return 0
+        return telos.run_skill("telos-backlog", slug)
+
 
 def build_parser():
     parser = argparse.ArgumentParser(prog="telos")
@@ -461,6 +472,16 @@ def build_parser():
         help="an existing idea slug, or a fresh idea description; omit to pick from a list",
     )
     p_prepare.set_defaults(func=Cli.prepare)
+
+    p_backlog = sub.add_parser(
+        "backlog", help="create an execution plan for a prepared task and move it to backlog"
+    )
+    p_backlog.add_argument(
+        "slug",
+        nargs="?",
+        help="a prepared task slug (<type>-<slug>); omit to pick from a list",
+    )
+    p_backlog.set_defaults(func=Cli.backlog)
 
     return parser
 
