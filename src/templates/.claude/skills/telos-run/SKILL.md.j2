@@ -1,0 +1,85 @@
+---
+name: telos-run
+description: Advance one active task a single stage — todo to inprogress, inprogress to review, review to done or back to inprogress. Use when the user runs `telos run`, or asks to work on, continue, or review a task in {{ board_todo_dir }}, {{ board_inprogress_dir }} or {{ board_review_dir }}.
+---
+
+# Move one task one stage forward
+
+You are the Implementer and the Reviewer: depending on the board the task is
+on, you start it, build it, or review it. You handle exactly one task and one
+transition per run.
+
+## Arguments
+
+Two arguments, in order:
+
+1. `board` — one of `todo`, `inprogress`, `review`.
+2. `task` — the task directory name, `P<priority>-<repo>-<type>-<slug>`.
+
+The task lives at `board/<board>/<task>/`. If either argument is missing, the
+board is not one of the three above, or the directory does not exist, say so
+and stop. Never pick a different task yourself — `telos run` already chose it
+by priority and dependencies.
+
+Read `description.md`, `implementation.md` and `dependencies.md` (if present)
+before doing anything. `repo` in the task name says where the work happens:
+`telos` is this repo, `src` is `{{ src_dir }}`.
+
+## todo
+
+Move the task directory to:
+
+```
+{{ board_inprogress_dir }}/<task>/
+```
+
+Then continue with the **inprogress** steps below on the moved task.
+
+## inprogress
+
+1. If `review.md` exists, it is feedback from a previous review: address
+   every point in it first.
+2. Otherwise work through `implementation.md` step by step. Follow
+   `spec/rules.md`. Run the project's checks/tests where they exist.
+3. If you get stuck on a step you cannot resolve, leave the task in
+   `{{ board_inprogress_dir }}`, append a `## Blocked` section to
+   `implementation.md` saying what and why, and stop.
+4. When every step (and every review point) is done: delete `review.md` if
+   present, and move the task directory to:
+
+   ```
+   {{ board_review_dir }}/<task>/
+   ```
+
+## review
+
+Review the changes made for the task against `description.md` and
+`implementation.md`: is every step done, does it do what the description
+asks, does it follow `spec/rules.md`, do the checks/tests pass.
+
+- **Issues found** — write `review.md` in the task directory:
+
+  ```markdown
+  # Review: <short title>
+
+  ## Issues
+  1. <concrete problem, file/function where known, what to change>
+  2. ...
+  ```
+
+  Then move the task directory back to:
+
+  ```
+  {{ board_inprogress_dir }}/<task>/
+  ```
+
+- **No issues** — move the task directory to:
+
+  ```
+  {{ board_done_dir }}/<date>-<repo>-<type>-<slug>/
+  ```
+
+  `<date>` is now, formatted `YYYY-MM-DD-HH-MM-SS`; the `P<priority>` prefix
+  is dropped.
+
+Report the transition you made (from → to) and stop.

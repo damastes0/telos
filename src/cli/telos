@@ -145,6 +145,31 @@ class Task:
     def __init__(self, path: str):
         self.path = path
 
+    @cached_property
+    def slug(self) -> str:
+        return os.path.basename(self.path).split("-")[-1]
+
+    @cached_property
+    def type(self) -> str | None:
+        parts = os.path.basename(self.path).split("-")
+        if len(parts) < 2:
+            return None
+        return parts[-2]
+
+    @cached_property
+    def repo(self) -> str | None:
+        parts = os.path.basename(self.path).split("-")
+        if len(parts) < 3:
+            return None
+        return parts[-3]
+
+    @cached_property
+    def priority(self) -> int | None:
+        parts = os.path.basename(self.path).split("-")
+        if len(parts) < 4:
+            return None
+        return int(parts[0][1:]) if parts[0].startswith("P") else None
+
     def exists(self) -> bool:
         return os.path.isdir(self.path)
 
@@ -287,18 +312,24 @@ def choose_task(
     return slug if slug in slugs else None
 
 
-def print_dependency_tree(
+def check_dependency_tree(
     dependencies_tree: dict[str, dict[str, dict[str, str]]],
-) -> int:
-    flat = {
-        task: list(deps)
-        for tasks in dependencies_tree.values()
-        for task, deps in tasks.items()
-    }
+) -> None:
     try:
+        flat = {
+            task: list(deps)
+            for tasks in dependencies_tree.values()
+            for task, deps in tasks.items()
+        }
         graphlib.TopologicalSorter(flat).prepare()
     except graphlib.CycleError as e:
         sys.exit(f"dependency cycle: {' -> '.join(e.args[1])}")
+
+
+def print_dependency_tree(
+    dependencies_tree: dict[str, dict[str, dict[str, str]]],
+) -> int:
+    check_dependency_tree(dependencies_tree)
 
     def print_tree(board_name, task_name, shown_board, prefix):
         suffix = f" [{board_name}]" if board_name != shown_board else ""
@@ -318,28 +349,39 @@ def print_dependency_tree(
     return 0
 
 
-def boards_dependencies(boards: list[Board]) -> dict[str, dict[str, dict[str, str]]]:
-    """Boards ordered done-first: a task may only depend on tasks in its own or an earlier board."""
+def add_board_to_dependencies_tree(
+    dependencies_tree: dict[str, dict[str, dict[str, str]]], where: dict, board: Board
+) -> None:
+    tasks = board.tasks()
+    for task in tasks:
+        if task.name in where:
+            sys.exit(f"Task {task.name} already exists in board {where[task.name]}")
+        where[task.name] = board.name
+
+    dependencies_tree[board.name] = {}
+    for task in tasks:
+        dependencies_tree[board.name][task.name] = {}
+        for dependency in task.dependencies:
+            if dependency not in where:
+                sys.exit(
+                    f"Dependency {dependency} of task {task.name} is in a later board or missing"
+                )
+            dependencies_tree[board.name][task.name][dependency] = where[dependency]
+        if not dependencies_tree[board.name][task.name]:
+            del dependencies_tree[board.name][task.name]
+    if not dependencies_tree[board.name]:
+        del dependencies_tree[board.name]
+
+    check_dependency_tree(dependencies_tree)
+
+
+def boards_dependencies_tree(
+    boards: list[Board],
+) -> dict[str, dict[str, dict[str, str]]]:
     where = {}
     ret = {}
     for board in boards:
-        tasks = board.tasks()
-
-        for task in tasks:
-            if task.name in where:
-                sys.exit(f"Task {task.name} already exists in board {where[task.name]}")
-            where[task.name] = board.name
-
-        ret[board.name] = {}
-        for task in tasks:
-            ret[board.name][task.name] = {}
-            for dependency in task.dependencies:
-                if dependency not in where:
-                    sys.exit(
-                        f"Dependency {dependency} of task {task.name} is in a later board or missing"
-                    )
-                ret[board.name][task.name][dependency] = where[dependency]
-
+        add_board_to_dependencies_tree(ret, where, board)
     return ret
 
 
@@ -444,7 +486,79 @@ def cmd_todo(args):
 def cmd_tree(args):
     b = Telos().board
     boards = [b.done, b.review, b.inprogress, b.todo, b.backlog]
-    return print_dependency_tree(boards_dependencies(boards))
+    return print_dependency_tree(boards_dependencies_tree(boards))
+
+
+def execution_order(active_boards: list[Board], board: Board, task: Task) -> tuple:
+    """Sort key for ready tasks, each part more important than the next:
+    1. board: review, inprogress, todo
+    2. repo: telos, other repos, src
+    3. priority: P0 first
+    4. type: order of TYPES
+    Tasks with a missing or unknown part go last within that part.
+    """
+    board_rank = active_boards.index(board)
+
+    if task.repo == "telos":
+        repo_rank = 0
+    elif task.repo == SRC_DIR:
+        repo_rank = 2
+    else:
+        repo_rank = 1
+
+    if task.priority is None:
+        priority_rank = len(PRIORITIES)
+    else:
+        priority_rank = task.priority
+
+    type_order = list(TYPES)
+    if task.type in type_order:
+        type_rank = type_order.index(task.type)
+    else:
+        type_rank = len(type_order)
+
+    return board_rank, repo_rank, priority_rank, type_rank
+
+
+def cmd_run(args):
+    telos = Telos()
+
+    active_boards = [telos.board.review, telos.board.inprogress, telos.board.todo]
+    boards_dependencies_tree([telos.board.done, *active_boards])
+
+    done_tasks = {task.name for task in telos.board.done.tasks()}
+
+    ready_tasks = []
+    for board in active_boards:
+        for task in board.tasks():
+            if all(dependency in done_tasks for dependency in task.dependencies):
+                ready_tasks.append((board, task))
+
+    if not ready_tasks:
+        print("no tasks available for execution")
+        return 0
+
+    ready_tasks.sort(key=lambda item: execution_order(active_boards, *item))
+
+    if args.cmd is not None:
+        if args.cmd == "plan":
+            for board, task in ready_tasks:
+                print(f"{board.name}: {task.name}")
+
+        elif args.cmd == "next":
+            print(f"{ready_tasks[0][0].name}: {ready_tasks[0][1].name}")
+
+        else:
+            sys.exit("usage: telos run <[plan|next]>")
+
+    else:
+        telos.run_skill(
+            "telos-run",
+            ready_tasks[0][0].name,
+            ready_tasks[0][1].name,
+        )
+
+    return 0
 
 
 def build_parser():
@@ -520,6 +634,16 @@ def build_parser():
 
     p_tree = sub.add_parser("tree", help="view the tree structure of the boards")
     p_tree.set_defaults(func=cmd_tree)
+
+    p_run = sub.add_parser(
+        "run", help="show the execution plan for review/inprogress/todo"
+    )
+    p_run.add_argument(
+        "cmd",
+        nargs="?",
+        help="the execution plan command (plan/next)",
+    )
+    p_run.set_defaults(func=cmd_run)
 
     return parser
 
