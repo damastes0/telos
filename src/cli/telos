@@ -544,38 +544,51 @@ def cmd_run(args):
 
     done_tasks = {task.name for task in telos.board.done.tasks()}
 
-    ready_tasks = []
-    for board in active_boards:
-        for task in board.tasks():
-            if all(dependency in done_tasks for dependency in task.dependencies):
-                ready_tasks.append((board, task))
+    def is_ready(task):
+        return all(dependency in done_tasks for dependency in task.dependencies)
 
-    if not ready_tasks:
+    def order(item):
+        board, task = item
+        return execution_order(active_boards, board, task)
+
+    # Build the plan by simulating execution: pick the best task whose
+    # dependencies are done, pretend it is done too, and repeat.
+    pending = [(board, task) for board in active_boards for task in board.tasks()]
+    plan = []
+    while True:
+        ready = [(board, task) for board, task in pending if is_ready(task)]
+        if not ready:
+            break
+        best = min(ready, key=order)
+        plan.append(best)
+        pending.remove(best)
+        done_tasks.add(best[1].name)
+
+    if not plan:
         print("no tasks available for execution")
         return 0
 
-    ready_tasks.sort(key=lambda item: execution_order(active_boards, *item))
+    next_board, next_task = plan[0]
 
-    if args.cmd is not None:
-        if args.cmd == "plan":
-            for board, task in ready_tasks:
-                print(f"{board.name}: {task.name}")
+    if args.cmd == "plan":
+        for board, task in plan:
+            print(f"{board.name}: {task.name}")
 
-        elif args.cmd == "next":
-            print(f"{ready_tasks[0][0].name}: {ready_tasks[0][1].name}")
+    elif args.cmd == "next":
+        print(f"{next_board.name}: {next_task.name}")
 
-        else:
-            sys.exit("usage: telos run <[plan|next]>")
+    elif args.cmd is not None:
+        sys.exit("usage: telos run <[plan|next]>")
 
     else:
         telos.run_skill(
             "telos-run",
-            ready_tasks[0][0].name,
-            ready_tasks[0][1].name,
+            next_board.name,
+            next_task.name,
             interactive=args.interactive,
             allowed_dirs=[
-                f"board/",
-                ready_tasks[0][1].repo,
+                "board/",
+                next_task.repo,
             ],
         )
 
