@@ -76,10 +76,10 @@ asks, does it follow `spec/rules.md`, do the checks/tests pass.
 - **No issues** — move the task directory to:
 
   ```
-  {{ board_done_dir }}/<date>-<repo>-<type>-<slug>/
+  {{ board_done_dir }}/<task>/
   ```
 
-  `<date>` is now, formatted `YYYY-MM-DD-HH-MM-SS`; the `P<priority>` prefix
-  is dropped.
+  Keep the directory name unchanged — no date, no renaming; dependencies
+  refer to tasks by name.
 
 Report the transition you made (from → to) and stop.
