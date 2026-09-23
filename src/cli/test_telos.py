@@ -1,6 +1,8 @@
 """Self-check: run with `python test_telos.py` (needs jinja2, yaml)."""
 
+import contextlib
 import importlib.machinery
+import io
 import importlib.util
 import os
 import pty
@@ -102,10 +104,22 @@ def test_select_menu():
     assert _menu([b"q"], allow_none=True) == "None"
 
 
+def test_tree_leaf_dependency():
+    for tree, expected in [
+        ({"backlog": {"A": {"B": "backlog"}}}, "backlog\n    A\n        B\n"),
+        ({"backlog": {"A": {"B": "done"}}}, "backlog\n    A\n        B [done]\n"),
+    ]:
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            assert telos.print_dependency_tree(tree) == 0
+        assert out.getvalue() == expected, out.getvalue()
+
+
 if __name__ == "__main__":
     test_skill_prompt()
     test_update_writes_skills()
     test_update_creates_stage_dirs()
     test_update_skips_seeded_task_that_moved()
     test_select_menu()
+    test_tree_leaf_dependency()
     print("ok")

@@ -342,7 +342,7 @@ def print_dependency_tree(
     def print_tree(board_name, task_name, shown_board, prefix):
         suffix = f" [{board_name}]" if board_name != shown_board else ""
         print(f"{prefix}{task_name}{suffix}")
-        deps = dependencies_tree[board_name][task_name]
+        deps = dependencies_tree.get(board_name, {}).get(task_name, {})
         for dep, dep_board in deps.items():
             print_tree(dep_board, dep, shown_board, prefix + "    ")
 
