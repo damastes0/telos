@@ -35,7 +35,7 @@ Take a task from `{{ board_prepare_dir }}/<type>-<slug>/description.md` and writ
 3. For each unit, decide:
    - **priority** ({% for p in priorities %}`{{ p }}`{% if not loop.last %}, {% endif %}{% endfor %}, 0 highest) —
      ask if it isn't obvious from the description.
-   - **repo** — `telos`, `src`, or a project added via `telos project add`.
+   - **repo** — `telos` or `src`.
    - **dependencies** — which other units (in this plan or already on the
      board) must land first, if any.
 4. Write `plan.md`:

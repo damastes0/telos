@@ -9,10 +9,9 @@ This file is your orientation: read it before touching the board.
 |---|---|
 | `{{ spec_dir }}/` | project spec docs (this file, north_star.md, architecture.md, rules.md) |
 | `{{ src_dir }}/` | the project's own source  |
-| `{{ projects_dir }}/` | other tracked repos, added with `telos project add <repo> [branch] [ro|rw]` |
 | `board/` | the task board, one subdirectory per stage |
 | `{{ skills_dir }}/` | board skills — the same flow the CLI runs, invocable in chat as `/telos-idea`, `/telos-prepare` |
-| `.telos.json` | config: board paths, agent, src repo, tracked projects |
+| `.telos.yaml` | config: agent, src repo |
 
 ## Board stages
 
@@ -75,7 +74,7 @@ If task is from:
 ## Task Directory Structure
 
 - `priority`: {% for p in priorities %}`{{ p }}`{% if not loop.last %}, {% endif %}{% endfor %} — 0 is highest.
-- `repo`: which repo the task applies to — `telos` (this repo), `src` (project's own source, `{{ src_dir }}`), or the name of a project added via `telos project add`.
+- `repo`: which repo the task applies to — `telos` (this repo) or `src` (project's own source, `{{ src_dir }}`).
 - `type`: one of
 {% for code, desc in types.items() %}
   - `{{ code }}` — {{ desc }}
