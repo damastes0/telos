@@ -1,6 +1,7 @@
 #!/usr/bin/env python
 
 import argparse
+import graphlib
 import json
 import os
 import re
@@ -215,61 +216,69 @@ class Task:
         if self.exists():
             shutil.rmtree(self.path)
 
-    def _read(self, filename: str) -> str | None:
+    def _read(self, filename: str) -> str:
         path = Path(os.path.join(self.path, filename))
         if path.is_file():
             return path.read_text()
-        return None
+        return ""
 
     @property
-    def idea(self) -> str | None:
+    def name(self) -> str:
+        return os.path.basename(self.path)
+
+    @property
+    def idea(self) -> str:
         if not hasattr(self, "_idea"):
             self._idea = self._read(IDEA_FILE)
         return self._idea
 
     @property
-    def definition(self) -> str | None:
+    def definition(self) -> str:
         if not hasattr(self, "_definition"):
             self._definition = self._read(DEFINITION_FILE)
         return self._definition
 
     @property
-    def implementation(self) -> str | None:
+    def implementation(self) -> str:
         if not hasattr(self, "_implementation"):
             self._implementation = self._read(IMPLEMENTATION_FILE)
         return self._implementation
 
     @property
-    def summary(self) -> str | None:
+    def summary(self) -> str:
         if not hasattr(self, "_summary"):
             self._summary = self._read(SUMMARY_FILE)
         return self._summary
 
     @property
-    def review(self) -> str | None:
+    def review(self) -> str:
         if not hasattr(self, "_review"):
             self._review = self._read(REVIEW_FILE)
         return self._review
 
     @property
-    def dependencies(self) -> str | None:
+    def dependencies(self) -> list[str]:
         if not hasattr(self, "_dependencies"):
-            self._dependencies = self._read(DEPENDENCIES_FILE)
+            dependencies_text = self._read(DEPENDENCIES_FILE)
+            self._dependencies = [
+                line.strip() for line in dependencies_text.splitlines() if line
+            ]
         return self._dependencies
 
 
 class Board:
-    def __init__(self, path: str):
+    def __init__(self, name: str, path: str):
+        self.name = name
         self.path = path
 
-    def list(self) -> list[str]:
-        if not os.path.isdir(self.path):
-            return []
-        return sorted(
-            d
-            for d in os.listdir(self.path)
-            if os.path.isdir(os.path.join(self.path, d))
-        )
+    def tasks(self) -> list[Task]:
+        ret = []
+        if os.path.isdir(self.path):
+            for d in sorted(os.listdir(self.path)):
+                task = Task(os.path.join(self.path, d))
+                if task.exists():
+                    ret += [task]
+        return ret
 
     def task(self, slug: str | None) -> Task | None:
         if not slug:
@@ -280,10 +289,13 @@ class Board:
 
 class Boards:
     STAGES = {
-        "ideas": (BOARD_IDEAS_DIR),
-        "prepare": (BOARD_PREPARE_DIR),
-        "backlog": (BOARD_BACKLOG_DIR),
-        "todo": (BOARD_TODO_DIR),
+        "ideas": BOARD_IDEAS_DIR,
+        "prepare": BOARD_PREPARE_DIR,
+        "backlog": BOARD_BACKLOG_DIR,
+        "todo": BOARD_TODO_DIR,
+        "inprogress": BOARD_INPROGRESS_DIR,
+        "review": BOARD_REVIEW_DIR,
+        "done": BOARD_DONE_DIR,
     }
 
     def __init__(self):
@@ -293,7 +305,7 @@ class Boards:
         if name not in self.STAGES:
             raise AttributeError(name)
         if name not in self._boards:
-            self._boards[name] = Board(self.STAGES[name])
+            self._boards[name] = Board(name, self.STAGES[name])
         return self._boards[name]
 
 
@@ -411,9 +423,69 @@ class Cli:
 
     @staticmethod
     def _board_ls(board: Board) -> int:
-        for slug in board.list():
-            print(slug)
+        for task in board.tasks():
+            print(task.name)
         return 0
+
+    @staticmethod
+    def _print_dependency_tree(
+        dependencies_tree: dict[str, dict[str, dict[str, str]]],
+    ) -> int:
+        flat = {
+            task: list(deps)
+            for tasks in dependencies_tree.values()
+            for task, deps in tasks.items()
+        }
+        try:
+            graphlib.TopologicalSorter(flat).prepare()
+        except graphlib.CycleError as e:
+            sys.exit(f"dependency cycle: {' -> '.join(e.args[1])}")
+
+        def print_tree(board_name, task_name, shown_board, prefix):
+            suffix = f" [{board_name}]" if board_name != shown_board else ""
+            print(f"{prefix}{task_name}{suffix}")
+            deps = dependencies_tree[board_name][task_name]
+            for dep, dep_board in deps.items():
+                print_tree(dep_board, dep, shown_board, prefix + "    ")
+
+        for board_name, tasks in dependencies_tree.items():
+            if not tasks:
+                continue
+            print(board_name)
+            depended_on = {d for deps in tasks.values() for d in deps}
+            for task_name in tasks:
+                if task_name not in depended_on:
+                    print_tree(board_name, task_name, board_name, "    ")
+        return 0
+
+    @staticmethod
+    def _boards_dependencies(
+        boards: list[Board],
+    ) -> dict[str, dict[str, dict[str, str]]]:
+        """Boards ordered done-first: a task may only depend on tasks in its own or an earlier board."""
+        where = {}
+        ret = {}
+        for board in boards:
+            tasks = board.tasks()
+
+            for task in tasks:
+                if task.name in where:
+                    sys.exit(
+                        f"Task {task.name} already exists in board {where[task.name]}"
+                    )
+                where[task.name] = board.name
+
+            ret[board.name] = {}
+            for task in tasks:
+                ret[board.name][task.name] = {}
+                for dependency in task.dependencies:
+                    if dependency not in where:
+                        sys.exit(
+                            f"Dependency {dependency} of task {task.name} is in a later board or missing"
+                        )
+                    ret[board.name][task.name][dependency] = where[dependency]
+
+        return ret
 
     @staticmethod
     def _choose_task(
@@ -423,7 +495,7 @@ class Cli:
         prompt: str = "Choose a task",
         allow_none: bool = False,
     ) -> str | None:
-        slugs = board.list()
+        slugs = [task.name for task in board.tasks()]
         if slug is None:
             return select_menu(slugs, prompt, allow_none=allow_none)
         if slug in slugs:
@@ -451,15 +523,19 @@ class Cli:
         if cmd == "show":
             if len(rest) > 1:
                 sys.exit("usage: telos idea show [<slug>]")
+
             if len(rest) == 1:
                 if not (task := telos.board.ideas.task(rest[0])):
                     sys.exit(f"Task `{rest[0]}` does not exist")
+
             if len(rest) == 0:
                 if not (slug := cls._choose_task(telos.board.ideas)):
                     sys.exit("No task selected")
                 task = telos.board.ideas.task(slug)
-            if task.idea is None:
-                sys.exit(f"Idea for task `{task.slug}` does not exist")
+
+            if not task.idea:
+                sys.exit(f"Idea for task `{task.name}` does not exist")
+
             print(task.idea)
             return 0
 
@@ -476,18 +552,19 @@ class Cli:
     @staticmethod
     def prepare(cls, args):
         telos = Telos()
-        words = args.words or []
+        words = args.description or []
         cmd, rest = (words[0], words[1:]) if words else (None, [])
+        prepare = telos.board.prepare
 
         if cmd == "ls":
             if len(rest) != 0:
                 sys.exit("usage: telos prepare ls")
-            return Cli._board_ls(telos.board.ideas)
+            return Cli._board_ls(prepare)
 
         if cmd == "rm":
             if len(rest) != 1:
                 sys.exit("usage: telos prepare rm <slug>")
-            if (task := telos.board.prepare.task(rest[0])) is None:
+            if (task := prepare.task(rest[0])) is None:
                 sys.exit(f"Task `{rest[0]}` does not exist")
             return task.remove()
 
@@ -495,12 +572,12 @@ class Cli:
             return telos.run_skill("telos-prepare", " ".join(words))
 
         if len(words) == 1:
-            if (task := telos.board.prepare.task(words[0])) is None:
+            if (task := prepare.task(words[0])) is None:
                 sys.exit(f"Task `{words[0]}` does not exist")
             return telos.run_skill("telos-prepare", words[0])
 
-        if slug := cls._choose_task(telos.board.ideas, args.slug, allow_none=True):
-            return telos.run_skill("telos-backlog", slug)
+        if slug := cls._choose_task(telos.board.ideas, allow_none=True):
+            return telos.run_skill("telos-prepare", slug)
 
         return 0
 
@@ -521,22 +598,24 @@ class Cli:
                 sys.exit(f"Task `{args.rest[0]}` does not exist")
             return task.remove()
 
-        if args.rest:
-            sys.exit("usage: telos backlog [<slug>]")
+        slug = args.cmd
+        if not slug and (slug := cls._choose_task(telos.board.prepare)) is None:
+            sys.exit("No task selected")
 
-        if slug := cls._choose_task(backlog, args.cmd):
-            return telos.run_skill("telos-backlog", slug)
+        if telos.board.prepare.task(slug) is None:
+            sys.exit(f"Task `{slug}` does not exist")
 
-        return 0
+        return telos.run_skill("telos-backlog", slug)
 
     @staticmethod
     def todo(cls, args):
         telos = Telos()
+        todo = telos.board.todo
 
         if args.cmd == "ls":
             if len(args.rest) != 0:
                 sys.exit("usage: telos todo ls")
-            return Cli._board_ls(telos.board.todo)
+            return Cli._board_ls(todo)
 
         if len(args.rest) != 0:
             sys.exit("usage: telos todo [<slug>]")
@@ -545,6 +624,12 @@ class Cli:
             return telos.run_skill("telos-todo", slug)
 
         return 0
+
+    @staticmethod
+    def tree(cls, args):
+        b = Telos().board
+        boards = [b.done, b.review, b.inprogress, b.todo, b.backlog]
+        return Cli._print_dependency_tree(Cli._boards_dependencies(boards))
 
 
 def build_parser():
@@ -617,6 +702,9 @@ def build_parser():
         help=argparse.SUPPRESS,
     )
     p_todo.set_defaults(func=Cli.todo)
+
+    p_tree = sub.add_parser("tree", help="view the tree structure of the boards")
+    p_tree.set_defaults(func=Cli.tree)
 
     return parser
 
