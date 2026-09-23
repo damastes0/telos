@@ -276,14 +276,22 @@ class Telos:
     def skill_prompt(name: str, *args: str) -> str:
         return " ".join([f"/{name}", *(a for a in args if a)])
 
-    def run_skill(self, name: str, *args: str, allowed_dir: str = None) -> int:
-        """Interactive, or headless with edits limited to allowed_dir when given."""
+    def run_skill(
+        self,
+        name: str,
+        *args: str,
+        allowed_dirs: list[str] = None,
+        interactive: bool = True,
+    ) -> int:
         if (agent := self.config.get("agent")) not in KNOWN_AGENTS:
             sys.exit(f"Unknown agent: {agent}")
         prompt = self.skill_prompt(name, *args)
-        cmd = ["claude", prompt]
-        if allowed_dir:
-            cmd = ["claude", "-p", prompt, "--allowedTools", f"Edit({allowed_dir}/**)"]
+        cmd = ["claude"]
+        if not interactive or not sys.stdin.isatty():
+            cmd += ["-p"]
+        cmd += [prompt]
+        if allowed_dirs:
+            cmd += ["--allowedTools", ",".join(f"Edit({d}/**)" for d in allowed_dirs)]
         return subprocess.run(cmd, check=True).returncode
 
 
@@ -438,7 +446,7 @@ def cmd_idea(args):
     if not words:
         return telos.run_skill("telos-idea")
 
-    return telos.run_skill("telos-idea", " ".join(words), allowed_dir=ideas.path)
+    return telos.run_skill("telos-idea", " ".join(words), allowed_dirs=[ideas.path], interactive=False)
 
 
 def cmd_prepare(args):
@@ -564,6 +572,11 @@ def cmd_run(args):
             "telos-run",
             ready_tasks[0][0].name,
             ready_tasks[0][1].name,
+            interactive=args.interactive,
+            allowed_dirs=[
+                f"board/",
+                ready_tasks[0][1].repo,
+            ],
         )
 
     return 0
@@ -651,15 +664,25 @@ def build_parser():
         nargs="?",
         help="the execution plan command (plan/next)",
     )
+    p_run.add_argument(
+        "-i",
+        "--interactive",
+        action="store_true",
+        help="run the agent in an interactive session",
+    )
     p_run.set_defaults(func=cmd_run)
 
     return parser
 
 
 def main():
-    args = build_parser().parse_args()
+    parser = build_parser()
+    if len(sys.argv) == 1:
+        parser.print_help()
+        return 2
+    args = parser.parse_args()
     args.func(args)
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

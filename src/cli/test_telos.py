@@ -8,6 +8,7 @@ import os
 import pty
 import select
 import subprocess
+import sys
 import time
 import tempfile
 from pathlib import Path
@@ -115,6 +116,21 @@ def test_tree_leaf_dependency():
         assert out.getvalue() == expected, out.getvalue()
 
 
+def test_no_args_prints_help():
+    buf = io.StringIO()
+    old = sys.argv
+    sys.argv = ["telos"]
+    try:
+        with contextlib.redirect_stdout(buf):
+            assert telos.main() == 2
+    finally:
+        sys.argv = old
+    out = buf.getvalue()
+    assert "usage: telos" in out
+    for cmd in ("init", "update", "idea", "prepare", "backlog", "todo", "tree", "run"):
+        assert cmd in out
+
+
 if __name__ == "__main__":
     test_skill_prompt()
     test_update_writes_skills()
@@ -122,4 +138,5 @@ if __name__ == "__main__":
     test_update_skips_seeded_task_that_moved()
     test_select_menu()
     test_tree_leaf_dependency()
+    test_no_args_prints_help()
     print("ok")
