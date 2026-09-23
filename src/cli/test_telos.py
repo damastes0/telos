@@ -5,6 +5,7 @@ import importlib.util
 import os
 import pty
 import select
+import subprocess
 import time
 import tempfile
 from pathlib import Path
@@ -30,6 +31,23 @@ def test_update_writes_skills():
             assert telos.Telos().update() == 0
             assert Path(telos.SKILLS_DIR, "telos-idea", "SKILL.md").exists()
             assert Path(telos.SKILLS_DIR, "telos-prepare", "SKILL.md").exists()
+        finally:
+            os.chdir(cwd)
+
+
+def test_update_creates_stage_dirs():
+    with tempfile.TemporaryDirectory() as d:
+        cwd = os.getcwd()
+        os.chdir(d)
+        try:
+            telos.Telos().update()
+            for path in telos.STAGES.values():
+                assert Path(path, ".gitkeep").is_file(), path
+            Path("board/todo/P0-src-BUG-x").mkdir()
+            Path("board/todo/P0-src-BUG-x/description.md").touch()
+            subprocess.run(["mv", "board/todo/P0-src-BUG-x", "board/inprogress/"], check=True)
+            assert Path("board/inprogress/P0-src-BUG-x/description.md").exists()
+            assert [t.path for t in telos.Telos().board.inprogress.tasks()] == [os.path.join(telos.BOARD_INPROGRESS_DIR, "P0-src-BUG-x")]
         finally:
             os.chdir(cwd)
 
@@ -60,6 +78,21 @@ def _menu(keys, **kw):
     return line[-1].split("RESULT ")[1].strip() if line else "HUNG"
 
 
+def test_update_skips_seeded_task_that_moved():
+    with tempfile.TemporaryDirectory() as d:
+        cwd = os.getcwd()
+        os.chdir(d)
+        try:
+            telos.Telos().update()
+            seeded = Path("board/todo/P0-telos-DOC-project_init")
+            assert seeded.is_dir()
+            subprocess.run(["mv", str(seeded), "board/done/"], check=True)
+            telos.Telos().update()
+            assert not seeded.exists()
+        finally:
+            os.chdir(cwd)
+
+
 def test_select_menu():
     assert _menu([b"\r"]) == "'a'"
     assert _menu([b"\x1b[B", b"\r"]) == "'b'"
@@ -72,5 +105,7 @@ def test_select_menu():
 if __name__ == "__main__":
     test_skill_prompt()
     test_update_writes_skills()
+    test_update_creates_stage_dirs()
+    test_update_skips_seeded_task_that_moved()
     test_select_menu()
     print("ok")

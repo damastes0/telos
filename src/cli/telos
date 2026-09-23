@@ -242,13 +242,21 @@ class Telos:
             "board_inprogress_dir": BOARD_INPROGRESS_DIR,
             "board_review_dir": BOARD_REVIEW_DIR,
             "board_done_dir": BOARD_DONE_DIR,
+            "board_dir": BOARD_DIR,
             "priorities": PRIORITIES,
             "types": TYPES,
         }
+        # seeded board tasks are written once; never recreate one that moved on
+        existing = {t.name for b in vars(self.board).values() for t in b.tasks()}
         for name in TEMPLATES.list_templates(filter_func=lambda n: n.endswith(".j2")):
             output = Path(name[:-3])
+            if output.parts[0] == BOARD_DIR and output.parts[2] in existing:
+                continue
             output.parent.mkdir(parents=True, exist_ok=True)
             output.write_text(TEMPLATES.get_template(name).render(**variables))
+        for path in STAGES.values():
+            Path(path).mkdir(parents=True, exist_ok=True)
+            Path(path, ".gitkeep").touch()
 
         json_config = Path(CONFIG_PATH.replace(".yaml", ".json"))
         if json_config.exists():

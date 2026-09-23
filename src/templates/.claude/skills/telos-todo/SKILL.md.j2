@@ -52,6 +52,10 @@ processed above) to:
 {{ board_todo_dir }}/P<priority>-<repo>-<type>-<slug>/
 ```
 
+Move = one `mv <from>/<task> <to>/` shell command. Never copy files or
+recreate the directory; afterwards the task must exist in exactly one
+board (check `ls -d {{ board_dir }}/*/<task>`).
+
 If the user does not agree with the plan, leave `implementation.md` in place
 for revision and do not move anything.
 

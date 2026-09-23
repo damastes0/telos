@@ -25,6 +25,10 @@ Read `description.md`, `implementation.md` and `dependencies.md` (if present)
 before doing anything. `repo` in the task name says where the work happens:
 `telos` is this repo, `src` is `{{ src_dir }}`.
 
+Move = one `mv <from>/<task> <to>/` shell command. Never copy files or
+recreate the directory; afterwards the task must exist in exactly one
+board (check `ls -d {{ board_dir }}/*/<task>`).
+
 ## todo
 
 Move the task directory to:

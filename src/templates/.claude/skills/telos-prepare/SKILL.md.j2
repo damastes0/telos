@@ -82,7 +82,8 @@ Ask if the user wants this promoted. If yes, move the directory to:
 {{ board_prepare_dir }}/<TYPE>-<slug>/description.md
 ```
 
-using the `<TYPE>` decided above. If no, leave it in
+using the `<TYPE>` decided above. Use a single `mv` of the directory — never
+copy; nothing may remain in `{{ board_ideas_dir }}/<slug>/`. If no, leave it in
 `{{ board_ideas_dir }}/<slug>/` for later.
 
 Report the path you wrote and stop.

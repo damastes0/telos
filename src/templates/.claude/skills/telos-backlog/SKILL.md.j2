@@ -76,8 +76,9 @@ If the subtask has dependencies, also write:
   `P<priority>-<repo>-<type>-<slug>`. Omit this file entirely when the
   subtask has no dependencies — do not write it with `none` or empty.
 
-Once every subtask directory is written, remove the original
-`{{ board_prepare_dir }}/<type>-<slug>/` directory.
+Once every subtask directory is written, remove the original with
+`rm -r {{ board_prepare_dir }}/<type>-<slug>/` — nothing may remain in
+`{{ board_prepare_dir }}` for this task.
 
 If the user does not agree with the plan, leave `plan.md` in place for
 revision and do not move anything.
