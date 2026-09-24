@@ -408,10 +408,6 @@ def add_board_to_dependencies_tree(
                     f"Dependency {dependency} of task {task.name} is in a later board or missing"
                 )
             dependencies_tree[board.name][task.name][dependency] = where[dependency]
-        if not dependencies_tree[board.name][task.name]:
-            del dependencies_tree[board.name][task.name]
-    if not dependencies_tree[board.name]:
-        del dependencies_tree[board.name]
 
     check_dependency_tree(dependencies_tree)
 
@@ -590,9 +586,8 @@ def print_plan_tree(plan: list[tuple[Board, Task]]) -> None:
         print_item(root, 0)
 
 
-def cmd_run(args):
-    telos = Telos()
-
+def build_plan(telos: Telos) -> list[tuple[Board, Task]]:
+    """Order the ready active tasks in the sequence `telos run` will execute them."""
     active_boards = [telos.board.review, telos.board.inprogress, telos.board.todo]
     boards_dependencies_tree([telos.board.done, *active_boards])
 
@@ -618,21 +613,32 @@ def cmd_run(args):
         pending.remove(best)
         done_tasks.add(best[1].name)
 
-    if not plan:
+    return plan
+
+
+def cmd_plan(args):
+    if not (plan := build_plan(Telos())):
         print("no tasks available for execution")
         return 0
+    print_plan_tree(plan)
+    return 0
 
-    if args.cmd == "plan":
-        print_plan_tree(plan)
+
+def cmd_next(args):
+    if not (plan := build_plan(Telos())):
+        print("no tasks available for execution")
         return 0
-
     next_board, next_task = plan[0]
-    if args.cmd == "next":
-        print(f"{next_board.name}: {next_task.name}")
-        return 0
+    print(f"{next_board.name}: {next_task.name}")
+    return 0
 
-    if args.cmd is not None and args.cmd != "next":
-        sys.exit("usage: telos run <[plan|next]>")
+
+def cmd_run(args):
+    telos = Telos()
+    if not (plan := build_plan(telos)):
+        print("no tasks available for execution")
+        return 0
+    next_board, next_task = plan[0]
 
     # telos tasks work on this repo directly; src tasks on their own clone
     work_dir = "."
@@ -725,14 +731,15 @@ def build_parser():
     p_tree = sub.add_parser("tree", help="view the tree structure of the boards")
     p_tree.set_defaults(func=cmd_tree)
 
-    p_run = sub.add_parser(
-        "run", help="show the execution plan for review/inprogress/todo"
+    p_plan = sub.add_parser(
+        "plan", help="show the execution plan for review/inprogress/todo"
     )
-    p_run.add_argument(
-        "cmd",
-        nargs="?",
-        help="the execution plan command (plan/next)",
-    )
+    p_plan.set_defaults(func=cmd_plan)
+
+    p_next = sub.add_parser("next", help="show the next task to run")
+    p_next.set_defaults(func=cmd_next)
+
+    p_run = sub.add_parser("run", help="advance the next task one stage")
     p_run.add_argument(
         "-i",
         "--interactive",

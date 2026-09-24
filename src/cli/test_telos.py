@@ -110,6 +110,7 @@ def test_tree_leaf_dependency():
     for tree, expected in [
         ({"backlog": {"A": {"B": "backlog"}}}, "backlog\n    A\n        B\n"),
         ({"backlog": {"A": {"B": "done"}}}, "backlog\n    A\n        B [done]\n"),
+        ({"backlog": {"A": {"B": "backlog"}, "B": {}, "C": {}}}, "backlog\n    A\n        B\n    C\n"),
     ]:
         out = io.StringIO()
         with contextlib.redirect_stdout(out):

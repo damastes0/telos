@@ -18,6 +18,9 @@ telos prepare [ls|rm|<slug>]      # sharpen an idea into board/prepare
 telos backlog [ls|rm|<slug>]      # plan a prepared task into board/backlog
 telos todo [ls|<slug>]            # write implementation steps into board/todo
 telos tree                        # show task dependencies across boards
+telos plan                        # show the execution order of active tasks
+telos next                        # show the next task `telos run` will pick
+telos run [-i]                    # advance the next task one stage
 ```
 
 `telos init` writes `spec/telos.md`, which explains the workflow in full.
