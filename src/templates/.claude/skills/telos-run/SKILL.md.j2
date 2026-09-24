@@ -48,8 +48,10 @@ Then continue with the **inprogress** steps below on the moved task.
 3. If you get stuck on a step you cannot resolve, leave the task in
    `{{ board_inprogress_dir }}`, append a `## Blocked` section to
    `implementation.md` saying what and why, and stop.
-4. When every step (and every review point) is done: delete `review.md` if
-   present, and move the task directory to:
+4. When every step (and every review point) is done: if `review.md` is
+   present, rename it to `review_<n>.md`, where `<n>` is the number of
+   `review_*.md` files already in the task directory (first one is
+   `review_0.md`), so review history is kept. Then move the task directory to:
 
    ```
    {{ board_review_dir }}/<task>/
