@@ -173,9 +173,6 @@ class Task:
     def exists(self) -> bool:
         return os.path.isdir(self.path)
 
-    def remove(self):
-        shutil.rmtree(self.path)
-
     def _read(self, filename: str) -> str:
         path = Path(self.path, filename)
         return path.read_text() if path.is_file() else ""
@@ -326,20 +323,6 @@ def get_task(board: Board, slug: str) -> Task:
     return task
 
 
-def board_cmd(board: Board, command: str, cmd: str, rest: list[str]) -> int:
-    """Handle `telos <command> ls|rm`."""
-    if cmd == "ls":
-        if rest:
-            sys.exit(f"usage: telos {command} ls")
-        for task in board.tasks():
-            print(task.name)
-    elif cmd == "rm":
-        if len(rest) != 1:
-            sys.exit(f"usage: telos {command} rm <slug>")
-        get_task(board, rest[0]).remove()
-    return 0
-
-
 def choose_task(
     board: Board,
     slug: str | None = None,
@@ -448,9 +431,6 @@ def cmd_idea(args):
     words = args.description or []
     cmd, rest = (words[0], words[1:]) if words else (None, [])
 
-    if cmd in ("ls", "rm"):
-        return board_cmd(ideas, "idea", cmd, rest)
-
     if cmd == "show":
         if len(rest) > 1:
             sys.exit("usage: telos idea show [<slug>]")
@@ -475,10 +455,6 @@ def cmd_idea(args):
 def cmd_prepare(args):
     telos = Telos()
     words = args.description or []
-    cmd, rest = (words[0], words[1:]) if words else (None, [])
-
-    if cmd in ("ls", "rm"):
-        return board_cmd(telos.board.prepare, "prepare", cmd, rest)
 
     if len(words) > 1:
         return telos.run_skill("telos-prepare", " ".join(words))
@@ -496,10 +472,7 @@ def cmd_prepare(args):
 def cmd_backlog(args):
     telos = Telos()
 
-    if args.cmd in ("ls", "rm"):
-        return board_cmd(telos.board.backlog, "backlog", args.cmd, args.rest)
-
-    slug = args.cmd
+    slug = args.slug
     if not slug and (slug := choose_task(telos.board.prepare)) is None:
         sys.exit("No task selected")
 
@@ -510,13 +483,7 @@ def cmd_backlog(args):
 def cmd_todo(args):
     telos = Telos()
 
-    if args.cmd == "ls":
-        return board_cmd(telos.board.todo, "todo", args.cmd, args.rest)
-
-    if args.rest:
-        sys.exit("usage: telos todo [<slug>]")
-
-    if slug := choose_task(telos.board.backlog, args.cmd):
+    if slug := choose_task(telos.board.backlog, args.slug):
         return telos.run_skill("telos-todo", slug)
 
     return 0
@@ -702,14 +669,9 @@ def build_parser():
         help="create an execution plan for a prepared task and move it to backlog",
     )
     p_backlog.add_argument(
-        "cmd",
+        "slug",
         nargs="?",
-        help="a prepared task slug (<type>-<slug>) or command; omit to pick from a list",
-    )
-    p_backlog.add_argument(
-        "rest",
-        nargs="*",
-        help=argparse.SUPPRESS,
+        help="a prepared task slug (<type>-<slug>); omit to pick from a list",
     )
     p_backlog.set_defaults(func=cmd_backlog)
 
@@ -717,14 +679,9 @@ def build_parser():
         "todo", help="write implementation steps for a backlog task and move it to todo"
     )
     p_todo.add_argument(
-        "cmd",
+        "slug",
         nargs="?",
-        help="a backlog task command",
-    )
-    p_todo.add_argument(
-        "rest",
-        nargs="*",
-        help=argparse.SUPPRESS,
+        help="a backlog task slug; omit to pick from a list",
     )
     p_todo.set_defaults(func=cmd_todo)
 

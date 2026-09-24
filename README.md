@@ -13,10 +13,10 @@ Needs Python 3.11+, `jinja2` and `pyyaml`. Put `src/cli/telos` on your `PATH`.
 ```bash
 telos init [<repo> [<branch>]]   # write config, spec and skills; optionally clone <repo> into src/
 telos update                      # re-render templates
-telos idea [ls|rm|show|new] ...   # capture ideas
-telos prepare [ls|rm|<slug>]      # sharpen an idea into board/prepare
-telos backlog [ls|rm|<slug>]      # plan a prepared task into board/backlog
-telos todo [ls|<slug>]            # write implementation steps into board/todo
+telos idea [show|new] ...         # capture ideas
+telos prepare [<slug>]            # sharpen an idea into board/prepare
+telos backlog [<slug>]            # plan a prepared task into board/backlog
+telos todo [<slug>]               # write implementation steps into board/todo
 telos tree                        # show task dependencies across boards
 telos plan                        # show the execution order of active tasks
 telos next                        # show the next task `telos run` will pick
