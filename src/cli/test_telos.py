@@ -174,6 +174,17 @@ def test_src_task_clone_and_land():
             t.land_src(t.board.done.task(name))
             files = subprocess.run(["git", "-C", "origin.git", "ls-tree", "--name-only", name], capture_output=True, text=True)
             assert files.stdout.split() == ["feature.txt"], files.stdout
+
+            Path("board/todo/P1-src-FEAT-y").mkdir()
+            Path("board/todo/P1-src-FEAT-y/dependencies.md").write_text(f"{name}\n")
+            Path("board/todo/P1-src-FEAT-z").mkdir()
+            Path("board/todo/P1-src-FEAT-z/dependencies.md").write_text(f"{name}\nP1-src-FEAT-y\n")
+            assert telos.cmd_done(SimpleNamespace(task=name)) == 0
+            archived = Path(telos.BOARD_ARCHIVE_DONE_DIR, name)
+            assert archived.is_dir() and not Path(archived, "src").exists()
+            assert not Path("board/done", name).exists()
+            assert not Path("board/todo/P1-src-FEAT-y/dependencies.md").exists()
+            assert Path("board/todo/P1-src-FEAT-z/dependencies.md").read_text() == "P1-src-FEAT-y\n"
         finally:
             os.chdir(cwd)
 

@@ -70,6 +70,11 @@ If task is from:
 - inprogress phase - if all implementation steps are completed successfully, the task is moved to the review stage to `{{ board_review_dir }}/P<priority>-<repo>-<type>-<slug>/`.
 - todo phase - task is selected for execution and moved to the inprogress stage to `{{ board_inprogress_dir }}/P<priority>-<repo>-<type>-<slug>/`.
 
+### Done -> Archive
+`telos done [<task>]` archives a finished task: removes its `src` clone, moves it to
+`{{ board_dir }}/archive/done/<task>/`, and removes it from every other task's
+`dependencies.md`. For `src` tasks it tells you to merge branch `<task>` into the
+configured src branch.
 
 ## Task Directory Structure
 

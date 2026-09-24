@@ -41,6 +41,7 @@ BOARD_TODO_DIR = os.path.join(BOARD_DIR, "todo")
 BOARD_INPROGRESS_DIR = os.path.join(BOARD_DIR, "inprogress")
 BOARD_REVIEW_DIR = os.path.join(BOARD_DIR, "review")
 BOARD_DONE_DIR = os.path.join(BOARD_DIR, "done")
+BOARD_ARCHIVE_DONE_DIR = os.path.join(BOARD_DIR, "archive", "done")
 STAGES = {
     "ideas": BOARD_IDEAS_DIR,
     "prepare": BOARD_PREPARE_DIR,
@@ -191,6 +192,65 @@ class Task:
             line.strip() for line in self._read(DEPENDENCIES_FILE).splitlines() if line
         ]
 
+    def remove_dependency(self, name: str) -> None:
+        """Drop `name` from dependencies.md; delete the file once it is empty."""
+        if name not in self.dependencies:
+            return
+        remaining = [d for d in self.dependencies if d != name]
+        path = Path(self.path, DEPENDENCIES_FILE)
+        if remaining:
+            path.write_text("\n".join(remaining) + "\n")
+        else:
+            path.unlink()
+        del self.dependencies
+
+    @cached_property
+    def src_path(self) -> str:
+        return os.path.join(self.path, SRC_DIR)
+
+    @property
+    def src_exists(self) -> bool:
+        return os.path.isdir(self.src_path)
+
+    def src_checkout(self, repo: str, branch: str) -> None:
+        if not self.src_exists:
+            subprocess.run(
+                ["git", "clone", "-b", branch, repo, self.src_path], check=True
+            )
+            subprocess.run(
+                ["git", "-C", self.src_path, "checkout", "-b", self.name], check=True
+            )
+
+    def src_commit(self, message: str) -> bool:
+        if self.src_exists:
+            git = ["git", "-C", self.src_path]
+            subprocess.run([*git, "add", "."], check=True)
+            if subprocess.run([*git, "diff", "--cached", "--quiet"]).returncode:
+                subprocess.run([*git, "commit", "-m", message], check=True)
+                return True
+        return False
+
+    def src_push(self) -> bool:
+        if self.src_exists:
+            if subprocess.run(
+                ["git", "-C", self.src_path, "diff", "--cached", "--quiet"]
+            ).returncode:
+                subprocess.run(
+                    ["git", "-C", self.src_path, "push", "-u", "origin", self.name],
+                    check=True,
+                )
+                return True
+        return False
+
+    def src_land(self) -> bool:
+        if self.src_commit(self.name):
+            return self.src_push()
+        return False
+
+    def src_remove(self) -> None:
+        if os.path.isdir(self.src_path):
+            shutil.rmtree(self.src_path)
+
 
 class Board:
     def __init__(self, name: str, path: str):
@@ -290,31 +350,6 @@ class Telos:
         if allowed_dirs:
             cmd += ["--allowedTools", ",".join(f"Edit({d}/**)" for d in allowed_dirs)]
         return subprocess.run(cmd, check=True).returncode
-
-    def checkout_src(self, task: Task) -> str:
-        """Clone the src repo into <task>/src on a new `<task>` branch; return the work dir."""
-        work_dir = os.path.join(task.path, SRC_DIR)
-        if not os.path.isdir(work_dir):
-            src = self.config["src"]
-            subprocess.run(
-                ["git", "clone", "-b", src["branch"], src["repo"], work_dir], check=True
-            )
-            subprocess.run(
-                ["git", "-C", work_dir, "checkout", "-b", task.name], check=True
-            )
-        return work_dir
-
-    def land_src(self, task: Task) -> None:
-        """Commit the task's src changes and push the task branch to origin."""
-        work_dir = os.path.join(task.path, SRC_DIR)
-        if not os.path.isdir(work_dir):
-            return
-        git = ["git", "-C", work_dir]
-        subprocess.run([*git, "add", "-A"], check=True)
-        # nothing staged -> nothing to commit, but earlier commits may still need a push
-        if subprocess.run([*git, "diff", "--cached", "--quiet"]).returncode:
-            subprocess.run([*git, "commit", "-m", task.name], check=True)
-        subprocess.run([*git, "push", "origin", task.name], check=True)
 
 
 def dependencies_tree(*boards: Board) -> dict[str, dict[str, dict[str, str]]]:
@@ -486,9 +521,8 @@ def cmd_init(args):
     telos = Telos()
     telos.config["src"] = {"repo": args.repo, "branch": args.branch}
     telos.config["agent"] = agent
-    telos.save()
-
     telos.init()
+    telos.save()
 
     print(f"telos initialized({CONFIG_PATH})")
     print("run 'telos run' to describe your project")
@@ -592,10 +626,11 @@ def cmd_run(args):
         return 0
     next_board, next_task = plan[0]
 
-    # telos tasks work on this repo directly; src tasks on their own clone
     work_dir = "."
     if next_task.repo == SRC_DIR:
-        work_dir = telos.checkout_src(next_task)
+        telos.src_checkout(telos.config["src"]["repo"], telos.config["src"]["branch"])
+        work_dir = telos.src_path
+
     telos.run_skill(
         "telos-run",
         next_board.name,
@@ -604,7 +639,36 @@ def cmd_run(args):
         allowed_dirs=[BOARD_DIR, work_dir],
     )
     if next_task.repo == SRC_DIR and (done := telos.board.done.task(next_task.name)):
-        telos.land_src(done)
+        next_task.src_land()
+
+    return 0
+
+
+def cmd_done(args):
+    telos = Telos()
+    if args.task:
+        task = get_task(telos.board.done, args.task)
+    elif name := choose_task(telos.board.done, allow_none=True):
+        task = get_task(telos.board.done, name)
+    else:
+        return 0
+
+    pushed = task.src_land()
+    task.src_remove()
+
+    os.makedirs(BOARD_ARCHIVE_DONE_DIR, exist_ok=True)
+    shutil.move(task.path, BOARD_ARCHIVE_DONE_DIR)
+
+    for board in vars(telos.board).values():
+        for other in board.tasks():
+            other.remove_dependency(task.name)
+
+    print(f"archived {task.name} to {BOARD_ARCHIVE_DONE_DIR}")
+    if pushed:
+        if task.repo == SRC_DIR:
+            src = telos.config["src"]
+            where = f" on {src['repo']}" if src["repo"] else ""
+            print(f"merge branch {task.name} into {src['branch']}{where}")
 
     return 0
 
@@ -689,6 +753,16 @@ def build_parser():
         help="run the agent in an interactive session",
     )
     p_run.set_defaults(func=cmd_run)
+
+    p_done = sub.add_parser(
+        "done", help="archive a done task and drop it from other tasks' dependencies"
+    )
+    p_done.add_argument(
+        "task",
+        nargs="?",
+        help="a task in the done board; omit to pick from a list",
+    )
+    p_done.set_defaults(func=cmd_done)
 
     return parser
 
