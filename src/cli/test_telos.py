@@ -93,6 +93,10 @@ def test_update_skips_seeded_task_that_moved():
             subprocess.run(["mv", str(seeded), "board/done/"], check=True)
             telos.Telos().update()
             assert not seeded.exists()
+            os.makedirs(telos.BOARD_ARCHIVE_DONE_DIR)
+            subprocess.run(["mv", "board/done/P0-telos-DOC-project_init", telos.BOARD_ARCHIVE_DONE_DIR], check=True)
+            telos.Telos().update()
+            assert not seeded.exists()
         finally:
             os.chdir(cwd)
 

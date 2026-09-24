@@ -301,7 +301,8 @@ class Telos:
             "types": TYPES,
         }
         # seeded board tasks are written once; never recreate one that moved on
-        existing = {t.name for b in vars(self.board).values() for t in b.tasks()}
+        boards = [*vars(self.board).values(), Board("archive", BOARD_ARCHIVE_DONE_DIR)]
+        existing = {t.name for b in boards for t in b.tasks()}
         for name in TEMPLATES.list_templates(filter_func=lambda n: n.endswith(".j2")):
             output = Path(name[:-3])
             if output.parts[0] == BOARD_DIR and output.parts[2] in existing:
@@ -341,11 +342,16 @@ class Telos:
             sys.exit(f"Unknown agent: {agent}")
         prompt = self.skill_prompt(name, *args)
         cmd = ["claude"]
-        if not interactive or not sys.stdin.isatty():
+        headless = not interactive or not sys.stdin.isatty()
+        if headless:
             cmd += ["-p"]
         cmd += [prompt]
-        if allowed_dirs:
-            cmd += ["--allowedTools", ",".join(f"Edit({d}/**)" for d in allowed_dirs)]
+        allowed = [f"Edit({d}/**)" for d in allowed_dirs or []]
+        if headless:
+            # nobody is there to approve shell commands (mv, tests, git)
+            allowed.append("Bash")
+        if allowed:
+            cmd += ["--allowedTools", ",".join(allowed)]
         return subprocess.run(cmd, check=True).returncode
 
 
@@ -625,7 +631,9 @@ def cmd_run(args):
 
     work_dir = "."
     if next_task.repo == SRC_DIR:
-        next_task.src_checkout(telos.config["src"]["repo"], telos.config["src"]["branch"])
+        src = telos.config["src"]
+        # no remote configured: branch off the local src/ checkout
+        next_task.src_checkout(SRC_DIR, src["branch"])
         work_dir = next_task.src_path
 
     telos.run_skill(
