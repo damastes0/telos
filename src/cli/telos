@@ -536,6 +536,33 @@ def execution_order(active_boards: list[Board], board: Board, task: Task) -> tup
     return board_rank, repo_rank, priority_rank, type_rank
 
 
+def print_plan_tree(plan: list[tuple[Board, Task]]) -> None:
+    """Print the plan as a tree: roots run first, each task sits under the
+    planned dependency that runs last before it. Numbers are execution order."""
+    position = {task.name: i for i, (_, task) in enumerate(plan, 1)}
+    children = {name: [] for name in position}
+    roots = []
+    for item in plan:
+        planned_deps = [d for d in item[1].dependencies if d in position]
+        if planned_deps:
+            parent = max(planned_deps, key=position.get)
+            children[parent].append(item)
+        else:
+            roots.append(item)
+
+    width = len(str(len(plan)))
+
+    def print_item(item, depth):
+        board, task = item
+        number = str(position[task.name]).rjust(width)
+        print(f"{number}  {' ' * 9 * depth}{board.name}:{task.name}")
+        for child in children[task.name]:
+            print_item(child, depth + 1)
+
+    for root in roots:
+        print_item(root, 0)
+
+
 def cmd_run(args):
     telos = Telos()
 
@@ -571,8 +598,7 @@ def cmd_run(args):
     next_board, next_task = plan[0]
 
     if args.cmd == "plan":
-        for board, task in plan:
-            print(f"{board.name}: {task.name}")
+        print_plan_tree(plan)
 
     elif args.cmd == "next":
         print(f"{next_board.name}: {next_task.name}")
