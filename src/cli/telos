@@ -232,14 +232,11 @@ class Task:
 
     def src_push(self) -> bool:
         if self.src_exists:
-            if subprocess.run(
-                ["git", "-C", self.src_path, "diff", "--cached", "--quiet"]
-            ).returncode:
-                subprocess.run(
-                    ["git", "-C", self.src_path, "push", "-u", "origin", self.name],
-                    check=True,
-                )
-                return True
+            subprocess.run(
+                ["git", "-C", self.src_path, "push", "-u", "origin", self.name],
+                check=True,
+            )
+            return True
         return False
 
     def src_land(self) -> bool:
@@ -628,8 +625,8 @@ def cmd_run(args):
 
     work_dir = "."
     if next_task.repo == SRC_DIR:
-        telos.src_checkout(telos.config["src"]["repo"], telos.config["src"]["branch"])
-        work_dir = telos.src_path
+        next_task.src_checkout(telos.config["src"]["repo"], telos.config["src"]["branch"])
+        work_dir = next_task.src_path
 
     telos.run_skill(
         "telos-run",
@@ -638,8 +635,9 @@ def cmd_run(args):
         interactive=args.interactive,
         allowed_dirs=[BOARD_DIR, work_dir],
     )
+    # the agent moved the task dir, so land it from where it ended up
     if next_task.repo == SRC_DIR and (done := telos.board.done.task(next_task.name)):
-        next_task.src_land()
+        done.src_land()
 
     return 0
 

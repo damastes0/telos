@@ -165,13 +165,15 @@ def test_src_task_clone_and_land():
             t.update()
             name = "P0-src-FEAT-x"
             Path("board/todo", name).mkdir()
-            work_dir = t.checkout_src(t.board.todo.task(name))
+            task = t.board.todo.task(name)
+            task.src_checkout(t.config["src"]["repo"], t.config["src"]["branch"])
+            work_dir = task.src_path
             branch = subprocess.run(["git", "-C", work_dir, "branch", "--show-current"], capture_output=True, text=True)
             assert branch.stdout.strip() == name
 
             Path(work_dir, "feature.txt").write_text("done\n")
             subprocess.run(["mv", f"board/todo/{name}", "board/done/"], check=True)
-            t.land_src(t.board.done.task(name))
+            t.board.done.task(name).src_land()
             files = subprocess.run(["git", "-C", "origin.git", "ls-tree", "--name-only", name], capture_output=True, text=True)
             assert files.stdout.split() == ["feature.txt"], files.stdout
 
