@@ -23,7 +23,12 @@ by priority and dependencies.
 
 Read `description.md`, `implementation.md` and `dependencies.md` (if present)
 before doing anything. `repo` in the task name says where the work happens:
-`telos` is this repo, `src` is `{{ src_dir }}`.
+
+- `telos` — this repo, edit it in place.
+- `src` — `<task dir>/{{ src_dir }}`, a clone of the src repo already checked
+  out on branch `<task>`. Make every code change and run every check there,
+  never in the top-level `{{ src_dir }}`. Do not commit or push: telos commits
+  and pushes the branch once the task lands in `{{ board_done_dir }}`.
 
 Move = one `mv <from>/<task> <to>/` shell command. Never copy files or
 recreate the directory; afterwards the task must exist in exactly one

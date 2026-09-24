@@ -148,7 +148,37 @@ def test_no_args_prints_help():
         assert cmd in out
 
 
+def test_src_task_clone_and_land():
+    with tempfile.TemporaryDirectory() as d:
+        cwd = os.getcwd()
+        os.chdir(d)
+        try:
+            os.environ.update(GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@t", GIT_COMMITTER_NAME="t", GIT_COMMITTER_EMAIL="t@t")
+            subprocess.run(["git", "init", "-q", "--bare", "-b", "develop", "origin.git"], check=True)
+            subprocess.run(["git", "clone", "-q", "origin.git", "seed"], check=True)
+            subprocess.run(["git", "-C", "seed", "commit", "-q", "--allow-empty", "-m", "init"], check=True)
+            subprocess.run(["git", "-C", "seed", "push", "-q", "origin", "HEAD:develop"], check=True)
+
+            t = telos.Telos()
+            t.config["src"] = {"repo": os.path.abspath("origin.git"), "branch": "develop"}
+            t.update()
+            name = "P0-src-FEAT-x"
+            Path("board/todo", name).mkdir()
+            work_dir = t.checkout_src(t.board.todo.task(name))
+            branch = subprocess.run(["git", "-C", work_dir, "branch", "--show-current"], capture_output=True, text=True)
+            assert branch.stdout.strip() == name
+
+            Path(work_dir, "feature.txt").write_text("done\n")
+            subprocess.run(["mv", f"board/todo/{name}", "board/done/"], check=True)
+            t.land_src(t.board.done.task(name))
+            files = subprocess.run(["git", "-C", "origin.git", "ls-tree", "--name-only", name], capture_output=True, text=True)
+            assert files.stdout.split() == ["feature.txt"], files.stdout
+        finally:
+            os.chdir(cwd)
+
+
 if __name__ == "__main__":
+    test_src_task_clone_and_land()
     test_skill_prompt()
     test_update_writes_skills()
     test_update_creates_stage_dirs()
