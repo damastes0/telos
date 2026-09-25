@@ -47,7 +47,10 @@ Then continue with the **inprogress** steps below on the moved task.
 ## inprogress
 
 1. If `review.md` exists, it is feedback from a previous review: address
-   every point in it first.
+   every point in it first. If `reject.md` exists, the user rejected the
+   task's merge into src: treat it as the guide for what to fix and address
+   it first. The `{{ src_dir }}` clone still holds the earlier work on branch
+   `<task>`, so build on it.
 2. Otherwise work through `implementation.md` step by step. Follow
    `spec/rules.md`. Run the project's checks/tests where they exist.
 3. If you get stuck on a step you cannot resolve, leave the task in
@@ -56,7 +59,8 @@ Then continue with the **inprogress** steps below on the moved task.
 4. When every step (and every review point) is done: if `review.md` is
    present, rename it to `review_<n>.md`, where `<n>` is the number of
    `review_*.md` files already in the task directory (first one is
-   `review_0.md`), so review history is kept. Then move the task directory to:
+   `review_0.md`), so review history is kept. Do the same for `reject.md`:
+   rename it to `reject_<n>.md`. Then move the task directory to:
 
    ```
    {{ board_review_dir }}/<task>/

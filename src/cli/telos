@@ -58,6 +58,7 @@ SKILLS_DIR = os.path.join(".claude", "skills")
 
 IDEA_FILE = "idea.md"
 DEPENDENCIES_FILE = "dependencies.md"
+REJECT_FILE = "reject.md"
 
 PRIORITIES = [0, 1, 2, 3]
 TYPES = {
@@ -198,6 +199,24 @@ class Repo:
 
     def is_settled(self, base: str) -> bool:
         return not self.attention(base)
+
+    def is_clean(self) -> bool:
+        status = self.git(
+            "status", "--porcelain", capture_output=True, text=True, check=True
+        )
+        return not status.stdout
+
+    def rev(self, ref: str) -> str | None:
+        result = self.git(
+            "rev-parse", "-q", "--verify", ref, capture_output=True, text=True
+        )
+        return result.stdout.strip() if result.returncode == 0 else None
+
+    def merge_for_review(self, base: str, branch: str) -> None:
+        """Merge `branch` into `base` but stop before the merge commit, so the
+        result can be reviewed and then accepted or rejected."""
+        self.git("checkout", base, check=True)
+        self.git("merge", "--no-commit", "--no-ff", branch)
 
     def remove(self) -> None:
         if self.exists():
@@ -752,9 +771,40 @@ def cmd_done(args):
     else:
         return 0
 
-    pushed = task.src_land()
-    task.src.remove()
+    src = telos.config["src"]
+    merge = task.repo == SRC_DIR and telos.src.exists()
+    if merge and not telos.src.is_clean():
+        print(f"{SRC_DIR} has uncommitted changes or a merge in progress: finish it first")
+        return 1
 
+    task.src_land()
+    if merge and src["repo"]:
+        # the task branch was pushed to the remote, bring it into src/
+        telos.src.git("fetch", "origin", f"{task.name}:{task.name}")
+
+    # only a task without its branch in src/ may be archived straight away
+    if not (merge and telos.src.has_branch(task.name)):
+        archive_task(telos, task)
+        return 0
+
+    telos.src.merge_for_review(src["branch"], task.name)
+    if not telos.src.rev("MERGE_HEAD"):
+        # nothing to merge, the branch is already in the base branch
+        telos.src.git("branch", "-d", task.name, check=True)
+        archive_task(telos, task)
+        return 0
+
+    print(
+        f"merging {task.name} into {src['branch']} in {SRC_DIR}/ - review it "
+        "(e.g. VS Code Source Control), then\n"
+        "  telos accept              to commit the merge and archive the task\n"
+        '  telos reject "<reason>"   to abort the merge and send the task back to todo'
+    )
+    return 0
+
+
+def archive_task(telos: "Telos", task: Task) -> None:
+    task.src.remove()
     os.makedirs(BOARD_ARCHIVE_DONE_DIR, exist_ok=True)
     shutil.move(task.path, BOARD_ARCHIVE_DONE_DIR)
 
@@ -763,12 +813,44 @@ def cmd_done(args):
             other.remove_dependency(task.name)
 
     print(f"archived {task.name} to {BOARD_ARCHIVE_DONE_DIR}")
-    if pushed:
-        if task.repo == SRC_DIR:
-            src = telos.config["src"]
-            where = f" on {src['repo']}" if src["repo"] else ""
-            print(f"merge branch {task.name} into {src['branch']}{where}")
 
+
+def merging_task(telos: "Telos") -> Task | None:
+    """The done task whose branch `telos done` is merging in src/."""
+    if not telos.src.exists() or not (head := telos.src.rev("MERGE_HEAD")):
+        return None
+    for task in telos.board.done.tasks():
+        if telos.src.rev(f"refs/heads/{task.name}") == head:
+            return task
+    return None
+
+
+def cmd_accept(args):
+    telos = Telos()
+    if not (task := merging_task(telos)):
+        print("no task is being merged in src: run `telos done` first")
+        return 1
+
+    if telos.src.git("commit", "--no-edit").returncode:
+        print(f"commit failed: resolve and stage the conflicts in {SRC_DIR}/, then rerun")
+        return 1
+    telos.src.git("branch", "-d", task.name, check=True)
+    archive_task(telos, task)
+    return 0
+
+
+def cmd_reject(args):
+    telos = Telos()
+    if not (task := merging_task(telos)):
+        print("no task is being merged in src: run `telos done` first")
+        return 1
+
+    telos.src.git("merge", "--abort", check=True)
+    # appended, so a second reject before the task is reworked keeps the first
+    with open(os.path.join(task.path, REJECT_FILE), "a") as f:
+        f.write(f"# Rejected at merge\n\n{args.reason}\n\n")
+    shutil.move(task.path, BOARD_TODO_DIR)
+    print(f"rejected {task.name}: moved back to {BOARD_TODO_DIR}")
     return 0
 
 
@@ -859,7 +941,8 @@ def build_parser():
     p_run.set_defaults(func=cmd_run)
 
     p_done = sub.add_parser(
-        "done", help="archive a done task and drop it from other tasks' dependencies"
+        "done",
+        help="start merging a done task's branch into src, or archive it when it has none",
     )
     p_done.add_argument(
         "task",
@@ -867,6 +950,18 @@ def build_parser():
         help="a task in the done board; omit to pick from a list",
     )
     p_done.set_defaults(func=cmd_done)
+
+    p_accept = sub.add_parser(
+        "accept", help="commit the merge started by `telos done` and archive the task"
+    )
+    p_accept.set_defaults(func=cmd_accept)
+
+    p_reject = sub.add_parser(
+        "reject",
+        help="abort the merge started by `telos done` and send the task back to todo",
+    )
+    p_reject.add_argument("reason", help="what to fix, saved to the task's reject.md")
+    p_reject.set_defaults(func=cmd_reject)
 
     return parser
 

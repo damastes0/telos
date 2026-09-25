@@ -185,7 +185,28 @@ def test_src_task_clone_and_land():
             Path("board/todo/P1-src-FEAT-y/dependencies.md").write_text(f"{name}\n")
             Path("board/todo/P1-src-FEAT-z").mkdir()
             Path("board/todo/P1-src-FEAT-z/dependencies.md").write_text(f"{name}\nP1-src-FEAT-y\n")
+            t.save()
+            subprocess.run(["git", "clone", "-q", "-b", "develop", "origin.git", "src"], check=True)
             assert telos.cmd_done(SimpleNamespace(task=name)) == 0
+            merging = subprocess.run(["git", "-C", "src", "rev-parse", "-q", "--verify", "MERGE_HEAD"])
+            assert merging.returncode == 0
+            staged = subprocess.run(["git", "-C", "src", "diff", "--cached", "--name-only"], capture_output=True, text=True)
+            assert staged.stdout.split() == ["feature.txt"], staged.stdout
+            # not archived while its branch is being merged
+            assert Path("board/done", name).is_dir()
+
+            assert telos.cmd_reject(SimpleNamespace(reason="rename feature.txt")) == 0
+            assert subprocess.run(["git", "-C", "src", "rev-parse", "-q", "--verify", "MERGE_HEAD"]).returncode != 0
+            assert "rename feature.txt" in Path("board/todo", name, "reject.md").read_text()
+            assert Path("board/todo", name, "src", "feature.txt").exists()
+
+            # reworked: rerun lands it again, then it is accepted
+            subprocess.run(["mv", f"board/todo/{name}", "board/done/"], check=True)
+            assert telos.cmd_done(SimpleNamespace(task=name)) == 0
+            assert telos.cmd_accept(SimpleNamespace()) == 0
+            assert not t.src.has_branch(name)
+            log = subprocess.run(["git", "-C", "src", "log", "-1", "--format=%s"], capture_output=True, text=True)
+            assert log.stdout.startswith("Merge branch"), log.stdout
             archived = Path(telos.BOARD_ARCHIVE_DONE_DIR, name)
             assert archived.is_dir() and not Path(archived, "src").exists()
             assert not Path("board/done", name).exists()
