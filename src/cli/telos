@@ -774,7 +774,9 @@ def cmd_done(args):
     src = telos.config["src"]
     merge = task.repo == SRC_DIR and telos.src.exists()
     if merge and not telos.src.is_clean():
-        print(f"{SRC_DIR} has uncommitted changes or a merge in progress: finish it first")
+        print(
+            f"{SRC_DIR} has uncommitted changes or a merge in progress: finish it first"
+        )
         return 1
 
     task.src_land()
@@ -832,7 +834,9 @@ def cmd_accept(args):
         return 1
 
     if telos.src.git("commit", "--no-edit").returncode:
-        print(f"commit failed: resolve and stage the conflicts in {SRC_DIR}/, then rerun")
+        print(
+            f"commit failed: resolve and stage the conflicts in {SRC_DIR}/, then rerun"
+        )
         return 1
     telos.src.git("branch", "-d", task.name, check=True)
     archive_task(telos, task)
@@ -854,9 +858,41 @@ def cmd_reject(args):
     return 0
 
 
+COMMAND_SECTIONS = {
+    "setup": ["init", "update"],
+    "board": ["idea", "prepare", "backlog", "todo"],
+    "implementation": ["run"],
+    "status": ["tree", "plan", "next", "status"],
+    "finishing": ["done", "accept", "reject"],
+}
+
+
+def format_command_sections(sub):
+    helps = {action.dest: action.help for action in sub._choices_actions}
+    missing = helps.keys() - {
+        name for names in COMMAND_SECTIONS.values() for name in names
+    }
+    assert not missing, f"commands missing from COMMAND_SECTIONS: {missing}"
+
+    lines = []
+    for section, names in COMMAND_SECTIONS.items():
+        lines.append(section)
+        for name in names:
+            lines.append(f"    {name:<20}{helps[name]}")
+        lines.append("")
+    return "\n".join(lines)
+
+
 def build_parser():
-    parser = argparse.ArgumentParser(prog="telos")
-    sub = parser.add_subparsers(dest="command", required=True)
+    parser = argparse.ArgumentParser(
+        prog="telos",
+        usage="telos [-h] <command> ...",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
+    # the default flat command list is hidden; format_command_sections prints it grouped
+    sub = parser.add_subparsers(
+        dest="command", required=True, help=argparse.SUPPRESS, prog="telos"
+    )
 
     p_init = sub.add_parser("init", help="initialize telos in the current directory")
     p_init.add_argument(
@@ -931,7 +967,7 @@ def build_parser():
     )
     p_status.set_defaults(func=cmd_status)
 
-    p_run = sub.add_parser("run",help="advance the next task one stage")
+    p_run = sub.add_parser("run", help="advance the next task one stage")
     p_run.add_argument(
         "-i",
         "--interactive",
@@ -963,6 +999,7 @@ def build_parser():
     p_reject.add_argument("reason", help="what to fix, saved to the task's reject.md")
     p_reject.set_defaults(func=cmd_reject)
 
+    parser.description = format_command_sections(sub)
     return parser
 
 
