@@ -1,0 +1,39 @@
+from pathlib import Path
+from types import SimpleNamespace
+from unittest import mock
+
+from telos_loader import telos, InTempDir
+
+
+class TestRun(InTempDir):
+    def setUp(self):
+        super().setUp()
+        # seeds the single todo task P0-telos-DOC-project_init
+        telos.Telos().update()
+        self.args = SimpleNamespace(interactive=False)
+
+    def run_with_agent(self, agent):
+        calls = []
+
+        def fake_run_skill(self, name, board, task, **kwargs):
+            calls.append(board)
+            agent(board, task)
+
+        with mock.patch.object(telos.Telos, "run_skill", fake_run_skill):
+            result = telos.cmd_run(self.args)
+        return result, calls
+
+    def test_blocked_task_runs_once(self):
+        # the agent writes no `next`: the task stays put
+        result, calls = self.run_with_agent(lambda board, task: None)
+        assert result == 1
+        assert calls == ["inprogress"]
+
+    def test_review_ping_pong_is_capped(self):
+        def bounce(board, task):
+            target = "review" if board == "inprogress" else "inprogress"
+            Path("board", board, task, "next").write_text(target)
+
+        result, calls = self.run_with_agent(bounce)
+        assert result == 1
+        assert len(calls) == telos.MAX_TASK_RUNS

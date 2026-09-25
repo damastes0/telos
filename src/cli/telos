@@ -8,6 +8,7 @@ import subprocess
 import sys
 import jinja2
 import yaml
+from collections import Counter
 from copy import deepcopy
 from functools import cached_property
 from pathlib import Path
@@ -34,6 +35,9 @@ CONFIG_DEFAULT = {
         "review": {"model": "opus"},
     },
 }
+
+# agent sessions one task may use per `telos run`: ~3 inprogress/review rounds
+MAX_TASK_RUNS = 6
 
 BOARD_DIR = "board"
 BOARD_ARCHIVE_DONE_DIR = os.path.join(BOARD_DIR, "archive", "done")
@@ -747,6 +751,7 @@ def rebase_task(
             base,
             interactive=interactive,
             allowed_dirs=[task_dir],
+            model=telos.board.inprogress.model,
         )
         if not src.rebasing():
             return
@@ -773,7 +778,8 @@ def rebase_task(
 
 
 def run_task(telos: "Telos", board: Board, task: Task, interactive: bool) -> bool:
-    """Advance the task one stage; False when it had to be skipped."""
+    """Advance the task one stage; False when it had to be skipped or the
+    agent left it where it was (blocked)."""
     branch = None
     if board.name == telos.board.todo.name:
         branch = start_branch(telos, task)
@@ -817,7 +823,14 @@ def run_task(telos: "Telos", board: Board, task: Task, interactive: bool) -> boo
         allowed_dirs=[task_dir],
         model=board.model,
     )
+    started = board
     board, task = move_task(telos, task)
+    if board is started:
+        print(
+            f"stopping {task.name}: it stayed in {board.name}, "
+            f"see ## Blocked in {task.path}/implementation.md"
+        )
+        return False
     if task.repo == SRC_DIR and board.name == telos.board.done.name:
         task.src_land()
     return True
@@ -852,22 +865,31 @@ def cmd_run(args):
         return 0
 
     # keep advancing until every active task is done; each round re-plans,
-    # since a task reaching done unblocks the tasks depending on it
+    # since a task reaching done unblocks the tasks depending on it.
+    # A task that was skipped, got blocked or used up its runs sits out the
+    # rest of this run, otherwise it would burn an agent session every round.
+    runs = Counter()
+    stopped = set()
     while plan:
-        ran_any = False
         for board, task in plan:
-            if run_task(telos, board, task, args.interactive):
-                ran_any = True
+            runs[task.name] += 1
+            if not run_task(telos, board, task, args.interactive):
+                stopped.add(task.name)
+            elif runs[task.name] >= MAX_TASK_RUNS:
+                print(
+                    f"stopping {task.name}: {MAX_TASK_RUNS} agent runs without "
+                    "reaching done, check its review_*.md"
+                )
+                stopped.add(task.name)
 
-        if not ran_any:
-            print(
-                "all tasks were skipped: review the tasks in board/done and make "
-                "sure their branches are merged into the src repository"
-            )
-            return 1
+        plan = [(b, t) for b, t in build_plan(telos) if t.name not in stopped]
 
-        plan = build_plan(telos)
-
+    if stopped - {task.name for task in telos.board.done.tasks()}:
+        print(
+            "some tasks were stopped: fix them, or review the tasks in board/done "
+            "and make sure their branches are merged into the src repository"
+        )
+        return 1
     return 0
 
 
