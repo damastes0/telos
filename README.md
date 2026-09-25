@@ -18,7 +18,7 @@ ln -s "$PWD/src/cli/telos" ~/.local/bin/telos
 
 ```bash
 telos                             # print help
-telos init [<repo> [<branch>]]    # write config, spec and skills; clone <repo> into src/ (branch defaults to develop)
+telos init [<repo> [<branch>]]    # write config, spec and skills; optionally clone <repo> into src/ (branch defaults to develop)
 telos update                      # re-render templates
 telos idea [<text>]               # capture an idea; no arg: interactive, <text>: non-interactive
 telos idea ls                     # list ideas
@@ -29,7 +29,7 @@ telos prepare <slug>              # prepare an existing idea
 telos prepare <text...>           # two or more words: prepare a new idea from that description
 telos backlog [<type>-<slug>]     # plan a prepared task into board/backlog; no arg: pick from a menu
 telos todo [<slug>]               # write implementation steps into board/todo; no arg: pick from a menu
-telos tree                        # show task dependencies across done/review/inprogress/todo/backlog
+telos tree                        # show task dependencies across done/review/inprogress/todo/backlog/prepare
 telos plan                        # show the execution order of active tasks
 telos next                        # show the next task `telos run` will pick
 telos status                      # count tasks per stage and check the src repository
