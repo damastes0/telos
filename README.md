@@ -20,7 +20,7 @@ telos todo [<slug>]               # write implementation steps into board/todo
 telos tree                        # show task dependencies across boards
 telos plan                        # show the execution order of active tasks
 telos next                        # show the next task `telos run` will pick
-telos run [-i]                    # advance the next task one stage
+telos run [-i]                    # advance active tasks until all are done
 ```
 
 `telos init` writes `spec/telos.md`, which explains the workflow in full.

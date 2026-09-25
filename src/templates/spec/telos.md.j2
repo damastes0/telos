@@ -58,7 +58,7 @@ If user accepts the implementation plan, the task is moved to the todo stage to 
 
 ### Todo -> Inprogress -> Review -> Done
 Tasks in this phase are actively worked on by the agent. Task are chosen automatically based on priority and dependencies and based on the phase they are in.
-`telos run` is used to move tasks through the stages from todo to inprogress, and eventually to review and done.
+`telos run` is used to move tasks through the stages from todo to inprogress, and eventually to review and done. It keeps going until every active task is done, or until all remaining tasks are skipped.
 Tasks are selected for execution as follows:
 - pick the next task from the review based on priority and dependencies, if any
 - pick the next task from the inprogress based on priority and dependencies, if any

@@ -930,17 +930,22 @@ def cmd_run(args):
         print("no tasks available for execution")
         return 0
 
-    ran_any = False
-    for board, task in plan:
-        if run_task(telos, board, task, args.interactive):
-            ran_any = True
+    # keep advancing until every active task is done; each round re-plans,
+    # since a task reaching done unblocks the tasks depending on it
+    while plan:
+        ran_any = False
+        for board, task in plan:
+            if run_task(telos, board, task, args.interactive):
+                ran_any = True
 
-    if not ran_any:
-        print(
-            "all tasks were skipped: review the tasks in board/done and make "
-            "sure their branches are merged into the src repository"
-        )
-        return 1
+        if not ran_any:
+            print(
+                "all tasks were skipped: review the tasks in board/done and make "
+                "sure their branches are merged into the src repository"
+            )
+            return 1
+
+        plan = build_plan(telos)
 
     return 0
 
