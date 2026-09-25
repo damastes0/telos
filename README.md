@@ -6,21 +6,37 @@ inprogress → review → done.
 
 ## Install
 
-Needs Python 3.11+, `jinja2` and `pyyaml`. Put `src/cli/telos` on your `PATH`.
+Needs Python 3.11+, `jinja2` and `pyyaml`, and an agent binary (`claude`) on
+your `PATH`. Put `src/cli/telos` on your `PATH`:
+
+```bash
+pip install jinja2 pyyaml
+ln -s "$PWD/src/cli/telos" ~/.local/bin/telos
+```
 
 ## Use
 
 ```bash
-telos init [<repo> [<branch>]]   # write config, spec and skills; optionally clone <repo> into src/
+telos                             # print help
+telos init [<repo> [<branch>]]    # write config, spec and skills; clone <repo> into src/ (branch defaults to develop)
 telos update                      # re-render templates
-telos idea [ls|show|new|suggest] # capture ideas; `suggest` = agent's own telos_* ideas
-telos prepare [<slug>]            # sharpen an idea into board/prepare
-telos backlog [<slug>]            # plan a prepared task into board/backlog
-telos todo [<slug>]               # write implementation steps into board/todo
-telos tree                        # show task dependencies across boards
+telos idea [<text>]               # capture an idea; no arg: interactive, <text>: non-interactive
+telos idea ls                     # list ideas
+telos idea show [<slug>]          # print an idea; no slug: pick from a menu
+telos idea suggest                # let the agent propose its own telos_* ideas
+telos prepare                     # pick an idea from a menu and sharpen it into board/prepare
+telos prepare <slug>              # prepare an existing idea
+telos prepare <text...>           # two or more words: prepare a new idea from that description
+telos backlog [<type>-<slug>]     # plan a prepared task into board/backlog; no arg: pick from a menu
+telos todo [<slug>]               # write implementation steps into board/todo; no arg: pick from a menu
+telos tree                        # show task dependencies across done/review/inprogress/todo/backlog
 telos plan                        # show the execution order of active tasks
 telos next                        # show the next task `telos run` will pick
-telos run [-i]                    # advance active tasks until all are done
+telos status                      # count tasks per stage and check the src repository
+telos run [-i]                    # advance active tasks until all are done; -i runs the agent interactively
+telos done [<task>]               # start merging a done task's branch into src (archive it if it has none)
+telos accept                      # commit the merge started by `telos done` and archive the task
+telos reject <reason>             # abort that merge and send the task back to todo
 ```
 
 `telos init` writes `spec/telos.md`, which explains the workflow in full.
