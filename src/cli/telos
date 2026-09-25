@@ -171,7 +171,8 @@ class Repo:
 
     def push(self, branch: str) -> bool:
         if self.exists():
-            self.git("push", "-u", "origin", branch, check=True)
+            # the agent may have rebuilt the task branch from the base
+            self.git("push", "--force-with-lease", "-u", "origin", branch, check=True)
             return True
         return False
 
@@ -188,6 +189,10 @@ class Repo:
             os.path.isdir(os.path.join(git_dir, state))
             for state in ("rebase-merge", "rebase-apply")
         )
+
+    def contains(self, ref: str) -> bool:
+        """Whether the checked-out branch is built on top of `ref`."""
+        return self.git("merge-base", "--is-ancestor", ref, "HEAD").returncode == 0
 
     def has_branch(self, name: str) -> bool:
         return self.git("show-ref", "--quiet", f"refs/heads/{name}").returncode == 0
@@ -416,7 +421,23 @@ class Telos:
             # they stop matching once it cds into a task's src clone
             rules = [f"Edit(/{os.path.abspath(d)}/**)" for d in allowed_dirs]
             cmd += ["--allowedTools", ",".join(rules)]
-        return subprocess.run(cmd, check=True).returncode
+        return subprocess.run(cmd, check=True, env=git_identity_env()).returncode
+
+
+def git_identity_env() -> dict[str, str]:
+    """os.environ plus the git author/committer read here: the agent's
+    sandbox may hide the global git config, so its `git rebase --continue`
+    could not commit."""
+    env = dict(os.environ)
+    for key, role in (("name", "NAME"), ("email", "EMAIL")):
+        result = subprocess.run(
+            ["git", "config", f"user.{key}"], capture_output=True, text=True
+        )
+        value = result.stdout.strip()
+        if value:
+            env.setdefault(f"GIT_AUTHOR_{role}", value)
+            env.setdefault(f"GIT_COMMITTER_{role}", value)
+    return env
 
 
 def dependencies_tree(*boards: Board) -> dict[str, dict[str, dict[str, str]]]:
@@ -807,11 +828,19 @@ def run_task(telos: "Telos", board: Board, task: Task, interactive: bool) -> boo
                 interactive=interactive,
                 allowed_dirs=[task_dir],
             )
+            # a restart may have moved the task back to inprogress
+            board = next(
+                b
+                for b in (telos.board.todo, telos.board.inprogress, telos.board.review)
+                if b.task(task.name)
+            )
+            task = board.task(task.name)
             if task.src.rebasing():
                 task.src.git("rebase", "--abort")
+            if not task.src.contains(f"origin/{base}"):
                 print(
-                    f"skipping {task.name}: rebasing onto {base} conflicts, "
-                    f"resolve it in {task.src.path} (git rebase origin/{base})"
+                    f"skipping {task.name}: rebasing onto {base} failed, "
+                    f"see ## Blocked in {task.path}/implementation.md"
                 )
                 return False
 
