@@ -585,6 +585,11 @@ def cmd_idea(args):
     words = args.description or []
     cmd, rest = (words[0], words[1:]) if words else (None, [])
 
+    if cmd == "ls":
+        for task in ideas.tasks():
+            print(task.name)
+        return 0
+
     if cmd == "show":
         if len(rest) > 1:
             sys.exit("usage: telos idea show [<slug>]")
@@ -916,7 +921,8 @@ def build_parser():
     p_idea.add_argument(
         "description",
         nargs="*",
-        help="idea description (if given, runs non-interactively)",
+        help="`ls` lists ideas, `show [<slug>]` prints one; "
+        "otherwise an idea description (if given, runs non-interactively)",
     )
     p_idea.set_defaults(func=cmd_idea)
 
