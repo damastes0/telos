@@ -16,7 +16,10 @@ from pathlib import Path
 from types import SimpleNamespace
 
 spec = importlib.util.spec_from_loader(
-    "telos", importlib.machinery.SourceFileLoader("telos", str(Path(__file__).with_name("telos")))
+    "telos",
+    importlib.machinery.SourceFileLoader(
+        "telos", str(Path(__file__).with_name("telos"))
+    ),
 )
 telos = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(telos)
@@ -50,9 +53,13 @@ def test_update_creates_stage_dirs():
                 assert Path(path, ".gitkeep").is_file(), path
             Path("board/todo/P0-src-BUG-x").mkdir()
             Path("board/todo/P0-src-BUG-x/description.md").touch()
-            subprocess.run(["mv", "board/todo/P0-src-BUG-x", "board/inprogress/"], check=True)
+            subprocess.run(
+                ["mv", "board/todo/P0-src-BUG-x", "board/inprogress/"], check=True
+            )
             assert Path("board/inprogress/P0-src-BUG-x/description.md").exists()
-            assert [t.path for t in telos.Telos().board.inprogress.tasks()] == [os.path.join(telos.BOARD_INPROGRESS_DIR, "P0-src-BUG-x")]
+            assert [t.path for t in telos.Telos().board.inprogress.tasks()] == [
+                os.path.join(telos.STAGES["inprogress"], "P0-src-BUG-x")
+            ]
         finally:
             os.chdir(cwd)
 
@@ -61,7 +68,9 @@ def _menu(keys, **kw):
     """Drive select_menu(["a", "b", "c"]) over a pty and return the printed result."""
     pid, fd = pty.fork()
     if pid == 0:
-        print("RESULT", repr(telos.select_menu(["a", "b", "c"], "pick", **kw)), flush=True)
+        print(
+            "RESULT", repr(telos.select_menu(["a", "b", "c"], "pick", **kw)), flush=True
+        )
         os._exit(0)
     time.sleep(0.3)
     for k in keys:
@@ -111,7 +120,14 @@ def test_update_skips_seeded_task_that_moved():
             telos.Telos().update()
             assert not seeded.exists()
             os.makedirs(telos.BOARD_ARCHIVE_DONE_DIR)
-            subprocess.run(["mv", "board/done/P0-telos-DOC-project_init", telos.BOARD_ARCHIVE_DONE_DIR], check=True)
+            subprocess.run(
+                [
+                    "mv",
+                    "board/done/P0-telos-DOC-project_init",
+                    telos.BOARD_ARCHIVE_DONE_DIR,
+                ],
+                check=True,
+            )
             telos.Telos().update()
             assert not seeded.exists()
         finally:
@@ -131,7 +147,10 @@ def test_tree_leaf_dependency():
     for tree, expected in [
         ({"backlog": {"A": {"B": "backlog"}}}, "backlog\n    A\n        B\n"),
         ({"backlog": {"A": {"B": "done"}}}, "backlog\n    A\n        B [done]\n"),
-        ({"backlog": {"A": {"B": "backlog"}, "B": {}, "C": {}}}, "backlog\n    A\n        B\n    C\n"),
+        (
+            {"backlog": {"A": {"B": "backlog"}, "B": {}, "C": {}}},
+            "backlog\n    A\n        B\n    C\n",
+        ),
     ]:
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
@@ -141,7 +160,9 @@ def test_tree_leaf_dependency():
 
 def test_plan_tree():
     def item(name, *deps):
-        return SimpleNamespace(name="todo"), SimpleNamespace(name=name, dependencies=list(deps))
+        return SimpleNamespace(name="todo"), SimpleNamespace(
+            name=name, dependencies=list(deps)
+        )
 
     # C waits on A and B, so it hangs under B, the one that runs last.
     plan = [item("A"), item("B", "done-task"), item("C", "A", "B")]
@@ -149,9 +170,7 @@ def test_plan_tree():
     with contextlib.redirect_stdout(out):
         telos.print_plan_tree(plan)
     assert out.getvalue() == (
-        "1  todo:A\n"
-        "2  todo:B\n"
-        "3           todo:C\n"
+        "1  todo:A\n" "2  todo:B\n" "3           todo:C\n"
     ), out.getvalue()
 
 
@@ -175,39 +194,74 @@ def test_src_task_clone_and_land():
         cwd = os.getcwd()
         os.chdir(d)
         try:
-            os.environ.update(GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@t", GIT_COMMITTER_NAME="t", GIT_COMMITTER_EMAIL="t@t")
-            subprocess.run(["git", "init", "-q", "--bare", "-b", "develop", "origin.git"], check=True)
+            os.environ.update(
+                GIT_AUTHOR_NAME="t",
+                GIT_AUTHOR_EMAIL="t@t",
+                GIT_COMMITTER_NAME="t",
+                GIT_COMMITTER_EMAIL="t@t",
+            )
+            subprocess.run(
+                ["git", "init", "-q", "--bare", "-b", "develop", "origin.git"],
+                check=True,
+            )
             subprocess.run(["git", "clone", "-q", "origin.git", "seed"], check=True)
-            subprocess.run(["git", "-C", "seed", "commit", "-q", "--allow-empty", "-m", "init"], check=True)
-            subprocess.run(["git", "-C", "seed", "push", "-q", "origin", "HEAD:develop"], check=True)
+            subprocess.run(
+                ["git", "-C", "seed", "commit", "-q", "--allow-empty", "-m", "init"],
+                check=True,
+            )
+            subprocess.run(
+                ["git", "-C", "seed", "push", "-q", "origin", "HEAD:develop"],
+                check=True,
+            )
 
             t = telos.Telos()
-            t.config["src"] = {"repo": os.path.abspath("origin.git"), "branch": "develop"}
+            t.config["src"] = {
+                "repo": os.path.abspath("origin.git"),
+                "branch": "develop",
+            }
             t.update()
             name = "P0-src-FEAT-x"
             Path("board/todo", name).mkdir()
             task = t.board.todo.task(name)
             task.src.clone(t.config["src"]["repo"], t.config["src"]["branch"], name)
             work_dir = task.src.path
-            branch = subprocess.run(["git", "-C", work_dir, "branch", "--show-current"], capture_output=True, text=True)
+            branch = subprocess.run(
+                ["git", "-C", work_dir, "branch", "--show-current"],
+                capture_output=True,
+                text=True,
+            )
             assert branch.stdout.strip() == name
 
             Path(work_dir, "feature.txt").write_text("done\n")
             subprocess.run(["mv", f"board/todo/{name}", "board/done/"], check=True)
             t.board.done.task(name).src_land()
-            files = subprocess.run(["git", "-C", "origin.git", "ls-tree", "--name-only", name], capture_output=True, text=True)
+            files = subprocess.run(
+                ["git", "-C", "origin.git", "ls-tree", "--name-only", name],
+                capture_output=True,
+                text=True,
+            )
             assert files.stdout.split() == ["feature.txt"], files.stdout
 
             Path("board/todo/P1-src-FEAT-y").mkdir()
             Path("board/todo/P1-src-FEAT-y/dependencies.md").write_text(f"{name}\n")
             Path("board/todo/P1-src-FEAT-z").mkdir()
-            Path("board/todo/P1-src-FEAT-z/dependencies.md").write_text(f"{name}\nP1-src-FEAT-y\n")
+            Path("board/todo/P1-src-FEAT-z/dependencies.md").write_text(
+                f"{name}\nP1-src-FEAT-y\n"
+            )
             t.save()
-            subprocess.run(["git", "clone", "-q", "-b", "develop", "origin.git", "src"], check=True)
+            subprocess.run(
+                ["git", "clone", "-q", "-b", "develop", "origin.git", "src"], check=True
+            )
             assert telos.cmd_done(SimpleNamespace(task=name)) == 0
-            merging = subprocess.run(["git", "-C", "src", "rev-parse", "-q", "--verify", "MERGE_HEAD"])
+            merging = subprocess.run(
+                ["git", "-C", "src", "rev-parse", "-q", "--verify", "MERGE_HEAD"]
+            )
             assert merging.returncode == 0
-            staged = subprocess.run(["git", "-C", "src", "diff", "--cached", "--name-only"], capture_output=True, text=True)
+            staged = subprocess.run(
+                ["git", "-C", "src", "diff", "--cached", "--name-only"],
+                capture_output=True,
+                text=True,
+            )
             assert staged.stdout.split() == ["feature.txt"], staged.stdout
             # not archived while its branch is being merged
             assert Path("board/done", name).is_dir()
@@ -218,8 +272,16 @@ def test_src_task_clone_and_land():
             assert telos.cmd_reject(SimpleNamespace(reason="rename feature.txt")) == 0
             assert name in Path("board/todo", dependent, "reject.md").read_text()
             subprocess.run(["rm", "-r", f"board/todo/{dependent}"], check=True)
-            assert subprocess.run(["git", "-C", "src", "rev-parse", "-q", "--verify", "MERGE_HEAD"]).returncode != 0
-            assert "rename feature.txt" in Path("board/todo", name, "reject.md").read_text()
+            assert (
+                subprocess.run(
+                    ["git", "-C", "src", "rev-parse", "-q", "--verify", "MERGE_HEAD"]
+                ).returncode
+                != 0
+            )
+            assert (
+                "rename feature.txt"
+                in Path("board/todo", name, "reject.md").read_text()
+            )
             assert Path("board/todo", name, "src", "feature.txt").exists()
 
             # reworked: rerun lands it again, then it is accepted
@@ -227,13 +289,20 @@ def test_src_task_clone_and_land():
             assert telos.cmd_done(SimpleNamespace(task=name)) == 0
             assert telos.cmd_accept(SimpleNamespace()) == 0
             assert not t.src.has_branch(name)
-            log = subprocess.run(["git", "-C", "src", "log", "-1", "--format=%s"], capture_output=True, text=True)
+            log = subprocess.run(
+                ["git", "-C", "src", "log", "-1", "--format=%s"],
+                capture_output=True,
+                text=True,
+            )
             assert log.stdout.startswith("Merge branch"), log.stdout
             archived = Path(telos.BOARD_ARCHIVE_DONE_DIR, name)
             assert archived.is_dir() and not Path(archived, "src").exists()
             assert not Path("board/done", name).exists()
             assert not Path("board/todo/P1-src-FEAT-y/dependencies.md").exists()
-            assert Path("board/todo/P1-src-FEAT-z/dependencies.md").read_text() == "P1-src-FEAT-y\n"
+            assert (
+                Path("board/todo/P1-src-FEAT-z/dependencies.md").read_text()
+                == "P1-src-FEAT-y\n"
+            )
         finally:
             os.chdir(cwd)
 
@@ -243,11 +312,18 @@ def test_src_is_settled():
         cwd = os.getcwd()
         os.chdir(d)
         try:
-            os.environ.update(GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@t", GIT_COMMITTER_NAME="t", GIT_COMMITTER_EMAIL="t@t")
+            os.environ.update(
+                GIT_AUTHOR_NAME="t",
+                GIT_AUTHOR_EMAIL="t@t",
+                GIT_COMMITTER_NAME="t",
+                GIT_COMMITTER_EMAIL="t@t",
+            )
             git = ["git", "-C", "src"]
             assert telos.Telos().src.is_settled("develop")  # no src repo yet
             subprocess.run(["git", "init", "-q", "-b", "develop", "src"], check=True)
-            subprocess.run([*git, "commit", "-q", "--allow-empty", "-m", "init"], check=True)
+            subprocess.run(
+                [*git, "commit", "-q", "--allow-empty", "-m", "init"], check=True
+            )
             assert telos.Telos().src.is_settled("develop")
 
             Path("src/dirty.txt").write_text("x\n")
@@ -257,7 +333,9 @@ def test_src_is_settled():
             subprocess.run([*git, "commit", "-q", "-m", "x"], check=True)
             subprocess.run([*git, "checkout", "-q", "develop"], check=True)
             assert not telos.Telos().src.is_settled("develop")  # unmerged task branch
-            assert telos.Telos().src.attention("develop") == ["branch P0-src-FEAT-x not merged into develop"]
+            assert telos.Telos().src.attention("develop") == [
+                "branch P0-src-FEAT-x not merged into develop"
+            ]
 
             subprocess.run([*git, "merge", "-q", "P0-src-FEAT-x"], check=True)
             assert telos.Telos().src.is_settled("develop")
@@ -270,10 +348,17 @@ def test_task_src_refresh():
         cwd = os.getcwd()
         os.chdir(d)
         try:
-            os.environ.update(GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@t", GIT_COMMITTER_NAME="t", GIT_COMMITTER_EMAIL="t@t")
+            os.environ.update(
+                GIT_AUTHOR_NAME="t",
+                GIT_AUTHOR_EMAIL="t@t",
+                GIT_COMMITTER_NAME="t",
+                GIT_COMMITTER_EMAIL="t@t",
+            )
             git = ["git", "-C", "src"]
             subprocess.run(["git", "init", "-q", "-b", "develop", "src"], check=True)
-            subprocess.run([*git, "commit", "-q", "--allow-empty", "-m", "init"], check=True)
+            subprocess.run(
+                [*git, "commit", "-q", "--allow-empty", "-m", "init"], check=True
+            )
             task = telos.Repo("task")
             task.clone("src", "develop", "P0-src-FEAT-x")
             Path("task/work.txt").write_text("wip\n")  # uncommitted work survives
@@ -287,7 +372,9 @@ def test_task_src_refresh():
             # conflicting change: the rebase is left for the agent to resolve
             subprocess.run(["git", "-C", "task", "add", "."], check=True)
             Path("task/base.txt").write_text("mine\n")
-            subprocess.run(["git", "-C", "task", "commit", "-q", "-am", "mine"], check=True)
+            subprocess.run(
+                ["git", "-C", "task", "commit", "-q", "-am", "mine"], check=True
+            )
             Path("src/base.txt").write_text("theirs\n")
             subprocess.run([*git, "commit", "-q", "-am", "theirs"], check=True)
             assert not task.refresh("develop")

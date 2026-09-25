@@ -30,28 +30,29 @@ CONFIG_DEFAULT = {
         "repo": "",
         "branch": "develop",
     },
-    "agent": None,
-    # dirs outside the project the agent's sandbox may read and write, e.g. a venv
+    "agent": {"name": "claude", "model": "opus"},
     "sandbox": {"allow": []},
+    "boards": {
+        "ideas": {"model": "haiku"},
+        "prepare": {"model": "opus"},
+        "backlog": {"model": "opus"},
+        "todo": {"model": "sonnet"},
+        "inprogress": {"model": "sonnet"},
+        "review": {"model": "opus"},
+        "done": {"model": "haiku"},
+    },
 }
 
 BOARD_DIR = "board"
-BOARD_IDEAS_DIR = os.path.join(BOARD_DIR, "ideas")
-BOARD_PREPARE_DIR = os.path.join(BOARD_DIR, "prepare")
-BOARD_BACKLOG_DIR = os.path.join(BOARD_DIR, "backlog")
-BOARD_TODO_DIR = os.path.join(BOARD_DIR, "todo")
-BOARD_INPROGRESS_DIR = os.path.join(BOARD_DIR, "inprogress")
-BOARD_REVIEW_DIR = os.path.join(BOARD_DIR, "review")
-BOARD_DONE_DIR = os.path.join(BOARD_DIR, "done")
 BOARD_ARCHIVE_DONE_DIR = os.path.join(BOARD_DIR, "archive", "done")
 STAGES = {
-    "ideas": BOARD_IDEAS_DIR,
-    "prepare": BOARD_PREPARE_DIR,
-    "backlog": BOARD_BACKLOG_DIR,
-    "todo": BOARD_TODO_DIR,
-    "inprogress": BOARD_INPROGRESS_DIR,
-    "review": BOARD_REVIEW_DIR,
-    "done": BOARD_DONE_DIR,
+    "ideas": os.path.join(BOARD_DIR, "ideas"),
+    "prepare": os.path.join(BOARD_DIR, "prepare"),
+    "backlog": os.path.join(BOARD_DIR, "backlog"),
+    "todo": os.path.join(BOARD_DIR, "todo"),
+    "inprogress": os.path.join(BOARD_DIR, "inprogress"),
+    "review": os.path.join(BOARD_DIR, "review"),
+    "done": os.path.join(BOARD_DIR, "done"),
 }
 
 SPEC_DIR = "spec"
@@ -87,7 +88,19 @@ def select_menu(
 
     labels = options + (["None"] if allow_none else [])
 
-    if not (termios and tty and sys.stdin.isatty()):
+    fd = None
+    opened_tty = False
+    if termios and tty:
+        if sys.stdin.isatty():
+            fd = sys.stdin.fileno()
+        else:
+            try:
+                fd = os.open("/dev/tty", os.O_RDONLY)
+                opened_tty = True
+            except OSError:
+                fd = None
+
+    if fd is None:
         print(prompt)
         for i, name in enumerate(labels, 1):
             print(f"  {i}. {name}")
@@ -101,7 +114,6 @@ def select_menu(
             print(f"Invalid choice, enter a number between 1 and {len(labels)}.")
 
     idx = 0
-    fd = sys.stdin.fileno()
     old_settings = termios.tcgetattr(fd)
     hint = "↑/↓ to move, enter to select" + (", esc to skip" if allow_none else "")
     print(f"\033[1m{prompt}\033[0m \033[2m({hint})\033[0m")
@@ -136,6 +148,8 @@ def select_menu(
             print(f"\033[{len(labels)}A", end="")
     finally:
         termios.tcsetattr(fd, termios.TCSADRAIN, old_settings)
+        if opened_tty:
+            os.close(fd)
         print(f"\033[{len(labels)}A", end="")
         for _ in labels:
             print("\033[2K")
@@ -259,29 +273,30 @@ class Task:
         self.path = path
 
     @cached_property
+    def _parts(self) -> tuple[str, ...]:
+        return tuple(os.path.basename(self.path).split("-"))
+
+    @cached_property
     def slug(self) -> str:
-        return os.path.basename(self.path).split("-")[-1]
+        return self._parts[-1]
 
     @cached_property
     def type(self) -> str | None:
-        parts = os.path.basename(self.path).split("-")
-        if len(parts) < 2:
+        if len(self._parts) < 2:
             return None
-        return parts[-2]
+        return self._parts[-2]
 
     @cached_property
     def repo(self) -> str | None:
-        parts = os.path.basename(self.path).split("-")
-        if len(parts) < 3:
+        if len(self._parts) < 3:
             return None
-        return parts[-3]
+        return self._parts[-3]
 
     @cached_property
     def priority(self) -> int | None:
-        parts = os.path.basename(self.path).split("-")
-        if len(parts) < 4:
+        if len(self._parts) < 4:
             return None
-        return int(parts[0][1:]) if parts[0].startswith("P") else None
+        return int(self._parts[0][1:]) if self._parts[0].startswith("P") else None
 
     def exists(self) -> bool:
         return os.path.isdir(self.path)
@@ -328,9 +343,10 @@ class Task:
 
 
 class Board:
-    def __init__(self, name: str, path: str):
+    def __init__(self, name: str, path: str, model: str | None = None):
         self.name = name
         self.path = path
+        self.model = model
 
     def tasks(self) -> list[Task]:
         if not os.path.isdir(self.path):
@@ -355,8 +371,20 @@ class Telos:
             if path.exists()
             else deepcopy(CONFIG_DEFAULT)
         )
+        # configs written before agent became a dict hold just its name
+        if isinstance(self.config.get("agent"), str):
+            self.config["agent"] = {"name": self.config["agent"]}
+        agent_model = self.config["agent"].get("model")
+        boards = self.config.get("boards", {})
         self.board = SimpleNamespace(
-            **{name: Board(name, path) for name, path in STAGES.items()}
+            **{
+                name: Board(
+                    name,
+                    path,
+                    model=boards.get(name, {}).get("model") or agent_model,
+                )
+                for name, path in STAGES.items()
+            }
         )
         self.src = Repo(SRC_DIR)
 
@@ -368,13 +396,13 @@ class Telos:
             "src_dir": SRC_DIR,
             "spec_dir": SPEC_DIR,
             "skills_dir": SKILLS_DIR,
-            "board_ideas_dir": BOARD_IDEAS_DIR,
-            "board_prepare_dir": BOARD_PREPARE_DIR,
-            "board_backlog_dir": BOARD_BACKLOG_DIR,
-            "board_todo_dir": BOARD_TODO_DIR,
-            "board_inprogress_dir": BOARD_INPROGRESS_DIR,
-            "board_review_dir": BOARD_REVIEW_DIR,
-            "board_done_dir": BOARD_DONE_DIR,
+            "board_ideas_dir": STAGES["ideas"],
+            "board_prepare_dir": STAGES["prepare"],
+            "board_backlog_dir": STAGES["backlog"],
+            "board_todo_dir": STAGES["todo"],
+            "board_inprogress_dir": STAGES["inprogress"],
+            "board_review_dir": STAGES["review"],
+            "board_done_dir": STAGES["done"],
             "board_dir": BOARD_DIR,
             "priorities": PRIORITIES,
             "types": TYPES,
@@ -420,14 +448,17 @@ class Telos:
         *args: str,
         allowed_dirs: list[str] = None,
         interactive: bool = True,
+        model: str = None,
     ) -> int:
-        if (agent := self.config.get("agent")) not in KNOWN_AGENTS:
+        if (agent := self.config["agent"].get("name")) not in KNOWN_AGENTS:
             sys.exit(f"Unknown agent: {agent}")
         prompt = self.skill_prompt(name, *args)
-        cmd = ["claude"]
+        cmd = [agent]
         if not interactive or not sys.stdin.isatty():
             cmd += ["-p"]
         cmd += [prompt]
+        if model:
+            cmd += ["--model", model]
         # Bash is auto-allowed by the sandbox in .claude/settings.json
         if allowed_dirs:
             # absolute (`//path`): relative rules follow the agent's cwd, so
@@ -621,7 +652,7 @@ def cmd_init(args):
 
     telos = Telos()
     telos.config["src"] = {"repo": args.repo, "branch": args.branch}
-    telos.config["agent"] = agent
+    telos.config["agent"]["name"] = agent
     telos.init()
     telos.save()
 
@@ -658,10 +689,14 @@ def cmd_idea(args):
         words = rest
 
     if not words:
-        return telos.run_skill("telos-idea")
+        return telos.run_skill("telos-idea", model=ideas.model)
 
     return telos.run_skill(
-        "telos-idea", " ".join(words), allowed_dirs=[ideas.path], interactive=False
+        "telos-idea",
+        " ".join(words),
+        allowed_dirs=[ideas.path],
+        interactive=False,
+        model=ideas.model,
     )
 
 
@@ -670,14 +705,18 @@ def cmd_prepare(args):
     words = args.description or []
 
     if len(words) > 1:
-        return telos.run_skill("telos-prepare", " ".join(words))
+        return telos.run_skill(
+            "telos-prepare", " ".join(words), model=telos.board.prepare.model
+        )
 
     if len(words) == 1:
         get_task(telos.board.ideas, words[0])
-        return telos.run_skill("telos-prepare", words[0])
+        return telos.run_skill(
+            "telos-prepare", words[0], model=telos.board.prepare.model
+        )
 
     if slug := choose_task(telos.board.ideas, allow_none=True):
-        return telos.run_skill("telos-prepare", slug)
+        return telos.run_skill("telos-prepare", slug, model=telos.board.prepare.model)
 
     return 0
 
@@ -690,7 +729,7 @@ def cmd_backlog(args):
         sys.exit("No task selected")
 
     get_task(telos.board.prepare, slug)
-    return telos.run_skill("telos-backlog", slug)
+    return telos.run_skill("telos-backlog", slug, model=telos.board.backlog.model)
 
 
 def settle_steps(telos: "Telos") -> list[str]:
@@ -742,7 +781,7 @@ def cmd_todo(args):
         return 1
 
     if slug := choose_task(telos.board.backlog, args.slug):
-        return telos.run_skill("telos-todo", slug)
+        return telos.run_skill("telos-todo", slug, model=telos.board.todo.model)
 
     return 0
 
@@ -895,6 +934,7 @@ def run_task(telos: "Telos", board: Board, task: Task, interactive: bool) -> boo
         task.name,
         interactive=interactive,
         allowed_dirs=[task_dir],
+        model=board.model,
     )
     board, task = move_task(telos, task)
     if task.repo == SRC_DIR and board.name == telos.board.done.name:
@@ -1067,8 +1107,8 @@ def send_back_to_todo(task: Task, reason: str) -> None:
     # appended, so a second reject before the task is reworked keeps the first
     with open(os.path.join(task.path, REJECT_FILE), "a") as f:
         f.write(f"# Rejected at merge\n\n{reason}\n\n")
-    shutil.move(task.path, BOARD_TODO_DIR)
-    print(f"rejected {task.name}: moved back to {BOARD_TODO_DIR}")
+    shutil.move(task.path, STAGES["todo"])
+    print(f"rejected {task.name}: moved back to {STAGES['todo']}")
 
 
 COMMAND_SECTIONS = {
