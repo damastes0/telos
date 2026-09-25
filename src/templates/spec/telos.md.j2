@@ -99,3 +99,33 @@ in `{{ src_dir }}/` (`git merge --no-commit --no-ff`) and waits for your review:
 - `slug`: lowercase, words separated by `_`.
 
 Example: `P1-src-FEAT-user_login`
+## Project-specific step instructions
+
+You can customize the behavior of each telos step by adding optional add-on files to `spec/steps/`. These files are read and followed **after** the built-in instructions for each step, and are applied in order.
+
+| File | Step | Applied by |
+|---|---|---|
+| `spec/steps/idea.md` | Capture ideas | `telos idea` |
+| `spec/steps/prepare.md` | Prepare task description | `telos prepare` |
+| `spec/steps/backlog.md` | Create execution plan | `telos backlog` |
+| `spec/steps/todo.md` | Prepare for active work | `telos todo` |
+| `spec/steps/run.md` | Every run | `telos run` (all stages) |
+| `spec/steps/run_todo.md` | Move todo to inprogress | `telos run` on todo task |
+| `spec/steps/run_inprogress.md` | Do the work | `telos run` on inprogress task |
+| `spec/steps/run_review.md` | Review task | `telos run` on review task |
+
+For `telos run`, the order is: built-in instructions, then `run.md`, then the matching stage-specific file.
+
+**Important:** These files are optional. If a file doesn't exist, the step continues without it. Add-ons are **additive only** — they follow built-in instructions and never replace or skip them.
+
+`telos update` never creates, overwrites, or deletes anything in `spec/steps/` — you can safely edit these files and they will persist across updates.
+
+### Example
+
+To run `/ponytail:ponytail-review` on all `src` tasks during review, create `spec/steps/run_review.md` with:
+
+```
+If this is a `src` task, run `/ponytail:ponytail-review` on the diff after completing the normal review.
+```
+
+The next `telos run` on a `src` review task will run the ponytail review after the normal review steps.

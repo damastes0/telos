@@ -145,3 +145,16 @@ Do not push. Report whether you resolved the conflicts (and how) or gave up
 (and why), and stop.
 
 Report the transition you made (from → to) and stop.
+
+## Project-specific additions
+
+The following optional add-on files from `spec/steps/` are applied in order **after** the built-in instructions above:
+
+1. `spec/steps/run.md` — applied to every run, regardless of stage
+2. For todo tasks (→ inprogress): `spec/steps/run_todo.md`
+3. For inprogress tasks (the work, → review): `spec/steps/run_inprogress.md`
+4. For review tasks (review → done or back): `spec/steps/run_review.md`
+
+For example, if you are reviewing a task on the inprogress board, first follow all the **inprogress** instructions above, then read and follow `spec/steps/run.md` if it exists, then read and follow `spec/steps/run_inprogress.md` if it exists.
+
+These files are optional. If a file doesn't exist, continue without it. Project-specific add-ons follow built-in instructions and never replace or skip them.
