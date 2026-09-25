@@ -267,13 +267,16 @@ def test_task_src_refresh():
             assert task.refresh("develop")
             assert Path("task/base.txt").exists() and Path("task/work.txt").exists()
 
-            # conflicting change: the rebase is undone
+            # conflicting change: the rebase is left for the agent to resolve
             subprocess.run(["git", "-C", "task", "add", "."], check=True)
             Path("task/base.txt").write_text("mine\n")
             subprocess.run(["git", "-C", "task", "commit", "-q", "-am", "mine"], check=True)
             Path("src/base.txt").write_text("theirs\n")
             subprocess.run([*git, "commit", "-q", "-am", "theirs"], check=True)
             assert not task.refresh("develop")
+            assert task.rebasing()
+            subprocess.run(["git", "-C", "task", "rebase", "--abort"], check=True)
+            assert not task.rebasing()
             assert Path("task/base.txt").read_text() == "mine\n"
         finally:
             os.chdir(cwd)

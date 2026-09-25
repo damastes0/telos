@@ -13,11 +13,12 @@ transition per run.
 
 Two arguments, in order:
 
-1. `board` — one of `todo`, `inprogress`, `review`.
+1. `board` — one of `todo`, `inprogress`, `review`, or `rebase` (see
+   **rebase** below; it then takes a third argument, the base branch).
 2. `task` — the task directory name, `P<priority>-<repo>-<type>-<slug>`.
 
 The task lives at `board/<board>/<task>/`. If either argument is missing, the
-board is not one of the three above, or the directory does not exist, say so
+board is not one of the four above, or the directory does not exist, say so
 and stop. Never pick a different task yourself — `telos run` already chose it
 by priority and dependencies.
 
@@ -96,5 +97,35 @@ asks, does it follow `spec/rules.md`, do the checks/tests pass.
 
   Keep the directory name unchanged — no date, no renaming; dependencies
   refer to tasks by name.
+
+## rebase
+
+`telos run` rebased the task's `{{ src_dir }}` clone onto the latest base
+branch (the third argument) and hit conflicts. The rebase is left in progress
+in `<task dir>/{{ src_dir }}`; the task can be on any board
+(`ls -d {{ board_dir }}/*/<task>`) — do not move it.
+
+The base branch always wins: it is the current state of the project. Keep
+every change it brings and adapt the task's changes to it — re-apply what the
+task intends (per `description.md` and `implementation.md`) on top of the new
+code, never restore the task's older version of it. For example, a file the
+task deletes or moves but the base modified: carry the base's modifications
+into the task's new location, then delete the old file. During a rebase
+`HEAD`/"ours" is the base and "theirs" is the task's commit.
+
+Repeat until `git status` no longer reports a rebase in progress:
+
+1. Resolve every conflicted file, then `git add` / `git rm` it.
+2. `GIT_EDITOR=true git rebase --continue`.
+
+If git reports the autostash could not be applied, `git stash pop`, resolve
+its conflicts the same way, leave the result uncommitted and
+`git stash drop`. Then run the project's checks/tests and fix what the base
+changes broke in the task's code.
+
+If you cannot resolve it, run `git rebase --abort`, append a `## Blocked`
+section to `implementation.md` saying what conflicts and why, and stop.
+
+Do not push. Report the resolved conflicts and stop.
 
 Report the transition you made (from → to) and stop.
