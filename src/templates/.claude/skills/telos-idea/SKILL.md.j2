@@ -1,6 +1,6 @@
 ---
 name: telos-idea
-description: Capture a raw idea into the telos ideas board as {{ board_ideas_dir }}/<slug>/idea.md. Use when the user runs `telos idea`, says "capture this idea", "new idea", or dumps an idea they want written down without discussion.
+description: Capture a raw idea into the telos ideas board as {{ board_ideas_dir }}/<slug>/idea.md, or suggest your own project improvements as `telos_*` ideas. Use when the user runs `telos idea`, says "capture this idea", "new idea", "suggest ideas", or dumps an idea they want written down without discussion.
 ---
 
 # Capture an idea
@@ -41,6 +41,25 @@ Turn what the user just told you into a single idea file:
 - One idea in, one file out. Several distinct ideas in one input -> one
   directory/file each.
 
+## Your own ideas
+
+You are free to propose ideas of your own. Whenever you spot something that
+may be beneficial, new, inventive or simply worth considering for the project,
+write it down as an extra idea — alongside the user's idea, or on its own.
+
+- The slug of every idea you came up with yourself MUST start with `telos_`
+  (e.g. `telos_cache_board_scan`). User ideas never get this prefix.
+- Same file format as above; say in one sentence why it is worth considering.
+- Skip it if an existing idea already covers it — append to that one instead.
+- Mention each one you wrote in your report.
+
+## Suggest mode
+
+If the input is exactly `suggest`, the user wants your ideas only: read
+`spec/`, skim the project source and `{{ board_dir }}/`, then write 1-3 of the
+most valuable `telos_` ideas you can find. Prefer concrete, non-obvious ones
+over generic advice.
+
 ## Arguments
 
-Anything passed after the skill name is the user's input: an existing idea slug, or a fresh idea description. If empty, ask.
+Anything passed after the skill name is the user's input: an existing idea slug, a fresh idea description, or `suggest`. If empty, ask.

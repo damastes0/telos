@@ -1028,7 +1028,8 @@ def build_parser():
     p_idea.add_argument(
         "description",
         nargs="*",
-        help="`ls` lists ideas, `show [<slug>]` prints one; "
+        help="`ls` lists ideas, `show [<slug>]` prints one, "
+        "`suggest` lets the agent propose its own telos_* ideas; "
         "otherwise an idea description (if given, runs non-interactively)",
     )
     p_idea.set_defaults(func=cmd_idea)
