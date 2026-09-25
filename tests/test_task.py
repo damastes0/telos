@@ -68,13 +68,13 @@ class TestTask(InTempDir):
         assert not Path("board/todo/P1-src-FEAT-y/dependencies.md").exists()
         assert Path("board/todo/P1-src-FEAT-z/dependencies.md").read_text() == "P1-src-FEAT-y\n"
 
-    def test_src_is_settled(self):
+    def test_src_attention(self):
         os.environ.update(GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@t", GIT_COMMITTER_NAME="t", GIT_COMMITTER_EMAIL="t@t")
         git = ["git", "-C", "src"]
-        assert telos.Telos().src.is_settled("develop")  # no src repo yet
+        assert telos.Telos().src.attention("develop") == []  # no src repo yet
         subprocess.run(["git", "init", "-q", "-b", "develop", "src"], check=True)
         subprocess.run([*git, "commit", "-q", "--allow-empty", "-m", "init"], check=True)
-        assert telos.Telos().src.is_settled("develop")
+        assert telos.Telos().src.attention("develop") == []
 
         Path("src/dirty.txt").write_text("x\n")
         assert telos.Telos().src.attention("develop") == ["1 uncommitted change(s)"]
@@ -82,11 +82,11 @@ class TestTask(InTempDir):
         subprocess.run([*git, "add", "."], check=True)
         subprocess.run([*git, "commit", "-q", "-m", "x"], check=True)
         subprocess.run([*git, "checkout", "-q", "develop"], check=True)
-        assert not telos.Telos().src.is_settled("develop")  # unmerged task branch
+        # unmerged task branch
         assert telos.Telos().src.attention("develop") == ["branch P0-src-FEAT-x not merged into develop"]
 
         subprocess.run([*git, "merge", "-q", "P0-src-FEAT-x"], check=True)
-        assert telos.Telos().src.is_settled("develop")
+        assert telos.Telos().src.attention("develop") == []
 
     def test_task_src_refresh(self):
         os.environ.update(GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@t", GIT_COMMITTER_NAME="t", GIT_COMMITTER_EMAIL="t@t")

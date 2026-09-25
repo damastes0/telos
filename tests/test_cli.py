@@ -1,39 +1,16 @@
 import contextlib
 import io
-import os
-import pty
-import select
 import sys
-import time
 import unittest
+from unittest import mock
 
 from telos_loader import telos
 
 
-def _menu(keys, **kw):
-    """Drive select_menu(["a", "b", "c"]) over a pty and return the printed result."""
-    pid, fd = pty.fork()
-    if pid == 0:
-        print("RESULT", repr(telos.select_menu(["a", "b", "c"], "pick", **kw)), flush=True)
-        os._exit(0)
-    time.sleep(0.3)
-    for k in keys:
-        os.write(fd, k)
-        time.sleep(0.1)
-    out, deadline = b"", time.time() + 3
-    while time.time() < deadline:
-        if select.select([fd], [], [], 0.2)[0]:
-            try:
-                data = os.read(fd, 4096)
-            except OSError:
-                break
-            if not data:
-                break
-            out += data
-    os.kill(pid, 9)
-    os.waitpid(pid, 0)
-    line = [l for l in out.decode(errors="replace").splitlines() if "RESULT" in l]
-    return line[-1].split("RESULT ")[1].strip() if line else "HUNG"
+def _menu(answers, **kw):
+    """Run select_menu(["a", "b", "c"]) with `answers` typed at the prompt."""
+    with mock.patch("builtins.input", side_effect=answers), contextlib.redirect_stdout(io.StringIO()):
+        return telos.select_menu(["a", "b", "c"], "pick", **kw)
 
 
 class TestCli(unittest.TestCase):
@@ -43,12 +20,11 @@ class TestCli(unittest.TestCase):
         assert telos.Telos.skill_prompt("telos-prepare", "") == "/telos-prepare"
 
     def test_select_menu(self):
-        assert _menu([b"\r"]) == "'a'"
-        assert _menu([b"\x1b[B", b"\r"]) == "'b'"
-        assert _menu([b"\x1b[A", b"\r"]) == "'c'"
-        assert _menu([b"2"]) == "'b'"
-        assert _menu([b"\x1b"], allow_none=True) == "None"
-        assert _menu([b"q"], allow_none=True) == "None"
+        assert _menu([""]) == "a"
+        assert _menu(["2"]) == "b"
+        assert _menu(["3"]) == "c"
+        assert _menu(["4"], allow_none=True) is None
+        assert _menu(["4", "x", "2"]) == "b"  # invalid entries re-prompt
 
     def test_no_args_prints_help(self):
         buf = io.StringIO()

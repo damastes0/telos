@@ -341,6 +341,10 @@ class Telos:
             )
         return self.update()
 
+    @staticmethod
+    def skill_prompt(name: str, *args: str) -> str:
+        return " ".join([f"/{name}", *filter(None, args)])
+
     def run_skill(
         self,
         name: str,
@@ -349,7 +353,7 @@ class Telos:
         interactive: bool = True,
         model: str = None,
     ) -> int:
-        prompt = " ".join([f"/{name}", *filter(None, args)])
+        prompt = self.skill_prompt(name, *args)
         cmd = ["claude"]
         if not interactive or not sys.stdin.isatty():
             cmd += ["-p"]
