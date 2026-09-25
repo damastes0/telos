@@ -186,16 +186,19 @@ class Repo:
         status = self.git(
             "status", "--porcelain", capture_output=True, text=True, check=True
         )
-        unmerged = self.git(
-            "branch", "--no-merged", base, capture_output=True, text=True, check=True
-        )
         issues = []
         if changes := status.stdout.splitlines():
             issues.append(f"{len(changes)} uncommitted change(s)")
-        for line in unmerged.stdout.splitlines():
-            branch = line.strip().removeprefix("* ")
+        for branch in self.unmerged_branches(base):
             issues.append(f"branch {branch} not merged into {base}")
         return issues
+
+    def unmerged_branches(self, base: str) -> list[str]:
+        unmerged = self.git(
+            "branch", "--no-merged", base, capture_output=True, text=True, check=True
+        )
+        lines = unmerged.stdout.splitlines()
+        return [line.strip().removeprefix("* ") for line in lines]
 
     def is_settled(self, base: str) -> bool:
         return not self.attention(base)
@@ -632,21 +635,60 @@ def cmd_backlog(args):
     telos = Telos()
 
     slug = args.slug
-    if not slug and (slug := choose_task(telos.board.prepare)) is None:
+    if not slug and (slug := choose_task(telos.board.prepare, allow_none=True)) is None:
         sys.exit("No task selected")
 
     get_task(telos.board.prepare, slug)
     return telos.run_skill("telos-backlog", slug)
 
 
+def settle_steps(telos: "Telos") -> list[str]:
+    """What the user has to do before src/ is settled, one hint per issue."""
+    base = telos.config["src"]["branch"]
+    if telos.src.is_settled(base):
+        return []
+
+    steps = []
+    merging = merging_task(telos)
+    if merging:
+        steps.append(
+            f"{merging.name} is being merged in {SRC_DIR}/: run `telos accept` "
+            'or `telos reject "<reason>"`'
+        )
+    elif not telos.src.is_clean():
+        steps.append(f"commit or discard the uncommitted changes in {SRC_DIR}/")
+
+    b = telos.board
+    active = [b.todo, b.inprogress, b.review]
+    for branch in telos.src.unmerged_branches(base):
+        if merging and merging.name == branch:
+            continue
+        if b.done.task(branch):
+            steps.append(f"branch {branch}: run `telos done {branch}`")
+        elif any(board.task(branch) for board in active):
+            steps.append(
+                f"branch {branch}: task is still active, run `telos run` "
+                f"until it is done, then `telos done {branch}`"
+            )
+        else:
+            steps.append(
+                f"branch {branch}: no task on the board, merge it or delete it "
+                f"in {SRC_DIR}/ (git branch -D {branch})"
+            )
+    return steps
+
+
 def cmd_todo(args):
     telos = Telos()
 
-    if not telos.src.is_settled(telos.config["src"]["branch"]):
-        sys.exit(
+    if steps := settle_steps(telos):
+        print(
             "cannot add a new task to todo: first make sure all tasks are done, "
             "their branches are merged and the src repository status is clean"
         )
+        for step in steps:
+            print(f"  - {step}")
+        return 1
 
     if slug := choose_task(telos.board.backlog, args.slug):
         return telos.run_skill("telos-todo", slug)
@@ -656,7 +698,7 @@ def cmd_todo(args):
 
 def cmd_tree(args):
     b = Telos().board
-    boards = [b.done, b.review, b.inprogress, b.todo, b.backlog]
+    boards = [b.done, b.review, b.inprogress, b.todo, b.backlog, b.prepare]
     return print_dependency_tree(dependencies_tree(*boards))
 
 
