@@ -63,6 +63,8 @@ does not touch and Claude Code merges on top:
 
 ## Test
 
+From the repo root:
+
 ```bash
-python src/cli/test_telos.py
+python -m unittest discover -s tests
 ```
