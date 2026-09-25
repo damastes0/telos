@@ -108,6 +108,14 @@ class Repo:
                 return True
         return False
 
+    def unpushed(self) -> bool:
+        """Whether HEAD has commits that no remote branch has yet."""
+        out = self.git(
+            "rev-list", "-n1", "HEAD", "--not", "--remotes",
+            capture_output=True, text=True, check=True,
+        )
+        return bool(out.stdout.strip())
+
     def push(self, branch: str) -> None:
         if self.exists():
             # the agent may have rebuilt the task branch from the base
@@ -254,8 +262,10 @@ class Task:
         return Repo(os.path.join(self.path, SRC_DIR))
 
     def src_land(self) -> None:
-        """Commit the task's src/ work and push it as the task branch."""
-        if self.src.commit(self.name):
+        """Commit the task's src/ work and push it as the task branch - also
+        commits the agent made itself, though it is told not to."""
+        self.src.commit(self.name)
+        if self.src.exists() and self.src.unpushed():
             self.src.push(self.name)
 
 
@@ -883,8 +893,17 @@ def cmd_done(args):
         # the task branch was pushed to the remote, bring it into src/
         telos.src.git("fetch", "origin", f"{task.name}:{task.name}")
 
+    if merge and not telos.src.has_branch(task.name):
+        # the agent reported the work done but changed nothing in its clone
+        send_back_to_todo(
+            task,
+            "The task reached done without any change in its src clone: "
+            "nothing was committed. Implement it in `<task dir>/src`.",
+        )
+        return 1
+
     # only a task without its branch in src/ may be archived straight away
-    if not (merge and telos.src.has_branch(task.name)):
+    if not merge:
         archive_task(telos, task)
         return 0
 

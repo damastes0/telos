@@ -68,6 +68,33 @@ class TestTask(InTempDir):
         assert not Path("board/todo/P1-src-FEAT-y/dependencies.md").exists()
         assert Path("board/todo/P1-src-FEAT-z/dependencies.md").read_text() == "P1-src-FEAT-y\n"
 
+    def test_src_task_done_without_changes(self):
+        os.environ.update(GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@t", GIT_COMMITTER_NAME="t", GIT_COMMITTER_EMAIL="t@t")
+        subprocess.run(["git", "init", "-q", "-b", "develop", "src"], check=True)
+        subprocess.run(["git", "-C", "src", "commit", "-q", "--allow-empty", "-m", "init"], check=True)
+        t = telos.Telos()
+        t.config["src"] = {"repo": "", "branch": "develop"}
+        t.update()
+        name = "P0-src-FEAT-x"
+        Path("board/done", name).mkdir()
+        task = t.board.done.task(name)
+        task.src.clone("src", "develop", name)
+
+        # nothing changed in the clone: sent back to todo, not archived
+        assert telos.cmd_done(SimpleNamespace(task=name)) == 1
+        assert "without any change" in Path("board/todo", name, "reject.md").read_text()
+        assert Path("board/todo", name, "src").is_dir()
+
+        # a commit the agent made itself still lands
+        subprocess.run(["mv", f"board/todo/{name}", "board/done/"], check=True)
+        clone = Path("board/done", name, "src")
+        Path(clone, "feature.txt").write_text("done\n")
+        subprocess.run(["git", "-C", clone, "add", "."], check=True)
+        subprocess.run(["git", "-C", clone, "commit", "-q", "-m", "agent"], check=True)
+        assert telos.cmd_done(SimpleNamespace(task=name)) == 0
+        staged = subprocess.run(["git", "-C", "src", "diff", "--cached", "--name-only"], capture_output=True, text=True)
+        assert staged.stdout.split() == ["feature.txt"], staged.stdout
+
     def test_src_attention(self):
         os.environ.update(GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@t", GIT_COMMITTER_NAME="t", GIT_COMMITTER_EMAIL="t@t")
         git = ["git", "-C", "src"]
