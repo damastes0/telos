@@ -833,8 +833,16 @@ def rebase_task(
         if src.conflicted():
             print(f"restarting {task.name}: its changes conflict with {base}")
             src.git("rebase", "--abort", check=True)
+            # --force: the abort re-applies refresh()'s autostash, and the
+            # restart discards that uncommitted work anyway
             src.git(
-                "checkout", "--no-track", "-B", task.name, f"origin/{base}", check=True
+                "checkout",
+                "--force",
+                "--no-track",
+                "-B",
+                task.name,
+                f"origin/{base}",
+                check=True,
             )
             return
         src.git("-c", "core.editor=true", "rebase", "--continue")
