@@ -3,6 +3,7 @@
 import contextlib
 import importlib.machinery
 import io
+import json
 import importlib.util
 import os
 import pty
@@ -80,6 +81,22 @@ def _menu(keys, **kw):
     os.waitpid(pid, 0)
     line = [l for l in out.decode(errors="replace").splitlines() if "RESULT" in l]
     return line[-1].split("RESULT ")[1].strip() if line else "HUNG"
+
+
+def test_update_renders_sandbox_allow():
+    with tempfile.TemporaryDirectory() as d:
+        cwd = os.getcwd()
+        os.chdir(d)
+        try:
+            t = telos.Telos()
+            t.config["sandbox"] = {"allow": ["~/venv"]}
+            t.update()
+            settings = json.loads(Path(".claude/settings.json").read_text())
+            venv = os.path.expanduser("~/venv")
+            assert settings["sandbox"]["filesystem"]["allowRead"] == [venv]
+            assert settings["sandbox"]["filesystem"]["allowWrite"] == [venv]
+        finally:
+            os.chdir(cwd)
 
 
 def test_update_skips_seeded_task_that_moved():

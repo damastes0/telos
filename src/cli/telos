@@ -31,6 +31,8 @@ CONFIG_DEFAULT = {
         "branch": "develop",
     },
     "agent": None,
+    # dirs outside the project the agent's sandbox may read and write, e.g. a venv
+    "sandbox": {"allow": []},
 }
 
 BOARD_DIR = "board"
@@ -376,6 +378,10 @@ class Telos:
             "board_dir": BOARD_DIR,
             "priorities": PRIORITIES,
             "types": TYPES,
+            "sandbox_allow": [
+                os.path.expanduser(d)
+                for d in self.config.get("sandbox", {}).get("allow", [])
+            ],
         }
         # seeded board tasks are written once; never recreate one that moved on
         boards = [*vars(self.board).values(), Board("archive", BOARD_ARCHIVE_DONE_DIR)]

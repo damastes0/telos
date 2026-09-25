@@ -4,6 +4,8 @@
     "autoAllowBashIfSandboxed": true,
     "allowUnsandboxedCommands": false,
     "filesystem": {
+      "allowRead": {{ sandbox_allow | tojson }},
+      "allowWrite": {{ sandbox_allow | tojson }},
       "denyWrite": [
         "./{{ spec_dir }}",
         "./{{ src_dir }}",
