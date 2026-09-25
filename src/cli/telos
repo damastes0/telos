@@ -175,6 +175,15 @@ class Repo:
             return True
         return False
 
+    def refresh(self, branch: str) -> bool:
+        """Fetch origin and rebase the current branch onto the latest
+        `branch`; on a conflict the rebase is undone and False returned."""
+        self.git("fetch", "--prune", "origin", check=True)
+        if self.git("rebase", "--autostash", f"origin/{branch}").returncode:
+            self.git("rebase", "--abort")
+            return False
+        return True
+
     def has_branch(self, name: str) -> bool:
         return self.git("show-ref", "--quiet", f"refs/heads/{name}").returncode == 0
 
@@ -770,8 +779,19 @@ def run_task(telos: "Telos", board: Board, task: Task, interactive: bool) -> boo
             return False
 
     if task.repo == SRC_DIR:
+        base = branch or start_branch(telos, task) or telos.config["src"]["branch"]
+        if telos.config["src"]["repo"] and telos.src.is_clean():
+            # bring src/ up to date with the remote before branching off it
+            telos.src.git("pull", "--ff-only")
         # no remote configured: branch off the local src/ checkout
-        task.src.clone(SRC_DIR, branch or telos.config["src"]["branch"], task.name)
+        task.src.clone(SRC_DIR, base, task.name)
+        # an existing clone may be behind: a dependency was reworked or merged
+        if not task.src.refresh(base):
+            print(
+                f"skipping {task.name}: rebasing onto {base} conflicts, "
+                f"resolve it in {task.src.path} (git rebase origin/{base})"
+            )
+            return False
 
     # the task dir (with its src/ clone) in whichever board it moves to
     task_dir = os.path.join(BOARD_DIR, "*", task.name)
@@ -897,12 +917,37 @@ def cmd_reject(args):
         return 1
 
     telos.src.git("merge", "--abort", check=True)
+    send_back_to_todo(task, args.reason)
+
+    # tasks past todo that build on a rejected task would block the board
+    # (a dependency in an earlier board), so they are sent back as well
+    rejected = {task.name}
+    later_boards = [telos.board.inprogress, telos.board.review, telos.board.done]
+    found = True
+    while found:
+        found = False
+        for board in later_boards:
+            for other in board.tasks():
+                blockers = rejected.intersection(other.dependencies)
+                if not blockers:
+                    continue
+                reason = (
+                    f"Dependency {', '.join(sorted(blockers))} was rejected at merge. "
+                    "Revisit this task once it is fixed and done: rebuild on top "
+                    "of its new work."
+                )
+                send_back_to_todo(other, reason)
+                rejected.add(other.name)
+                found = True
+    return 0
+
+
+def send_back_to_todo(task: Task, reason: str) -> None:
     # appended, so a second reject before the task is reworked keeps the first
     with open(os.path.join(task.path, REJECT_FILE), "a") as f:
-        f.write(f"# Rejected at merge\n\n{args.reason}\n\n")
+        f.write(f"# Rejected at merge\n\n{reason}\n\n")
     shutil.move(task.path, BOARD_TODO_DIR)
     print(f"rejected {task.name}: moved back to {BOARD_TODO_DIR}")
-    return 0
 
 
 COMMAND_SECTIONS = {

@@ -195,7 +195,12 @@ def test_src_task_clone_and_land():
             # not archived while its branch is being merged
             assert Path("board/done", name).is_dir()
 
+            dependent = "P2-src-FEAT-w"
+            Path("board/done", dependent).mkdir()
+            Path("board/done", dependent, "dependencies.md").write_text(f"{name}\n")
             assert telos.cmd_reject(SimpleNamespace(reason="rename feature.txt")) == 0
+            assert name in Path("board/todo", dependent, "reject.md").read_text()
+            subprocess.run(["rm", "-r", f"board/todo/{dependent}"], check=True)
             assert subprocess.run(["git", "-C", "src", "rev-parse", "-q", "--verify", "MERGE_HEAD"]).returncode != 0
             assert "rename feature.txt" in Path("board/todo", name, "reject.md").read_text()
             assert Path("board/todo", name, "src", "feature.txt").exists()
@@ -243,7 +248,39 @@ def test_src_is_settled():
             os.chdir(cwd)
 
 
+def test_task_src_refresh():
+    with tempfile.TemporaryDirectory() as d:
+        cwd = os.getcwd()
+        os.chdir(d)
+        try:
+            os.environ.update(GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@t", GIT_COMMITTER_NAME="t", GIT_COMMITTER_EMAIL="t@t")
+            git = ["git", "-C", "src"]
+            subprocess.run(["git", "init", "-q", "-b", "develop", "src"], check=True)
+            subprocess.run([*git, "commit", "-q", "--allow-empty", "-m", "init"], check=True)
+            task = telos.Repo("task")
+            task.clone("src", "develop", "P0-src-FEAT-x")
+            Path("task/work.txt").write_text("wip\n")  # uncommitted work survives
+
+            Path("src/base.txt").write_text("new\n")
+            subprocess.run([*git, "add", "."], check=True)
+            subprocess.run([*git, "commit", "-q", "-m", "base moved"], check=True)
+            assert task.refresh("develop")
+            assert Path("task/base.txt").exists() and Path("task/work.txt").exists()
+
+            # conflicting change: the rebase is undone
+            subprocess.run(["git", "-C", "task", "add", "."], check=True)
+            Path("task/base.txt").write_text("mine\n")
+            subprocess.run(["git", "-C", "task", "commit", "-q", "-am", "mine"], check=True)
+            Path("src/base.txt").write_text("theirs\n")
+            subprocess.run([*git, "commit", "-q", "-am", "theirs"], check=True)
+            assert not task.refresh("develop")
+            assert Path("task/base.txt").read_text() == "mine\n"
+        finally:
+            os.chdir(cwd)
+
+
 if __name__ == "__main__":
+    test_task_src_refresh()
     test_src_is_settled()
     test_src_task_clone_and_land()
     test_skill_prompt()
