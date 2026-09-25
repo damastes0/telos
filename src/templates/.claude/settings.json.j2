@@ -1,0 +1,17 @@
+{
+  "sandbox": {
+    "enabled": true,
+    "autoAllowBashIfSandboxed": true,
+    "allowUnsandboxedCommands": false,
+    "filesystem": {
+      "denyWrite": [
+        "./{{ spec_dir }}",
+        "./{{ src_dir }}",
+        "./AGENTS.md",
+        "./.telos.yaml",
+        "./.gitignore",
+        "./.git"
+      ]
+    }
+  }
+}

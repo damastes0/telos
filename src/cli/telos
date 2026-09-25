@@ -342,16 +342,12 @@ class Telos:
             sys.exit(f"Unknown agent: {agent}")
         prompt = self.skill_prompt(name, *args)
         cmd = ["claude"]
-        headless = not interactive or not sys.stdin.isatty()
-        if headless:
+        if not interactive or not sys.stdin.isatty():
             cmd += ["-p"]
         cmd += [prompt]
-        allowed = [f"Edit({d}/**)" for d in allowed_dirs or []]
-        if headless:
-            # nobody is there to approve shell commands (mv, tests, git)
-            allowed.append("Bash")
-        if allowed:
-            cmd += ["--allowedTools", ",".join(allowed)]
+        # Bash is auto-allowed by the sandbox in .claude/settings.json
+        if allowed_dirs:
+            cmd += ["--allowedTools", ",".join(f"Edit({d}/**)" for d in allowed_dirs)]
         return subprocess.run(cmd, check=True).returncode
 
 
@@ -629,19 +625,19 @@ def cmd_run(args):
         return 0
     next_board, next_task = plan[0]
 
-    work_dir = "."
     if next_task.repo == SRC_DIR:
         src = telos.config["src"]
         # no remote configured: branch off the local src/ checkout
         next_task.src_checkout(SRC_DIR, src["branch"])
-        work_dir = next_task.src_path
 
+    # the task dir (with its src/ clone) in whichever board it moves to
+    task_dir = os.path.join(BOARD_DIR, "*", next_task.name)
     telos.run_skill(
         "telos-run",
         next_board.name,
         next_task.name,
         interactive=args.interactive,
-        allowed_dirs=[BOARD_DIR, work_dir],
+        allowed_dirs=[task_dir],
     )
     # the agent moved the task dir, so land it from where it ended up
     if next_task.repo == SRC_DIR and (done := telos.board.done.task(next_task.name)):
