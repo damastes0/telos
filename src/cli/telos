@@ -860,19 +860,20 @@ def run_task(telos: "Telos", board: Board, task: Task, interactive: bool) -> boo
         # an existing clone may be behind: a dependency was reworked or merged
         if not task.src.refresh(base):
             rebase_task(telos, task, base, interactive, task_dir)
-            # a restart may have moved the task back to inprogress
-            board = next(
-                b
-                for b in (telos.board.todo, telos.board.inprogress, telos.board.review)
-                if b.task(task.name)
-            )
-            task = board.task(task.name)
+            # a restart may send the task back to inprogress
+            board, task = move_task(telos, task)
             if not task.src.contains(f"origin/{base}"):
                 print(
                     f"skipping {task.name}: rebasing onto {base} failed, "
                     f"see ## Blocked in {task.path}/implementation.md"
                 )
                 return False
+
+    if board.name == telos.board.todo.name:
+        os.makedirs(telos.board.inprogress.path, exist_ok=True)
+        shutil.move(task.path, telos.board.inprogress.path)
+        board = telos.board.inprogress
+        task = board.task(task.name)
 
     telos.run_skill(
         "telos-run",
@@ -881,10 +882,32 @@ def run_task(telos: "Telos", board: Board, task: Task, interactive: bool) -> boo
         interactive=interactive,
         allowed_dirs=[task_dir],
     )
-    # the agent moved the task dir, so land it from where it ended up
-    if task.repo == SRC_DIR and (done := telos.board.done.task(task.name)):
-        done.src_land()
+    board, task = move_task(telos, task)
+    if task.repo == SRC_DIR and board.name == telos.board.done.name:
+        task.src_land()
     return True
+
+
+def move_task(telos: "Telos", task: Task) -> tuple[Board, Task]:
+    """Move the task to the board the agent wrote into its `next` file. The
+    agent cannot move it: its sandbox pins protected files (.git/config,
+    .claude/...) inside the task dir, so a rename there fails."""
+    board = next(b for b in vars(telos.board).values() if b.task(task.name))
+    task = board.task(task.name)
+    next_path = os.path.join(task.path, "next")
+    if not os.path.isfile(next_path):
+        return board, task
+    target_name = Path(next_path).read_text().strip()
+    os.remove(next_path)
+    target = getattr(telos.board, target_name, None)
+    if target is None or target_name not in ("inprogress", "review", "done"):
+        print(f"{task.name}: ignoring unknown next board {target_name!r}")
+        return board, task
+    if target is not board:
+        print(f"{task.name}: {board.name} -> {target.name}")
+        os.makedirs(target.path, exist_ok=True)
+        shutil.move(task.path, target.path)
+    return target, target.task(task.name)
 
 
 def cmd_run(args):

@@ -31,9 +31,11 @@ before doing anything. `repo` in the task name says where the work happens:
   never in the top-level `{{ src_dir }}`. Do not commit or push: telos commits
   and pushes the branch once the task lands in `{{ board_done_dir }}`.
 
-Move = one `mv <from>/<task> <to>/` shell command. Never copy files or
-recreate the directory; afterwards the task must exist in exactly one
-board (check `ls -d {{ board_dir }}/*/<task>`).
+Never move, copy or recreate the task directory yourself — your sandbox
+pins protected files inside it, so `mv` fails halfway. To move the task,
+write the target board name (`inprogress`, `review` or `done`) into
+`<task dir>/next`, e.g. `echo review > <task dir>/next`; telos moves it after
+you stop. No `next` file = the task stays where it is.
 
 Progress is the goal. Redoing work costs time, a stuck task costs more: the
 task's code is never precious, it can always be rebuilt from `description.md`
@@ -60,13 +62,9 @@ Also print the same summary as your final message.
 
 ## todo
 
-Move the task directory to:
-
-```
-{{ board_inprogress_dir }}/<task>/
-```
-
-Then continue with the **inprogress** steps below on the moved task.
+`telos run` moves todo tasks to `{{ board_inprogress_dir }}` before calling
+you, so you only get here from a chat. Continue with the **inprogress**
+steps below on the task where it is.
 
 ## inprogress
 
@@ -83,11 +81,7 @@ Then continue with the **inprogress** steps below on the moved task.
    present, rename it to `review_<n>.md`, where `<n>` is the number of
    `review_*.md` files already in the task directory (first one is
    `review_0.md`), so review history is kept. Do the same for `reject.md`:
-   rename it to `reject_<n>.md`. Then move the task directory to:
-
-   ```
-   {{ board_review_dir }}/<task>/
-   ```
+   rename it to `reject_<n>.md`. Then write `review` into `next`.
 
 ## review
 
@@ -105,27 +99,16 @@ asks, does it follow `spec/rules.md`, do the checks/tests pass.
   2. ...
   ```
 
-  Then move the task directory back to:
+  Then write `inprogress` into `next`.
 
-  ```
-  {{ board_inprogress_dir }}/<task>/
-  ```
-
-- **No issues** — move the task directory to:
-
-  ```
-  {{ board_done_dir }}/<task>/
-  ```
-
-  Keep the directory name unchanged — no date, no renaming; dependencies
-  refer to tasks by name.
+- **No issues** — write `done` into `next`.
 
 ## rebase
 
 `telos run` rebased the task's `{{ src_dir }}` clone onto the latest base
 branch (the third argument) and hit conflicts. The rebase is left in progress
 in `<task dir>/{{ src_dir }}`; the task can be on any board
-(`ls -d {{ board_dir }}/*/<task>`) — do not move it, except when giving up
+(`ls -d {{ board_dir }}/*/<task>`) — leave it there, except when giving up
 (below).
 
 The base branch always wins: it is the current state of the project. Keep
@@ -155,9 +138,8 @@ work and rebuilds its branch from the base. Before you stop:
    base branch, which conflicts made you give up, and that every step must
    be done again. Keep `review*.md` / `reject*.md` — their feedback still
    applies to the redo.
-2. If the task is in `{{ board_review_dir }}`, move it to
-   `{{ board_inprogress_dir }}/<task>/`: there will be nothing to review.
-   Leave it where it is on any other board.
+2. If the task is in `{{ board_review_dir }}`, write `inprogress` into
+   `next`: there will be nothing to review.
 
 Do not push. Report whether you resolved the conflicts (and how) or gave up
 (and why), and stop.
