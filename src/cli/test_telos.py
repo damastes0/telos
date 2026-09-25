@@ -170,8 +170,8 @@ def test_src_task_clone_and_land():
             name = "P0-src-FEAT-x"
             Path("board/todo", name).mkdir()
             task = t.board.todo.task(name)
-            task.src_checkout(t.config["src"]["repo"], t.config["src"]["branch"])
-            work_dir = task.src_path
+            task.src.clone(t.config["src"]["repo"], t.config["src"]["branch"], name)
+            work_dir = task.src.path
             branch = subprocess.run(["git", "-C", work_dir, "branch", "--show-current"], capture_output=True, text=True)
             assert branch.stdout.strip() == name
 
@@ -195,7 +195,34 @@ def test_src_task_clone_and_land():
             os.chdir(cwd)
 
 
+def test_src_is_settled():
+    with tempfile.TemporaryDirectory() as d:
+        cwd = os.getcwd()
+        os.chdir(d)
+        try:
+            os.environ.update(GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@t", GIT_COMMITTER_NAME="t", GIT_COMMITTER_EMAIL="t@t")
+            git = ["git", "-C", "src"]
+            assert telos.Telos().src.is_settled("develop")  # no src repo yet
+            subprocess.run(["git", "init", "-q", "-b", "develop", "src"], check=True)
+            subprocess.run([*git, "commit", "-q", "--allow-empty", "-m", "init"], check=True)
+            assert telos.Telos().src.is_settled("develop")
+
+            Path("src/dirty.txt").write_text("x\n")
+            assert not telos.Telos().src.is_settled("develop")
+            subprocess.run([*git, "checkout", "-q", "-b", "P0-src-FEAT-x"], check=True)
+            subprocess.run([*git, "add", "."], check=True)
+            subprocess.run([*git, "commit", "-q", "-m", "x"], check=True)
+            subprocess.run([*git, "checkout", "-q", "develop"], check=True)
+            assert not telos.Telos().src.is_settled("develop")  # unmerged task branch
+
+            subprocess.run([*git, "merge", "-q", "P0-src-FEAT-x"], check=True)
+            assert telos.Telos().src.is_settled("develop")
+        finally:
+            os.chdir(cwd)
+
+
 if __name__ == "__main__":
+    test_src_is_settled()
     test_src_task_clone_and_land()
     test_skill_prompt()
     test_update_writes_skills()

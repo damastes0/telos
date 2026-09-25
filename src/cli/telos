@@ -142,6 +142,59 @@ def select_menu(
     return chosen
 
 
+class Repo:
+    """A git working copy at `path`: the main src/ checkout or a task's clone."""
+
+    def __init__(self, path: str):
+        self.path = path
+
+    def exists(self) -> bool:
+        return os.path.isdir(self.path)
+
+    def git(self, *args: str, **kwargs) -> subprocess.CompletedProcess:
+        return subprocess.run(["git", "-C", self.path, *args], **kwargs)
+
+    def clone(self, repo: str, branch: str, new_branch: str) -> None:
+        """Clone `branch` of `repo` here and start `new_branch` from it."""
+        if not self.exists():
+            subprocess.run(["git", "clone", "-b", branch, repo, self.path], check=True)
+            self.git("checkout", "-b", new_branch, check=True)
+
+    def commit(self, message: str) -> bool:
+        if self.exists():
+            self.git("add", ".", check=True)
+            if self.git("diff", "--cached", "--quiet").returncode:
+                self.git("commit", "-m", message, check=True)
+                return True
+        return False
+
+    def push(self, branch: str) -> bool:
+        if self.exists():
+            self.git("push", "-u", "origin", branch, check=True)
+            return True
+        return False
+
+    def has_branch(self, name: str) -> bool:
+        return self.git("show-ref", "--quiet", f"refs/heads/{name}").returncode == 0
+
+    def is_settled(self, base: str) -> bool:
+        """True when there are no uncommitted changes and no branches unmerged
+        into `base` - leftovers of earlier tasks that still need finishing."""
+        if not os.path.isdir(os.path.join(self.path, ".git")):
+            return True
+        status = self.git(
+            "status", "--porcelain", capture_output=True, text=True, check=True
+        )
+        unmerged = self.git(
+            "branch", "--no-merged", base, capture_output=True, text=True, check=True
+        )
+        return not status.stdout.strip() and not unmerged.stdout.strip()
+
+    def remove(self) -> None:
+        if self.exists():
+            shutil.rmtree(self.path)
+
+
 class Task:
     def __init__(self, path: str):
         self.path = path
@@ -205,48 +258,14 @@ class Task:
         del self.dependencies
 
     @cached_property
-    def src_path(self) -> str:
-        return os.path.join(self.path, SRC_DIR)
-
-    @property
-    def src_exists(self) -> bool:
-        return os.path.isdir(self.src_path)
-
-    def src_checkout(self, repo: str, branch: str) -> None:
-        if not self.src_exists:
-            subprocess.run(
-                ["git", "clone", "-b", branch, repo, self.src_path], check=True
-            )
-            subprocess.run(
-                ["git", "-C", self.src_path, "checkout", "-b", self.name], check=True
-            )
-
-    def src_commit(self, message: str) -> bool:
-        if self.src_exists:
-            git = ["git", "-C", self.src_path]
-            subprocess.run([*git, "add", "."], check=True)
-            if subprocess.run([*git, "diff", "--cached", "--quiet"]).returncode:
-                subprocess.run([*git, "commit", "-m", message], check=True)
-                return True
-        return False
-
-    def src_push(self) -> bool:
-        if self.src_exists:
-            subprocess.run(
-                ["git", "-C", self.src_path, "push", "-u", "origin", self.name],
-                check=True,
-            )
-            return True
-        return False
+    def src(self) -> "Repo":
+        return Repo(os.path.join(self.path, SRC_DIR))
 
     def src_land(self) -> bool:
-        if self.src_commit(self.name):
-            return self.src_push()
+        """Commit the task's src/ work and push it as the task branch."""
+        if self.src.commit(self.name):
+            return self.src.push(self.name)
         return False
-
-    def src_remove(self) -> None:
-        if os.path.isdir(self.src_path):
-            shutil.rmtree(self.src_path)
 
 
 class Board:
@@ -280,6 +299,7 @@ class Telos:
         self.board = SimpleNamespace(
             **{name: Board(name, path) for name, path in STAGES.items()}
         )
+        self.src = Repo(SRC_DIR)
 
     def save(self):
         Path(CONFIG_PATH).write_text(yaml.safe_dump(self.config, indent=2))
@@ -589,6 +609,12 @@ def cmd_backlog(args):
 def cmd_todo(args):
     telos = Telos()
 
+    if not telos.src.is_settled(telos.config["src"]["branch"]):
+        sys.exit(
+            "cannot add a new task to todo: first make sure all tasks are done, "
+            "their branches are merged and the src repository status is clean"
+        )
+
     if slug := choose_task(telos.board.backlog, args.slug):
         return telos.run_skill("telos-todo", slug)
 
@@ -618,30 +644,67 @@ def cmd_next(args):
     return 0
 
 
+def start_branch(telos: "Telos", task: Task) -> str | None:
+    """The src branch a todo task starts from, or None while it must wait.
+    Every dependency has to be done, and at most one of them may have left
+    an unmerged branch in src/ - the task then builds on top of it."""
+    done = telos.board.done
+    if not all(done.task(dependency) for dependency in task.dependencies):
+        return None
+
+    branches = [d for d in task.dependencies if telos.src.has_branch(d)]
+    if len(branches) > 1:
+        return None
+    if branches:
+        return branches[0]
+    return telos.config["src"]["branch"]
+
+
+def run_task(telos: "Telos", board: Board, task: Task, interactive: bool) -> bool:
+    """Advance the task one stage; False when it had to be skipped."""
+    branch = None
+    if board.name == telos.board.todo.name:
+        branch = start_branch(telos, task)
+        if branch is None:
+            print(f"skipping {task.name}: waiting for its dependencies")
+            return False
+
+    if task.repo == SRC_DIR:
+        # no remote configured: branch off the local src/ checkout
+        task.src.clone(SRC_DIR, branch or telos.config["src"]["branch"], task.name)
+
+    # the task dir (with its src/ clone) in whichever board it moves to
+    task_dir = os.path.join(BOARD_DIR, "*", task.name)
+    telos.run_skill(
+        "telos-run",
+        board.name,
+        task.name,
+        interactive=interactive,
+        allowed_dirs=[task_dir],
+    )
+    # the agent moved the task dir, so land it from where it ended up
+    if task.repo == SRC_DIR and (done := telos.board.done.task(task.name)):
+        done.src_land()
+    return True
+
+
 def cmd_run(args):
     telos = Telos()
     if not (plan := build_plan(telos)):
         print("no tasks available for execution")
         return 0
-    next_board, next_task = plan[0]
 
-    if next_task.repo == SRC_DIR:
-        src = telos.config["src"]
-        # no remote configured: branch off the local src/ checkout
-        next_task.src_checkout(SRC_DIR, src["branch"])
+    ran_any = False
+    for board, task in plan:
+        if run_task(telos, board, task, args.interactive):
+            ran_any = True
 
-    # the task dir (with its src/ clone) in whichever board it moves to
-    task_dir = os.path.join(BOARD_DIR, "*", next_task.name)
-    telos.run_skill(
-        "telos-run",
-        next_board.name,
-        next_task.name,
-        interactive=args.interactive,
-        allowed_dirs=[task_dir],
-    )
-    # the agent moved the task dir, so land it from where it ended up
-    if next_task.repo == SRC_DIR and (done := telos.board.done.task(next_task.name)):
-        done.src_land()
+    if not ran_any:
+        print(
+            "all tasks were skipped: review the tasks in board/done and make "
+            "sure their branches are merged into the src repository"
+        )
+        return 1
 
     return 0
 
@@ -656,7 +719,7 @@ def cmd_done(args):
         return 0
 
     pushed = task.src_land()
-    task.src_remove()
+    task.src.remove()
 
     os.makedirs(BOARD_ARCHIVE_DONE_DIR, exist_ok=True)
     shutil.move(task.path, BOARD_ARCHIVE_DONE_DIR)
