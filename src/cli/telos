@@ -619,7 +619,7 @@ def cmd_prepare(args):
         return telos.run_skill("telos-prepare", " ".join(words))
 
     if len(words) == 1:
-        get_task(telos.board.prepare, words[0])
+        get_task(telos.board.ideas, words[0])
         return telos.run_skill("telos-prepare", words[0])
 
     if slug := choose_task(telos.board.ideas, allow_none=True):
