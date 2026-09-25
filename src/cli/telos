@@ -190,6 +190,13 @@ class Repo:
             for state in ("rebase-merge", "rebase-apply")
         )
 
+    def conflicted(self) -> bool:
+        """Whether files with unresolved merge conflicts are left."""
+        result = self.git(
+            "diff", "--name-only", "--diff-filter=U", capture_output=True, text=True
+        )
+        return bool(result.stdout.strip())
+
     def contains(self, ref: str) -> bool:
         """Whether the checked-out branch is built on top of `ref`."""
         return self.git("merge-base", "--is-ancestor", ref, "HEAD").returncode == 0
@@ -798,6 +805,39 @@ def start_branch(telos: "Telos", task: Task) -> str | None:
     return telos.config["src"]["branch"]
 
 
+def rebase_task(
+    telos: "Telos", task: Task, base: str, interactive: bool, task_dir: str
+) -> None:
+    """Finish the task's conflicted rebase onto `base`. Base code wins: the
+    agent adapts each conflicted commit and stages it, telos continues the
+    rebase (the agent's sandbox may not be allowed to). Conflicts the agent
+    left unresolved mean it gave up: the task starts over on the base."""
+    src = task.src
+    while src.rebasing():
+        telos.run_skill(
+            "telos-run",
+            "rebase",
+            task.name,
+            base,
+            interactive=interactive,
+            allowed_dirs=[task_dir],
+        )
+        if not src.rebasing():
+            return
+        if src.conflicted():
+            print(f"restarting {task.name}: its changes conflict with {base}")
+            src.git("rebase", "--abort", check=True)
+            src.git(
+                "checkout", "--no-track", "-B", task.name, f"origin/{base}", check=True
+            )
+            return
+        src.git("-c", "core.editor=true", "rebase", "--continue")
+        if src.rebasing() and not src.conflicted():
+            # stuck without conflicts (e.g. an empty commit): give up cleanly
+            src.git("rebase", "--abort")
+            return
+
+
 def run_task(telos: "Telos", board: Board, task: Task, interactive: bool) -> bool:
     """Advance the task one stage; False when it had to be skipped."""
     branch = None
@@ -819,15 +859,7 @@ def run_task(telos: "Telos", board: Board, task: Task, interactive: bool) -> boo
         task.src.clone(SRC_DIR, base, task.name)
         # an existing clone may be behind: a dependency was reworked or merged
         if not task.src.refresh(base):
-            # base code wins: the agent adapts the task's commits onto it
-            telos.run_skill(
-                "telos-run",
-                "rebase",
-                task.name,
-                base,
-                interactive=interactive,
-                allowed_dirs=[task_dir],
-            )
+            rebase_task(telos, task, base, interactive, task_dir)
             # a restart may have moved the task back to inprogress
             board = next(
                 b
@@ -835,8 +867,6 @@ def run_task(telos: "Telos", board: Board, task: Task, interactive: bool) -> boo
                 if b.task(task.name)
             )
             task = board.task(task.name)
-            if task.src.rebasing():
-                task.src.git("rebase", "--abort")
             if not task.src.contains(f"origin/{base}"):
                 print(
                     f"skipping {task.name}: rebasing onto {base} failed, "

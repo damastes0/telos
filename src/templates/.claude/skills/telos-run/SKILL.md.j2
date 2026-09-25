@@ -125,7 +125,7 @@ asks, does it follow `spec/rules.md`, do the checks/tests pass.
 `telos run` rebased the task's `{{ src_dir }}` clone onto the latest base
 branch (the third argument) and hit conflicts. The rebase is left in progress
 in `<task dir>/{{ src_dir }}`; the task can be on any board
-(`ls -d {{ board_dir }}/*/<task>`) — do not move it, except when restarting
+(`ls -d {{ board_dir }}/*/<task>`) — do not move it, except when giving up
 (below).
 
 The base branch always wins: it is the current state of the project. Keep
@@ -136,41 +136,30 @@ task deletes or moves but the base modified: carry the base's modifications
 into the task's new location, then delete the old file. During a rebase
 `HEAD`/"ours" is the base and "theirs" is the task's commit.
 
-Repeat until `git status` no longer reports a rebase in progress:
+You handle one conflicted commit per run; `telos run` continues the rebase
+and calls you again if the next commit conflicts too:
 
-1. Resolve every conflicted file, then `git add` / `git rm` it.
-2. `GIT_EDITOR=true git rebase --continue`.
+1. Resolve every conflicted file (`git diff --name-only --diff-filter=U`),
+   then `git add` / `git rm` it. Run the project's checks where you can.
+2. Do not run `git rebase --continue`, `--skip` or `--abort` — telos does.
 
-If git reports the autostash could not be applied, `git stash pop`, resolve
-its conflicts the same way, leave the result uncommitted and
-`git stash drop`. Then run the project's checks/tests and fix what the base
-changes broke in the task's code.
-
-### Restart when resolving is not worth it
+### Give up when resolving is not worth it
 
 If the conflicts are not easy to resolve — the base reshaped the code the
 task touches, the task's intent no longer maps cleanly onto it, or your
-resolution keeps failing the checks — drop the task's previous work and
-start the task over on the current base. Do not spend long defending old
-code:
+resolution keeps failing the checks — do not spend long defending old code.
+Leave the conflicted files unresolved; telos then drops the task's previous
+work and rebuilds its branch from the base. Before you stop:
 
-1. `git rebase --abort`
-2. `git checkout -B <task> origin/<base>` — the task branch now starts from
-   the base again; its earlier commits are gone (telos force-pushes the
-   branch when the task lands).
-3. Append a `## Restarted` section to `implementation.md`: the date, the
-   base branch, which conflicts made you restart, and that every step must be
-   done again. Keep `review*.md` / `reject*.md` — their feedback still applies
-   to the redo.
-4. If the task is in `{{ board_review_dir }}`, move it to
-   `{{ board_inprogress_dir }}/<task>/`: there is nothing to review yet.
+1. Append a `## Restarted` section to `implementation.md`: the date, the
+   base branch, which conflicts made you give up, and that every step must
+   be done again. Keep `review*.md` / `reject*.md` — their feedback still
+   applies to the redo.
+2. If the task is in `{{ board_review_dir }}`, move it to
+   `{{ board_inprogress_dir }}/<task>/`: there will be nothing to review.
    Leave it where it is on any other board.
 
-Only if even the restart fails (a git error, missing permission, ...) run
-`git rebase --abort` if a rebase is still in progress, write the **Blocked**
-section and stop. Never leave a rebase in progress.
-
-Do not push. Report whether you resolved the conflicts (and how) or
-restarted the task (and why), and stop.
+Do not push. Report whether you resolved the conflicts (and how) or gave up
+(and why), and stop.
 
 Report the transition you made (from → to) and stop.
