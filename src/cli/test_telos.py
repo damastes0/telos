@@ -208,12 +208,13 @@ def test_src_is_settled():
             assert telos.Telos().src.is_settled("develop")
 
             Path("src/dirty.txt").write_text("x\n")
-            assert not telos.Telos().src.is_settled("develop")
+            assert telos.Telos().src.attention("develop") == ["1 uncommitted change(s)"]
             subprocess.run([*git, "checkout", "-q", "-b", "P0-src-FEAT-x"], check=True)
             subprocess.run([*git, "add", "."], check=True)
             subprocess.run([*git, "commit", "-q", "-m", "x"], check=True)
             subprocess.run([*git, "checkout", "-q", "develop"], check=True)
             assert not telos.Telos().src.is_settled("develop")  # unmerged task branch
+            assert telos.Telos().src.attention("develop") == ["branch P0-src-FEAT-x not merged into develop"]
 
             subprocess.run([*git, "merge", "-q", "P0-src-FEAT-x"], check=True)
             assert telos.Telos().src.is_settled("develop")
