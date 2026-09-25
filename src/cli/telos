@@ -412,7 +412,10 @@ class Telos:
         cmd += [prompt]
         # Bash is auto-allowed by the sandbox in .claude/settings.json
         if allowed_dirs:
-            cmd += ["--allowedTools", ",".join(f"Edit({d}/**)" for d in allowed_dirs)]
+            # absolute (`//path`): relative rules follow the agent's cwd, so
+            # they stop matching once it cds into a task's src clone
+            rules = [f"Edit(/{os.path.abspath(d)}/**)" for d in allowed_dirs]
+            cmd += ["--allowedTools", ",".join(rules)]
         return subprocess.run(cmd, check=True).returncode
 
 
