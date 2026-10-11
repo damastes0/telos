@@ -16,7 +16,7 @@ class TestRun(InTempDir):
         calls = []
 
         def fake_run_skill(self, name, board, task, **kwargs):
-            calls.append(board)
+            calls.append((board, task))
             agent(board, task)
 
         with mock.patch.object(telos.Telos, "run_skill", fake_run_skill):
@@ -27,7 +27,7 @@ class TestRun(InTempDir):
         # the agent writes no `next`: the task stays put
         result, calls = self.run_with_agent(lambda board, task: None)
         assert result == 1
-        assert calls == ["inprogress"]
+        assert calls == [("inprogress", "P0-telos-DOC-example")]
 
     def test_review_ping_pong_is_capped(self):
         def bounce(board, task):
@@ -37,3 +37,14 @@ class TestRun(InTempDir):
         result, calls = self.run_with_agent(bounce)
         assert result == 1
         assert len(calls) == telos.MAX_TASK_RUNS
+
+    def test_blocked_task_is_skipped(self):
+        blocked = Path("board/todo/P0-telos-DOC-blocked")
+        blocked.mkdir(parents=True)
+        (blocked / "blocked.md").write_text("# Blocked: stuck\n")
+
+        result, calls = self.run_with_agent(lambda board, task: None)
+
+        assert result == 1
+        assert [task for _, task in calls] == ["P0-telos-DOC-example"]
+        assert (blocked / "blocked.md").exists()
