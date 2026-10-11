@@ -2,9 +2,11 @@ import contextlib
 import io
 import sys
 import unittest
+from pathlib import Path
+from types import SimpleNamespace
 from unittest import mock
 
-from telos_loader import telos
+from telos_loader import telos, InTempDir
 
 
 def _menu(answers, **kw):
@@ -41,3 +43,37 @@ class TestCli(unittest.TestCase):
         assert "usage: telos" in out
         for cmd in ("init", "update", "idea", "prepare", "backlog", "todo", "tree", "run"):
             assert cmd in out
+
+
+class TestPrepare(InTempDir):
+    def setUp(self):
+        super().setUp()
+        telos.Telos().update()
+
+    def prepare(self, words):
+        calls = []
+
+        def fake_run_skill(self, name, *args, **kwargs):
+            calls.append((name, *args))
+            return 0
+
+        out = io.StringIO()
+        with mock.patch.object(telos.Telos, "run_skill", fake_run_skill), contextlib.redirect_stdout(out):
+            telos.cmd_prepare(SimpleNamespace(description=words))
+        return calls, out.getvalue()
+
+    def test_prepare_fresh_one_word(self):
+        ideas = Path("board/ideas")
+        before = sorted(ideas.iterdir()) if ideas.exists() else []
+        calls, out = self.prepare(["caching"])
+        assert calls == [("telos-prepare", "caching")]
+        assert "new task from description" in out
+        assert (sorted(ideas.iterdir()) if ideas.exists() else []) == before
+
+    def test_prepare_existing_idea(self):
+        idea = Path("board/ideas/caching")
+        idea.mkdir(parents=True)
+        (idea / "idea.md").write_text("cache things")
+        calls, out = self.prepare(["caching"])
+        assert calls == [("telos-prepare", "caching")]
+        assert "preparing idea `caching`" in out

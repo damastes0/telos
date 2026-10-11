@@ -607,16 +607,13 @@ def cmd_prepare(args):
     telos = Telos()
     words = args.description or []
 
-    if len(words) > 1:
-        return telos.run_skill(
-            "telos-prepare", " ".join(words), model=telos.board.prepare.model
-        )
-
-    if len(words) == 1:
-        get_task(telos.board.ideas, words[0])
-        return telos.run_skill(
-            "telos-prepare", words[0], model=telos.board.prepare.model
-        )
+    if words:
+        text = " ".join(words)
+        if telos.board.ideas.task(text):
+            print(f"preparing idea `{text}`")
+        else:
+            print("new task from description")
+        return telos.run_skill("telos-prepare", text, model=telos.board.prepare.model)
 
     if slug := choose_task(telos.board.ideas, allow_none=True, default="None"):
         return telos.run_skill("telos-prepare", slug, model=telos.board.prepare.model)
