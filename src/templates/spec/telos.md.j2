@@ -73,7 +73,7 @@ If task is from:
 
 Stuck tasks:
 - `telos blocked` lists the tasks in todo, inprogress and review that have a `blocked.md`, with their "To unblock" line.
-- `telos unblock <task> ["<what is wrong>"]` runs the agent on that one task (it must be in todo, inprogress or review, and have a `blocked.md` or be given a reason). The agent finds the cause, fixes it and runs the checks; on success `blocked.md` is renamed to `blocked_<n>.md`, otherwise it is overwritten with what was found. The task never changes stage: the next `telos run` continues from there.
+- `telos unblock <task>` runs the agent on that one blocked task (it must be in todo, inprogress or review, and have a `blocked.md`). The agent finds the cause, fixes it and runs the checks; on success `blocked.md` is renamed to `blocked_<n>.md`, otherwise it is overwritten with what was found. The task never changes stage: the next `telos run` continues from there.
 
 `implementation.md` is never modified once the task is in todo. Agent notes live in separate files in the task directory:
 - `blocked.md` - written by the agent when it has to stop without finishing (stage, what failed, why, what was tried, how to unblock). It is overwritten on a new block and renamed to the next free `blocked_<n>.md` once the problem is resolved (by `telos run`, or by `telos unblock`). `ls {{ board_dir }}/*/*/blocked.md` lists the tasks that are stuck right now.

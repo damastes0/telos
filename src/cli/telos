@@ -954,11 +954,8 @@ def cmd_unblock(args):
     if not found:
         sys.exit(f"Task `{args.task}` is not in todo, inprogress or review")
     board, task = found[0]
-    if not args.reason and not os.path.isfile(os.path.join(task.path, BLOCKED_FILE)):
-        sys.exit(
-            f"Task `{task.name}` has no {BLOCKED_FILE}: say what is wrong, "
-            f'`telos unblock {task.name} "<what is wrong>"`'
-        )
+    if not os.path.isfile(os.path.join(task.path, BLOCKED_FILE)):
+        sys.exit(f"Task `{task.name}` is not blocked: it has no {BLOCKED_FILE}")
 
     if task.repo == SRC_DIR:
         base = start_branch(telos, task) or telos.config["src"]["branch"]
@@ -968,7 +965,6 @@ def cmd_unblock(args):
     telos.run_skill(
         "telos-unblock",
         task.name,
-        args.reason or "",
         interactive=args.interactive,
         allowed_dirs=[os.path.join(BOARD_DIR, "*", task.name)],
         model=board.model,
@@ -1109,8 +1105,8 @@ def send_back_to_todo(task: Task, reason: str) -> None:
 COMMAND_SECTIONS = {
     "setup": ["init", "update"],
     "board": ["idea", "prepare", "backlog", "todo"],
-    "implementation": ["run", "blocked", "unblock"],
-    "status": ["tree", "plan", "next", "status"],
+    "implementation": ["run", "unblock"],
+    "status": ["tree", "plan", "next", "status", "blocked"],
     "finishing": ["done", "accept", "reject"],
 }
 
@@ -1234,10 +1230,7 @@ def build_parser():
     p_unblock = sub.add_parser(
         "unblock", help="run the agent on one blocked task to diagnose and fix it"
     )
-    p_unblock.add_argument("task", help="a task in todo, inprogress or review")
-    p_unblock.add_argument(
-        "reason", nargs="?", help="what is wrong (default: read the task's blocked.md)"
-    )
+    p_unblock.add_argument("task", help="a blocked task in todo, inprogress or review")
     p_unblock.add_argument(
         "-i",
         "--interactive",

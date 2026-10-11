@@ -11,16 +11,15 @@ You handle exactly one task per run and never change its stage.
 
 ## Arguments
 
-1. `task` — the task directory name, `P<priority>-<repo>-<type>-<slug>`.
-2. Everything after it is the user's reason: what they think is wrong. It
-   may be empty, then `blocked.md` is the only description of the problem.
+One argument: `task` — the task directory name,
+`P<priority>-<repo>-<type>-<slug>`. `blocked.md` describes the problem.
 
 The task lives at `{{ board_dir }}/<board>/<task>/` with `<board>` one of
 `todo`, `inprogress` or `review` (`ls -d {{ board_dir }}/*/<task>`). If the
 directory does not exist, say so and stop.
 
 Read `description.md`, `implementation.md`, `dependencies.md` (if present),
-`blocked.md` (if present) and the reason before doing anything. `repo` in the
+`blocked.md` before doing anything. `repo` in the
 task name says where the work happens:
 
 - `telos` — this repo, edit it in place.
@@ -42,10 +41,9 @@ files inside it, so `mv` fails halfway.
 
 ## Result
 
-- **Fixed** — if `blocked.md` exists, rename it to `blocked_<n>.md`, where
-  `<n>` is the number of `blocked_*.md` files already in the task directory
-  (first one is `blocked_0.md`). With no `blocked.md` (reason only), write
-  nothing.
+- **Fixed** — rename `blocked.md` to `blocked_<n>.md`, where `<n>` is the
+  number of `blocked_*.md` files already in the task directory (first one is
+  `blocked_0.md`).
 - **Not fixed** — overwrite `<task dir>/blocked.md` with what you found:
 
   ```markdown
