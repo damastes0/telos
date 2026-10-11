@@ -43,11 +43,12 @@ and `implementation.md`. Stop only when no way forward is left.
 
 ### Blocked
 
-When you have to stop without finishing, append a `## Blocked` section to
-`implementation.md` so a human can pick it up without re-running you:
+When you have to stop without finishing, write `<task dir>/blocked.md`
+(overwrite it if it exists) so a human can pick it up without re-running you.
+`implementation.md` is never modified:
 
 ```markdown
-## Blocked
+# Blocked: <short title>
 
 - **Stage:** <todo | inprogress | review | rebase onto <base>>
 - **What failed:** <the exact command or step, and its error output (trimmed)>
@@ -60,6 +61,11 @@ When you have to stop without finishing, append a `## Blocked` section to
 
 Also print the same summary as your final message.
 
+At the start of every run, if `blocked.md` exists, read it first as context.
+Once you are past the problem, rename it to `blocked_<n>.md`, where `<n>` is
+the number of `blocked_*.md` files already in the task directory (first one is
+`blocked_0.md`).
+
 ## todo
 
 `telos run` moves todo tasks to `{{ board_inprogress_dir }}` before calling
@@ -71,17 +77,22 @@ steps below on the task where it is.
 1. If `review.md` exists, it is feedback from a previous review: address
    every point in it first. If `reject.md` exists, the user rejected the
    task's merge into src: treat it as the guide for what to fix and address
-   it first. The `{{ src_dir }}` clone still holds the earlier work on branch
-   `<task>`, so build on it.
+   it first. If `restarted.md` exists, the branch was rebuilt from the base:
+   redo every step, working through `implementation.md` from the top, and
+   treat any `review.md` / `reject.md` as extra points to address. The
+   `{{ src_dir }}` clone still holds the earlier work on branch `<task>`
+   (unless `restarted.md` exists), so build on it.
 2. Otherwise work through `implementation.md` step by step. Follow
    `spec/rules.md`. Run the project's checks/tests where they exist.
 3. If you get stuck on a step you cannot resolve, leave the task in
-   `{{ board_inprogress_dir }}`, write the **Blocked** section and stop.
+   `{{ board_inprogress_dir }}`, write `blocked.md` and stop.
 4. When every step (and every review point) is done: if `review.md` is
    present, rename it to `review_<n>.md`, where `<n>` is the number of
    `review_*.md` files already in the task directory (first one is
-   `review_0.md`), so review history is kept. Do the same for `reject.md`:
-   rename it to `reject_<n>.md`. Then write `review` into `next`.
+   `review_0.md`), so review history is kept. Do the same for `reject.md`
+   (`reject_<n>.md`), `restarted.md` (`restarted_<n>.md`) and `blocked.md`
+   (`blocked_<n>.md`), counting each prefix separately. Then write `review`
+   into `next`.
 
 ## review
 
@@ -134,10 +145,10 @@ resolution keeps failing the checks — do not spend long defending old code.
 Leave the conflicted files unresolved; telos then drops the task's previous
 work and rebuilds its branch from the base. Before you stop:
 
-1. Append a `## Restarted` section to `implementation.md`: the date, the
-   base branch, which conflicts made you give up, and that every step must
-   be done again. Keep `review*.md` / `reject*.md` — their feedback still
-   applies to the redo.
+1. Write `<task dir>/restarted.md`: the date, the base branch, which
+   conflicts made you give up, and that every step must be done again.
+   A restart is not a block: do not write `blocked.md`. Keep
+   `review*.md` / `reject*.md` — their feedback still applies to the redo.
 2. If the task is in `{{ board_review_dir }}`, write `inprogress` into
    `next`: there will be nothing to review.
 

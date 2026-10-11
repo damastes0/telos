@@ -71,6 +71,10 @@ If task is from:
 - inprogress phase - if all implementation steps are completed successfully, the task is moved to the review stage to `{{ board_review_dir }}/P<priority>-<repo>-<type>-<slug>/`.
 - todo phase - task is selected for execution and moved to the inprogress stage to `{{ board_inprogress_dir }}/P<priority>-<repo>-<type>-<slug>/`.
 
+`implementation.md` is never modified once the task is in todo. Agent notes live in separate files in the task directory:
+- `blocked.md` - written by the agent when it has to stop without finishing (stage, what failed, why, what was tried, how to unblock). It is overwritten on a new block and renamed to the next free `blocked_<n>.md` once the problem is resolved. `ls {{ board_dir }}/*/*/blocked.md` lists the tasks that are stuck right now.
+- `restarted.md` - written when a rebase is given up and the branch is rebuilt from the base. It means every step must be redone, and is renamed to the next free `restarted_<n>.md` when the work is done. A restart is not a block.
+
 ### Done -> Archive
 `telos done [<task>]` finishes a done task. A task without a branch named `<task>`
 in `{{ src_dir }}/` is archived right away: its `src` clone is removed, it moves to
