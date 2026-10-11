@@ -63,8 +63,12 @@ TYPES = {
     "DOC": "documentation",
 }
 
+
 def select_menu(
-    options: list[str], prompt: str = "Choose one", allow_none: bool = False
+    options: list[str],
+    prompt: str = "Choose one",
+    allow_none: bool = False,
+    default: str | None = None,
 ) -> str | None:
     """Numbered pick from `options`; with allow_none the last entry is None."""
     if not options:
@@ -73,13 +77,15 @@ def select_menu(
         return options[0]
 
     labels = options + (["None"] if allow_none else [])
+    # `default` is an option name, or "None" for the None entry (needs allow_none)
+    default_idx = labels.index(default) + 1 if default in labels else 1
     print(prompt)
     for i, name in enumerate(labels, 1):
         print(f"  {i}. {name}")
     while True:
-        choice = input(f"[1-{len(labels)}] (default 1): ").strip()
+        choice = input(f"[1-{len(labels)}] (default {default_idx}): ").strip()
         if not choice:
-            choice = "1"
+            choice = str(default_idx)
         if choice.isdigit() and 1 <= int(choice) <= len(labels):
             idx = int(choice) - 1
             return None if allow_none and idx == len(options) else options[idx]
@@ -115,8 +121,14 @@ class Repo:
     def unpushed(self) -> bool:
         """Whether HEAD has commits that no remote branch has yet."""
         out = self.git(
-            "rev-list", "-n1", "HEAD", "--not", "--remotes",
-            capture_output=True, text=True, check=True,
+            "rev-list",
+            "-n1",
+            "HEAD",
+            "--not",
+            "--remotes",
+            capture_output=True,
+            text=True,
+            check=True,
         )
         return bool(out.stdout.strip())
 
@@ -516,10 +528,11 @@ def choose_task(
     *,
     prompt: str = "Choose a task",
     allow_none: bool = False,
+    default: str | None = None,
 ) -> str | None:
     slugs = [task.name for task in board.tasks()]
     if slug is None:
-        return select_menu(slugs, prompt, allow_none=allow_none)
+        return select_menu(slugs, prompt, allow_none=allow_none, default=default)
     return slug if slug in slugs else None
 
 
@@ -550,8 +563,7 @@ def cmd_init(args):
     telos.init()
     telos.save()
 
-    print(f"telos initialized({CONFIG_PATH})")
-    print("run 'telos run' to describe your project")
+    telos.run_skill("telos-init")
 
 
 def cmd_update(args):
@@ -606,10 +618,15 @@ def cmd_prepare(args):
             "telos-prepare", words[0], model=telos.board.prepare.model
         )
 
-    if slug := choose_task(telos.board.ideas, allow_none=True):
+    if slug := choose_task(telos.board.ideas, allow_none=True, default="None"):
         return telos.run_skill("telos-prepare", slug, model=telos.board.prepare.model)
 
-    return 0
+    description = input("Describe the idea to prepare (empty to cancel): ").strip()
+    if not description:
+        return 0
+    return telos.run_skill(
+        "telos-prepare", description, model=telos.board.prepare.model
+    )
 
 
 def cmd_backlog(args):

@@ -24,6 +24,8 @@ class TestCli(unittest.TestCase):
         assert _menu(["2"]) == "b"
         assert _menu(["3"]) == "c"
         assert _menu(["4"], allow_none=True) is None
+        assert _menu([""], allow_none=True, default="None") is None
+        assert _menu([""], default="b") == "b"
         assert _menu(["4", "x", "2"]) == "b"  # invalid entries re-prompt
 
     def test_no_args_prints_help(self):

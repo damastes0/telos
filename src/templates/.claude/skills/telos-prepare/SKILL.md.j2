@@ -1,6 +1,6 @@
 ---
 name: telos-prepare
-description: Prepare a telos idea until it is sharp, write its description.md and promote it to {{ board_prepare_dir }}. Use when the user runs `telos prepare`, or asks to refine, challenge or promote an existing idea.
+description: Prepare a telos idea until it is sharp, write its description.md and promote it to {{ board_prepare_dir }}.
 ---
 
 # Prepare the idea
@@ -90,7 +90,15 @@ Report the path you wrote and stop.
 
 ## Arguments
 
-Anything passed after the skill name is the user's input: an existing idea slug, or a fresh idea description. If empty, ask.
+Anything passed after the skill name is the user's input.
+
+- If it exactly matches a directory name in `{{ board_ideas_dir }}/`, it is an
+  existing idea slug: prepare that idea.
+- Otherwise it is a **fresh idea description**. Never guess a similar existing
+  idea and never ask whether it means one. Pick a `<slug>` (lowercase, words
+  separated by `_`, 2-4 words), create `{{ board_ideas_dir }}/<slug>/idea.md`
+  from the description, and prepare that.
+- If empty, ask the user to describe the idea.
 
 ## Project-specific additions
 

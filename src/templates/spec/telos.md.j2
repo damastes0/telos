@@ -1,7 +1,6 @@
 # Telos
 
-Telos runs Claude Code through a kanban-style board of tasks.
-This file is your orientation: read it before touching the board.
+Telos guides ideas generation and task management through a kanban-style board of tasks.
 
 ## Layout
 
@@ -33,13 +32,13 @@ Ideas for the project improvements are generated and collected.
 `telos idea suggest` - the agent proposes its own project improvements. The agent is also free to add
 its own ideas whenever it spots something worth considering; their slugs always start with `telos_`.
 
-### Ideas -> Preparation
+### Preparation
 Prepare the task description file with detailed instructions for the agent.
 `telos prepare` - analyzes the user input, and creates `{{ board_ideas_dir }}/<slug>/description.md`
 If the user agrees with the description, it is moved to the preparation stage to `{{ board_prepare_dir }}/<type>-<slug>/description.md`,
 type being one of the predefined task types and determined based on the nature of the task.
 
-### Preparation -> Backlog
+### Backlog
 Create an execution plan for the task. Split into subtasks, determine dependencies, and tasks are prioritized.
 `telos backlog <type>-<slug>`
 creates `{{ board_prepare_dir }}/<type>-<slug>/plan.md` with the execution plan for the task.
@@ -50,13 +49,13 @@ Each directory contains the following files:
 - `dependencies.md` — lists the task's dependencies, one per line. Present
   only when the task has dependencies; omitted otherwise.
 
-### Backlog -> Todo
+### Todo
 Tasks in this phase are prepared for active work. An execution plan for the task is created and the task is prepared for active work.
 `telos todo P<priority>-<repo>-<type>-<slug>` creates `{{ board_backlog_dir }}/P<priority>-<repo>-<type>-<slug>/implementation.md`` with implementation steps for agent.
 If task has dependencies, they are also analyzed and for each one of them `implementation.md` is created under the corresponding directory in `{{ board_backlog_dir }}/P<priority>-<repo>-<type>-<slug>/`.
 If user accepts the implementation plan, the task is moved to the todo stage to `{{ board_todo_dir }}/P<priority>-<repo>-<type>-<slug>/`.
 
-### Todo -> Inprogress -> Review -> Done
+### Inprogress -> Review -> Done
 Tasks in this phase are actively worked on by the agent. Task are chosen automatically based on priority and dependencies and based on the phase they are in.
 `telos run` is used to move tasks through the stages from todo to inprogress, and eventually to review and done. It keeps going until every active task is done, or until all remaining tasks are skipped.
 Tasks are selected for execution as follows:
@@ -99,33 +98,3 @@ in `{{ src_dir }}/` (`git merge --no-commit --no-ff`) and waits for your review:
 - `slug`: lowercase, words separated by `_`.
 
 Example: `P1-src-FEAT-user_login`
-## Project-specific step instructions
-
-You can customize the behavior of each telos step by adding optional add-on files to `spec/steps/`. These files are read and followed **after** the built-in instructions for each step, and are applied in order.
-
-| File | Step | Applied by |
-|---|---|---|
-| `spec/steps/idea.md` | Capture ideas | `telos idea` |
-| `spec/steps/prepare.md` | Prepare task description | `telos prepare` |
-| `spec/steps/backlog.md` | Create execution plan | `telos backlog` |
-| `spec/steps/todo.md` | Prepare for active work | `telos todo` |
-| `spec/steps/run.md` | Every run | `telos run` (all stages) |
-| `spec/steps/run_todo.md` | Move todo to inprogress | `telos run` on todo task |
-| `spec/steps/run_inprogress.md` | Do the work | `telos run` on inprogress task |
-| `spec/steps/run_review.md` | Review task | `telos run` on review task |
-
-For `telos run`, the order is: built-in instructions, then `run.md`, then the matching stage-specific file.
-
-**Important:** These files are optional. If a file doesn't exist, the step continues without it. Add-ons are **additive only** — they follow built-in instructions and never replace or skip them.
-
-`telos update` never creates, overwrites, or deletes anything in `spec/steps/` — you can safely edit these files and they will persist across updates.
-
-### Example
-
-To run `/ponytail:ponytail-review` on all `src` tasks during review, create `spec/steps/run_review.md` with:
-
-```
-If this is a `src` task, run `/ponytail:ponytail-review` on the diff after completing the normal review.
-```
-
-The next `telos run` on a `src` review task will run the ponytail review after the normal review steps.

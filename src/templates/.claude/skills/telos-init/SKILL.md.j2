@@ -1,3 +1,8 @@
+---
+name: telos-init
+description: Initialize a telos project by interviewing the user with an expert panel, then write {{ spec_dir }}/north_star.md, {{ spec_dir }}/architecture.md, {{ spec_dir }}/rules.md and seed the backlog. Use when the user runs `telos init`, or asks to initialize, define, or bootstrap the project spec.
+---
+
 # Project init — define the project with an expert panel
 
 Analyze code in `{{ src_dir }}`
@@ -7,9 +12,9 @@ interview** that turns that idea into three documents the whole project hangs on
 
 | File | Audience | Answers |
 |---|---|---|
-| `spec/north_star.md` | a business person pitching this to others | what it is, who it is for, why it wins, what "done" looks like |
-| `spec/architecture.md` | engineers joining the project | shape of the system, main parts, data, key technical decisions |
-| `spec/rules.md` | everyone (humans and agents) | how we work, what is always/never allowed |
+| `{{ spec_dir }}/north_star.md` | a business person pitching this to others | what it is, who it is for, why it wins, what "done" looks like |
+| `{{ spec_dir }}/architecture.md` | engineers joining the project | shape of the system, main parts, data, key technical decisions |
+| `{{ spec_dir }}/rules.md` | everyone (humans and agents) | how we work, what is always/never allowed |
 
 ## How to run it
 
@@ -89,8 +94,10 @@ Numbered, imperative, testable. Group as: **Always / Never / Conventions**. Ever
 must be checkable by a reviewer without asking the author. No rule without a reason.
 
 ## Create backlog tasks
-Add tasks to the backlog. Tasks to be done as a next step to quickly move the project forward.
-Task suggestions examples:
+
+Add tasks to `{{ board_backlog_dir }}/`. Tasks to be done as a next step to quickly
+move the project forward. Suggestions:
+
 - create project structure
 - create project initialization tasks
 - create project testing tasks
