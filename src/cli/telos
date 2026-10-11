@@ -135,9 +135,8 @@ class Repo:
         return bool(out.stdout.strip())
 
     def push(self, branch: str) -> None:
-        if self.exists():
-            # the agent may have rebuilt the task branch from the base
-            self.git("push", "--force-with-lease", "-u", "origin", branch, check=True)
+        # the agent may have rebuilt the task branch from the base
+        self.git("push", "--force-with-lease", "-u", "origin", branch, check=True)
 
     def refresh(self, branch: str) -> bool:
         """Fetch origin and rebase the current branch onto the latest
@@ -165,7 +164,7 @@ class Repo:
         return self.git("merge-base", "--is-ancestor", ref, "HEAD").returncode == 0
 
     def has_branch(self, name: str) -> bool:
-        return self.git("show-ref", "--quiet", f"refs/heads/{name}").returncode == 0
+        return self.rev(f"refs/heads/{name}") is not None
 
     def attention(self, base: str) -> list[str]:
         """Uncommitted changes and branches unmerged into `base` - leftovers
@@ -184,10 +183,15 @@ class Repo:
 
     def unmerged_branches(self, base: str) -> list[str]:
         unmerged = self.git(
-            "branch", "--no-merged", base, capture_output=True, text=True, check=True
+            "branch",
+            "--no-merged",
+            base,
+            "--format=%(refname:short)",
+            capture_output=True,
+            text=True,
+            check=True,
         )
-        lines = unmerged.stdout.splitlines()
-        return [line.strip().removeprefix("* ") for line in lines]
+        return unmerged.stdout.split()
 
     def is_clean(self) -> bool:
         status = self.git(
@@ -201,12 +205,6 @@ class Repo:
         )
         return result.stdout.strip() if result.returncode == 0 else None
 
-    def merge_for_review(self, base: str, branch: str) -> None:
-        """Merge `branch` into `base` but stop before the merge commit, so the
-        result can be reviewed and then accepted or rejected."""
-        self.git("checkout", base, check=True)
-        self.git("merge", "--no-commit", "--no-ff", branch)
-
     def remove(self) -> None:
         if self.exists():
             shutil.rmtree(self.path)
@@ -219,10 +217,6 @@ class Task:
     @cached_property
     def _parts(self) -> tuple[str, ...]:
         return tuple(os.path.basename(self.path).split("-"))
-
-    @cached_property
-    def slug(self) -> str:
-        return self._parts[-1]
 
     @cached_property
     def type(self) -> str | None:
@@ -301,9 +295,7 @@ class Board:
         )
         return [task for task in tasks if task.exists()]
 
-    def task(self, slug: str | None) -> Task | None:
-        if not slug:
-            return None
+    def task(self, slug: str) -> Task | None:
         task = Task(os.path.join(self.path, slug))
         return task if task.exists() else None
 
@@ -360,14 +352,6 @@ class Telos:
             Path(path).mkdir(parents=True, exist_ok=True)
             Path(path, ".gitkeep").touch()
         return 0
-
-    def init(self) -> int:
-        if repo := self.config["src"]["repo"]:
-            subprocess.run(
-                ["git", "clone", "-b", self.config["src"]["branch"], repo, SRC_DIR],
-                check=True,
-            )
-        return self.update()
 
     @staticmethod
     def skill_prompt(name: str, *args: str) -> str:
@@ -446,21 +430,6 @@ def dependencies_tree(*boards: Board) -> dict[str, dict[str, dict[str, str]]]:
     return tree
 
 
-def execution_order(active_boards: list[Board], board: Board, task: Task) -> tuple:
-    """Sort key for ready tasks, each part more important than the next:
-    1. board: review, inprogress, todo
-    2. repo: telos, other repos, src
-    3. priority: P0 first
-    4. type: order of TYPES
-    Tasks with a missing or unknown part go last within that part.
-    """
-    board_rank = active_boards.index(board)
-    repo_rank = {"telos": 0, SRC_DIR: 2}.get(task.repo, 1)
-    priority_rank = len(PRIORITIES) if task.priority is None else task.priority
-    type_rank = list(TYPES).index(task.type) if task.type in TYPES else len(TYPES)
-    return board_rank, repo_rank, priority_rank, type_rank
-
-
 def build_plan(telos: "Telos") -> list[tuple[Board, Task]]:
     """Order the ready active tasks in the sequence `telos run` will execute them."""
     active_boards = [telos.board.review, telos.board.inprogress, telos.board.todo]
@@ -472,8 +441,19 @@ def build_plan(telos: "Telos") -> list[tuple[Board, Task]]:
         return all(dependency in done_tasks for dependency in task.dependencies)
 
     def order(item):
+        """Sort key for ready tasks, each part more important than the next:
+        1. board: review, inprogress, todo
+        2. repo: telos, other repos, src
+        3. priority: P0 first
+        4. type: order of TYPES
+        Tasks with a missing or unknown part go last within that part.
+        """
         board, task = item
-        return execution_order(active_boards, board, task)
+        board_rank = active_boards.index(board)
+        repo_rank = {"telos": 0, SRC_DIR: 2}.get(task.repo, 1)
+        priority_rank = len(PRIORITIES) if task.priority is None else task.priority
+        type_rank = list(TYPES).index(task.type) if task.type in TYPES else len(TYPES)
+        return board_rank, repo_rank, priority_rank, type_rank
 
     # Build the plan by simulating execution: pick the best task whose
     # dependencies are done, pretend it is done too, and repeat.
@@ -562,7 +542,11 @@ def print_dependency_tree(
 def cmd_init(args):
     telos = Telos()
     telos.config["src"] = {"repo": args.repo, "branch": args.branch}
-    telos.init()
+    if args.repo:
+        subprocess.run(
+            ["git", "clone", "-b", args.branch, args.repo, SRC_DIR], check=True
+        )
+    telos.update()
     telos.save()
 
     telos.run_skill("telos-init")
@@ -656,7 +640,7 @@ def settle_steps(telos: "Telos") -> list[str]:
         steps.append(f"commit or discard the uncommitted changes in {SRC_DIR}/")
 
     b = telos.board
-    active = [b.todo, b.inprogress, b.review]
+    active = active_boards(telos)
     for branch in telos.src.unmerged_branches(base):
         if merging and merging.name == branch:
             continue
@@ -717,7 +701,7 @@ def cmd_status(args):
     def count(board):
         return len(board.tasks())
 
-    active = [b.todo, b.inprogress, b.review]
+    active = active_boards(telos)
     active_details = ", ".join(f"{board.name} {count(board)}" for board in active)
 
     print(f"ideas        {count(b.ideas)}")
@@ -974,12 +958,10 @@ def cmd_unblock(args):
 
 def cmd_done(args):
     telos = Telos()
-    if args.task:
-        task = get_task(telos.board.done, args.task)
-    elif name := choose_task(telos.board.done, allow_none=True):
-        task = get_task(telos.board.done, name)
-    else:
+    name = args.task or choose_task(telos.board.done, allow_none=True)
+    if not name:
         return 0
+    task = get_task(telos.board.done, name)
 
     src = telos.config["src"]
     merge = task.repo == SRC_DIR and telos.src.exists()
@@ -1008,7 +990,10 @@ def cmd_done(args):
         archive_task(telos, task)
         return 0
 
-    telos.src.merge_for_review(src["branch"], task.name)
+    # stop before the merge commit, so the result can be reviewed and then
+    # accepted or rejected
+    telos.src.git("checkout", src["branch"], check=True)
+    telos.src.git("merge", "--no-commit", "--no-ff", task.name)
     if not telos.src.rev("MERGE_HEAD"):
         # nothing to merge, the branch is already in the base branch
         telos.src.git("branch", "-d", task.name, check=True)

@@ -1,1 +1,3 @@
 __pycache__/
+.claude/.cc-writes
+.pytest_cache/
