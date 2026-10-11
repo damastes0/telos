@@ -687,14 +687,7 @@ def cmd_todo(args):
     if pick != ALL_TASKS:
         return run_todo(pick)
 
-    failed = False
-    for slug in slugs:
-        if not telos.board.backlog.task(slug):
-            print(f"skipping `{slug}`: no longer in backlog")
-            continue
-        if run_todo(slug) != 0:
-            failed = True
-    return 1 if failed else 0
+    return run_todo("all")
 
 
 def cmd_tree(args):
