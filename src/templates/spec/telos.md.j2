@@ -16,7 +16,7 @@ Telos guides ideas generation and task management through a kanban-style board o
 
 Tasks move left to right.
 ```
-ideas -> preparation -> backlog -> todo -> inprogress -> review -> done
+ideas -> preparation -> backlog -> todo -> inprogress -> review -> done -> archive
 
 ```
 User can skip ideas, preparation, and backlog stages if appropriate.
@@ -79,6 +79,11 @@ Stuck tasks:
 `implementation.md` is never modified once the task is in todo. Agent notes live in separate files in the task directory:
 - `blocked.md` - written by the agent when it has to stop without finishing (stage, what failed, why, what was tried, how to unblock). It is overwritten on a new block and renamed to the next free `blocked_<n>.md` once the problem is resolved (by `telos unblock`; `telos run` skips tasks that have a `blocked.md`, printing where to look). `ls {{ board_dir }}/*/*/blocked.md` lists the tasks that are stuck right now.
 - `restarted.md` - written when a rebase is given up and the branch is rebuilt from the base. It means every step must be redone, and is renamed to the next free `restarted_<n>.md` when the work is done. A restart is not a block.
+
+### Task workspace
+A `src` task works in `<task dir>/src`, a clone of `{{ src_dir }}/` checked out on a branch named after the task (`P<priority>-src-<type>-<slug>`).
+The branch is based on `develop` (the configured src branch), or on the one unmerged dependency branch it builds on, and is rebased when that base moves.
+The agent does not commit, push or move the task: it writes the target board name (`inprogress`, `review`, `done`) into `<task dir>/next`, and telos moves the task after the agent stops. No `next` file means the task stays where it is.
 
 ### Done -> Archive
 `telos done [<task>]` finishes a done task. A task without a branch named `<task>`
