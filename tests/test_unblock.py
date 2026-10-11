@@ -31,7 +31,7 @@ class TestUnblock(InTempDir):
         def fake_run_skill(self_, name, *args, **kwargs):
             self.calls.append((name, args, kwargs))
 
-        args = SimpleNamespace(task=task, interactive=False)
+        args = SimpleNamespace(task=task)
         with mock.patch.object(telos.Telos, "run_skill", fake_run_skill):
             return telos.cmd_unblock(args)
 

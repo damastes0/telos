@@ -1001,7 +1001,6 @@ def cmd_unblock(args):
     telos.run_skill(
         "telos-unblock",
         task.name,
-        interactive=args.interactive,
         allowed_dirs=[os.path.join(BOARD_DIR, "*", task.name)],
         model=board.model,
     )
@@ -1265,18 +1264,13 @@ def build_parser():
     p_blocked.set_defaults(func=cmd_blocked)
 
     p_unblock = sub.add_parser(
-        "unblock", help="run the agent on one blocked task to diagnose and fix it"
+        "unblock",
+        help="run an interactive agent session on one blocked task to diagnose and fix it",
     )
     p_unblock.add_argument(
         "task",
         nargs="?",
         help="a blocked task in todo, inprogress or review; omit to pick from a list",
-    )
-    p_unblock.add_argument(
-        "-i",
-        "--interactive",
-        action="store_true",
-        help="run the agent in an interactive session",
     )
     p_unblock.set_defaults(func=cmd_unblock)
 
