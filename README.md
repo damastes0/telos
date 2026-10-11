@@ -27,8 +27,8 @@ telos idea suggest                # let the agent propose its own telos_* ideas
 telos prepare                     # pick an idea from a menu and sharpen it into board/prepare
 telos prepare <slug>              # prepare an existing idea
 telos prepare <text...>           # two or more words: prepare a new idea from that description
-telos backlog [<type>-<slug>]     # plan a prepared task into board/backlog; no arg: pick from a menu
-telos todo [<slug>]               # write implementation steps into board/todo; no arg: pick from a menu, "All" promotes every backlog task one by one
+telos backlog [<type>-<slug>|<text...>]  # plan a prepared task into board/backlog; text: prepare it first; no arg: pick from a menu
+telos todo [<slug>|<text...>]      # write implementation steps into board/todo; text: prepare and backlog it first; no arg: pick from a menu, "All" promotes every backlog task one by one
 telos tree                        # show task dependencies across done/review/inprogress/todo/backlog/prepare
 telos plan                        # show the execution order of active tasks
 telos next                        # show the next task `telos run` will pick

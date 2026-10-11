@@ -42,6 +42,7 @@ type being one of the predefined task types and determined based on the nature o
 Create an execution plan for the task. Split into subtasks, determine dependencies, and tasks are prioritized.
 `telos backlog <type>-<slug>`
 creates `{{ board_prepare_dir }}/<type>-<slug>/plan.md` with the execution plan for the task.
+`telos backlog <description...>` (an argument that is not a task in `{{ board_prepare_dir }}`) first runs `telos prepare` on the description, then backlogs the new task; each stage is a separate skill run with its own approval, and the chain stops with a `next:` hint if a stage creates no task.
 If user agrees with the plan, the task is moved to the backlog stage to `{{ board_backlog_dir }}/P<priority>-<repo>-<type>-<slug>/`
 or split into multiple subtasks, each with its own directory under `{{ board_backlog_dir }}/P<priority>-<repo>-<type>-<slug>/`
 Each directory contains the following files:
@@ -55,6 +56,8 @@ Tasks in this phase are prepared for active work. An execution plan for the task
 If task has dependencies, they are also analyzed and for each one of them `implementation.md` is created under the corresponding directory in `{{ board_backlog_dir }}/P<priority>-<repo>-<type>-<slug>/`.
 If user accepts the implementation plan, the task is moved to the todo stage to `{{ board_todo_dir }}/P<priority>-<repo>-<type>-<slug>/`.
 `telos todo` without a slug and with two or more backlog tasks offers "All" as the default menu entry: it runs one agent session that plans every backlog task with one subagent each (sequentially) and asks for a single approval at the end. Approved tasks move to todo; rejected or failed plans, and the tasks depending on them, stay in the backlog, while the others are unaffected.
+
+`telos todo <description...>` (an argument that is not a task in `{{ board_backlog_dir }}`) runs the `telos backlog <description...>` chain, then `telos-todo` on each new backlog task, so one command takes a description to `{{ board_todo_dir }}`. Each stage is a separate skill run with its own approval; the chain stops with `stopped:` / `next:` lines if a stage creates no task. The description goes only to prepare.
 
 ### Inprogress -> Review -> Done
 Tasks in this phase are actively worked on by the agent. Task are chosen automatically based on priority and dependencies and based on the phase they are in.
