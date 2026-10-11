@@ -145,13 +145,13 @@ class TestTodo(InTempDir):
         for slug in ("P1-src-FEAT-a", "P1-src-FEAT-b"):
             Path("board/backlog", slug).mkdir(parents=True)
 
-    def todo(self, run_skill, answer=None):
+    def todo(self, run_skill, answer=None, words=None, settle=()):
         """Run cmd_todo with `run_skill` faked; `answer` is the menu input."""
-        with mock.patch.object(telos, "settle_steps", return_value=[]), \
+        with mock.patch.object(telos, "settle_steps", return_value=list(settle)), \
             mock.patch.object(telos.Telos, "run_skill", run_skill), \
             mock.patch("builtins.input", return_value=answer), \
             contextlib.redirect_stdout(io.StringIO()):
-            return telos.cmd_todo(SimpleNamespace(slug=None))
+            return telos.cmd_todo(SimpleNamespace(slug=words))
 
     def recorder(self, calls, results=None):
         """Fake run_skill: record (skill name, slug) and return the
@@ -178,4 +178,80 @@ class TestTodo(InTempDir):
         calls = []
         # answer=None: the menu would crash on input().strip()
         assert self.todo(self.recorder(calls)) == 0
+        assert calls == [("telos-todo", "P1-src-FEAT-a")]
+
+    def chain(self, creates, **kwargs):
+        """Run `telos todo "add caching"`; `creates` maps skill -> dirs to make."""
+        calls = []
+
+        def fake_run_skill(self, name, *args, **kw):
+            calls.append((name, args[0], kw.get("model")))
+            paths = creates.get(name, [])
+            if paths == "each":  # todo accepts the task it was asked for
+                paths = [f"board/todo/{args[0]}"]
+            for path in paths:
+                Path(path).mkdir(parents=True)
+            return 0
+
+        out = io.StringIO()
+        with mock.patch.object(telos, "settle_steps", return_value=kwargs.get("settle", [])), \
+            mock.patch.object(telos.Telos, "run_skill", fake_run_skill), \
+            contextlib.redirect_stdout(out):
+            code = telos.cmd_todo(SimpleNamespace(slug=["add", "caching"]))
+        return code, calls, out.getvalue()
+
+    def test_description_chains_to_todo(self):
+        code, calls, out = self.chain({
+            "telos-prepare": ["board/prepare/FEAT-x"],
+            "telos-backlog": ["board/backlog/P2-src-FEAT-x"],
+            "telos-todo": ["board/todo/P2-src-FEAT-x"],
+        })
+        assert code == 0
+        assert calls == [
+            ("telos-prepare", "add caching", "opus"),
+            ("telos-backlog", "FEAT-x", "opus"),
+            ("telos-todo", "P2-src-FEAT-x", "sonnet"),
+        ]
+
+    def test_description_split_runs_todo_per_task(self):
+        code, calls, out = self.chain({
+            "telos-prepare": ["board/prepare/FEAT-x"],
+            "telos-backlog": ["board/backlog/P2-src-FEAT-x1", "board/backlog/P2-src-FEAT-x2"],
+            "telos-todo": "each",
+        })
+        assert code == 0
+        assert [c[:2] for c in calls if c[0] == "telos-todo"] == [
+            ("telos-todo", "P2-src-FEAT-x1"),
+            ("telos-todo", "P2-src-FEAT-x2"),
+        ]
+
+    def test_stops_at_each_stage(self):
+        code, calls, out = self.chain({})
+        assert code == 1
+        assert [c[0] for c in calls] == ["telos-prepare"]
+        assert "stopped: no task created" in out
+
+    def test_stops_when_backlog_rejected(self):
+        code, calls, out = self.chain({"telos-prepare": ["board/prepare/FEAT-x"]})
+        assert code == 1
+        assert [c[0] for c in calls] == ["telos-prepare", "telos-backlog"]
+        assert "next: telos backlog FEAT-x" in out
+
+    def test_stops_when_todo_rejected(self):
+        code, calls, out = self.chain({
+            "telos-prepare": ["board/prepare/FEAT-x"],
+            "telos-backlog": ["board/backlog/P2-src-FEAT-x"],
+        })
+        assert code == 1
+        assert "stopped: task left in board/backlog/P2-src-FEAT-x" in out
+        assert "next: telos todo P2-src-FEAT-x" in out
+
+    def test_settle_steps_block_before_any_skill(self):
+        code, calls, out = self.chain({}, settle=["commit src"])
+        assert code == 1
+        assert calls == []
+
+    def test_known_slug_runs_todo_only(self):
+        calls = []
+        assert self.todo(self.recorder(calls), words=["P1-src-FEAT-a"]) == 0
         assert calls == [("telos-todo", "P1-src-FEAT-a")]

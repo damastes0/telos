@@ -719,9 +719,13 @@ def cmd_todo(args):
     def run_todo(slug):
         return telos.run_skill("telos-todo", slug, model=telos.board.todo.model)
 
+    text = " ".join(args.slug or [])
+    if text and not telos.board.backlog.task(text):
+        return todo_from_description(telos, text)
+
     slugs = [task.name for task in telos.board.backlog.tasks()]
-    if args.slug or len(slugs) < 2:
-        if slug := choose_task(telos.board.backlog, args.slug):
+    if text or len(slugs) < 2:
+        if slug := choose_task(telos.board.backlog, text or None):
             return run_todo(slug)
         return 0
 
@@ -730,6 +734,26 @@ def cmd_todo(args):
         return run_todo(pick)
 
     return run_todo("all")
+
+
+def todo_from_description(telos: "Telos", description: str) -> int:
+    """Chain prepare, backlog and todo for a new task described in words."""
+    board = telos.board
+    backlogged = chain_to_backlog(telos, description)
+    if not backlogged:
+        return 1
+
+    for slug in backlogged:
+        if not board.backlog.task(slug):
+            continue  # already moved as a dependency of an earlier task
+        planned = run_skill_for_new_tasks(
+            telos, board.todo, "telos-todo", slug, model=board.todo.model
+        )
+        if not planned:
+            print(f"stopped: task left in board/backlog/{slug}")
+            print(f"next: telos todo {slug}")
+            return 1
+    return 0
 
 
 def cmd_tree(args):
@@ -1284,8 +1308,8 @@ def build_parser():
     )
     p_todo.add_argument(
         "slug",
-        nargs="?",
-        help="a backlog task slug; omit to pick from a list",
+        nargs="*",
+        help="a backlog task slug, or a task description; omit to pick from a list",
     )
     p_todo.set_defaults(func=cmd_todo)
 

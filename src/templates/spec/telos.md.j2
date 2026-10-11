@@ -57,6 +57,8 @@ If task has dependencies, they are also analyzed and for each one of them `imple
 If user accepts the implementation plan, the task is moved to the todo stage to `{{ board_todo_dir }}/P<priority>-<repo>-<type>-<slug>/`.
 `telos todo` without a slug and with two or more backlog tasks offers "All" as the default menu entry: it runs one agent session that plans every backlog task with one subagent each (sequentially) and asks for a single approval at the end. Approved tasks move to todo; rejected or failed plans, and the tasks depending on them, stay in the backlog, while the others are unaffected.
 
+`telos todo <description...>` (an argument that is not a task in `{{ board_backlog_dir }}`) runs the `telos backlog <description...>` chain, then `telos-todo` on each new backlog task, so one command takes a description to `{{ board_todo_dir }}`. Each stage is a separate skill run with its own approval; the chain stops with `stopped:` / `next:` lines if a stage creates no task. The description goes only to prepare.
+
 ### Inprogress -> Review -> Done
 Tasks in this phase are actively worked on by the agent. Task are chosen automatically based on priority and dependencies and based on the phase they are in.
 `telos run` is used to move tasks through the stages from todo to inprogress, and eventually to review and done. It keeps going until every active task is done, or until all remaining tasks are skipped.
