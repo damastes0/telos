@@ -66,6 +66,32 @@ Report the paths you wrote and stop.
 Anything passed after the skill name is a task slug in `{{ board_backlog_dir }}`
 (`P<priority>-<repo>-<type>-<slug>`). If empty, ask which task to prepare.
 
+The argument `all` (never a real slug: slugs start with `P<n>-`) means
+**All mode**, see below.
+
+## All mode
+
+Plan every task in `{{ board_backlog_dir }}` in this one session, with a
+single approval at the end:
+
+1. List `{{ board_backlog_dir }}` and walk the tasks sequentially, in priority
+   order (P1 first). Skip a task already planned earlier in this run (e.g. as
+   a dependency of another one).
+2. For each task spawn one subagent (Agent tool, one at a time) that does
+   steps 1-3 of **Steps** above: write `implementation.md` for the task and
+   its dependencies, and never move anything. An existing `implementation.md`
+   from an earlier run is overwritten, never reused. A subagent that cannot
+   write a confident plan reports the task as `failed` and writes no
+   `implementation.md`.
+3. After all subagents finish, show every passing plan and ask for ONE
+   approval; the user may reject any plan by name.
+4. Move the approved tasks with `mv` as described in **Then move it**,
+   dependencies before their dependants. Rejected and failed tasks stay in
+   `{{ board_backlog_dir }}`, and so does every task that depends (directly or
+   transitively) on one of them: a todo task may not depend on a backlog task.
+
+Report which tasks moved and which stayed, and stop.
+
 ## Project-specific additions
 
 If the file `spec/steps/todo.md` exists in the project, read it and follow its instructions after completing the steps above. This file is optional and applies only to this step. If it doesn't exist, continue without it.

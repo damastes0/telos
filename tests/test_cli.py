@@ -94,43 +94,29 @@ class TestTodo(InTempDir):
             contextlib.redirect_stdout(io.StringIO()):
             return telos.cmd_todo(SimpleNamespace(slug=None))
 
-    def recorder(self, calls, results=None, moves=None):
-        """Fake run_skill: record the slug, optionally move a task out of
-        the backlog during a run, and return the configured exit code."""
+    def recorder(self, calls, results=None):
+        """Fake run_skill: record (skill name, slug) and return the
+        configured exit code."""
 
         def fake_run_skill(self, name, slug, **kwargs):
-            calls.append(slug)
-            if moves and slug in moves:
-                Path("board/backlog", moves[slug]).rmdir()
+            calls.append((name, slug))
             return (results or {}).get(slug, 0)
 
         return fake_run_skill
 
-    def test_all_is_default(self):
+    def test_all_runs_one_session(self):
         calls = []
-        assert self.todo(self.recorder(calls), answer="") == 0
-        assert calls == ["P1-src-FEAT-a", "P1-src-FEAT-b"]
-
-    def test_all_skips_moved_task(self):
-        calls = []
-        moves = {"P1-src-FEAT-a": "P1-src-FEAT-b"}
-        assert self.todo(self.recorder(calls, moves=moves), answer="") == 0
-        assert calls == ["P1-src-FEAT-a"]
-
-    def test_all_continues_after_failure(self):
-        calls = []
-        results = {"P1-src-FEAT-a": 1}
-        assert self.todo(self.recorder(calls, results), answer="") == 1
-        assert calls == ["P1-src-FEAT-a", "P1-src-FEAT-b"]
+        assert self.todo(self.recorder(calls, {"all": 3}), answer="") == 3
+        assert calls == [("telos-todo", "all")]
 
     def test_pick_one(self):
         calls = []
         assert self.todo(self.recorder(calls), answer="3") == 0
-        assert calls == ["P1-src-FEAT-b"]
+        assert calls == [("telos-todo", "P1-src-FEAT-b")]
 
     def test_single_task_no_menu(self):
         Path("board/backlog/P1-src-FEAT-b").rmdir()
         calls = []
         # answer=None: the menu would crash on input().strip()
         assert self.todo(self.recorder(calls)) == 0
-        assert calls == ["P1-src-FEAT-a"]
+        assert calls == [("telos-todo", "P1-src-FEAT-a")]
