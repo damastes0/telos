@@ -54,6 +54,7 @@ Tasks in this phase are prepared for active work. An execution plan for the task
 `telos todo P<priority>-<repo>-<type>-<slug>` creates `{{ board_backlog_dir }}/P<priority>-<repo>-<type>-<slug>/implementation.md`` with implementation steps for agent.
 If task has dependencies, they are also analyzed and for each one of them `implementation.md` is created under the corresponding directory in `{{ board_backlog_dir }}/P<priority>-<repo>-<type>-<slug>/`.
 If user accepts the implementation plan, the task is moved to the todo stage to `{{ board_todo_dir }}/P<priority>-<repo>-<type>-<slug>/`.
+`telos todo` without a slug and with two or more backlog tasks offers "All" as the default menu entry: it runs the above for every backlog task one by one, each with its own approval. A rejected or failed plan does not stop the rest, and tasks that already left the backlog (moved as a dependency of an earlier one) are skipped.
 
 ### Inprogress -> Review -> Done
 Tasks in this phase are actively worked on by the agent. Task are chosen automatically based on priority and dependencies and based on the phase they are in.
