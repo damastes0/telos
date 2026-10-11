@@ -8,8 +8,8 @@ from telos_loader import telos, InTempDir
 class TestRun(InTempDir):
     def setUp(self):
         super().setUp()
-        # seeds the single todo task P0-telos-DOC-project_init
         telos.Telos().update()
+        Path("board/todo/P0-telos-DOC-example").mkdir(parents=True)
         self.args = SimpleNamespace(interactive=False)
 
     def run_with_agent(self, agent):

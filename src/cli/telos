@@ -819,7 +819,7 @@ def run_task(telos: "Telos", board: Board, task: Task, interactive: bool) -> boo
             if not task.src.contains(f"origin/{base}"):
                 print(
                     f"skipping {task.name}: rebasing onto {base} failed, "
-                    f"see ## Blocked in {task.path}/implementation.md"
+                    f"see {task.path}/blocked.md"
                 )
                 return False
 
@@ -842,7 +842,7 @@ def run_task(telos: "Telos", board: Board, task: Task, interactive: bool) -> boo
     if board is started:
         print(
             f"stopping {task.name}: it stayed in {board.name}, "
-            f"see ## Blocked in {task.path}/implementation.md"
+            f"see {task.path}/blocked.md"
         )
         return False
     if task.repo == SRC_DIR and board.name == telos.board.done.name:
