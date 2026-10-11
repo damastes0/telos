@@ -504,6 +504,9 @@ def get_task(board: Board, slug: str) -> Task:
     return task
 
 
+ALL_TASKS = "All"
+
+
 def choose_task(
     board: Board,
     slug: str | None = None,
@@ -671,10 +674,27 @@ def cmd_todo(args):
             print(f"  - {step}")
         return 1
 
-    if slug := choose_task(telos.board.backlog, args.slug):
+    def run_todo(slug):
         return telos.run_skill("telos-todo", slug, model=telos.board.todo.model)
 
-    return 0
+    slugs = [task.name for task in telos.board.backlog.tasks()]
+    if args.slug or len(slugs) < 2:
+        if slug := choose_task(telos.board.backlog, args.slug):
+            return run_todo(slug)
+        return 0
+
+    pick = select_menu([ALL_TASKS] + slugs, "Choose a task")
+    if pick != ALL_TASKS:
+        return run_todo(pick)
+
+    failed = False
+    for slug in slugs:
+        if not telos.board.backlog.task(slug):
+            print(f"skipping `{slug}`: no longer in backlog")
+            continue
+        if run_todo(slug) != 0:
+            failed = True
+    return 1 if failed else 0
 
 
 def cmd_tree(args):

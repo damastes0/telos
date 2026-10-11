@@ -77,3 +77,60 @@ class TestPrepare(InTempDir):
         calls, out = self.prepare(["caching"])
         assert calls == [("telos-prepare", "caching")]
         assert "preparing idea `caching`" in out
+
+
+class TestTodo(InTempDir):
+    def setUp(self):
+        super().setUp()
+        telos.Telos().update()
+        for slug in ("P1-src-FEAT-a", "P1-src-FEAT-b"):
+            Path("board/backlog", slug).mkdir(parents=True)
+
+    def todo(self, run_skill, answer=None):
+        """Run cmd_todo with `run_skill` faked; `answer` is the menu input."""
+        with mock.patch.object(telos, "settle_steps", return_value=[]), \
+            mock.patch.object(telos.Telos, "run_skill", run_skill), \
+            mock.patch("builtins.input", return_value=answer), \
+            contextlib.redirect_stdout(io.StringIO()):
+            return telos.cmd_todo(SimpleNamespace(slug=None))
+
+    def recorder(self, calls, results=None, moves=None):
+        """Fake run_skill: record the slug, optionally move a task out of
+        the backlog during a run, and return the configured exit code."""
+
+        def fake_run_skill(self, name, slug, **kwargs):
+            calls.append(slug)
+            if moves and slug in moves:
+                Path("board/backlog", moves[slug]).rmdir()
+            return (results or {}).get(slug, 0)
+
+        return fake_run_skill
+
+    def test_all_is_default(self):
+        calls = []
+        assert self.todo(self.recorder(calls), answer="") == 0
+        assert calls == ["P1-src-FEAT-a", "P1-src-FEAT-b"]
+
+    def test_all_skips_moved_task(self):
+        calls = []
+        moves = {"P1-src-FEAT-a": "P1-src-FEAT-b"}
+        assert self.todo(self.recorder(calls, moves=moves), answer="") == 0
+        assert calls == ["P1-src-FEAT-a"]
+
+    def test_all_continues_after_failure(self):
+        calls = []
+        results = {"P1-src-FEAT-a": 1}
+        assert self.todo(self.recorder(calls, results), answer="") == 1
+        assert calls == ["P1-src-FEAT-a", "P1-src-FEAT-b"]
+
+    def test_pick_one(self):
+        calls = []
+        assert self.todo(self.recorder(calls), answer="3") == 0
+        assert calls == ["P1-src-FEAT-b"]
+
+    def test_single_task_no_menu(self):
+        Path("board/backlog/P1-src-FEAT-b").rmdir()
+        calls = []
+        # answer=None: the menu would crash on input().strip()
+        assert self.todo(self.recorder(calls)) == 0
+        assert calls == ["P1-src-FEAT-a"]
