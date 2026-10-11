@@ -43,6 +43,25 @@ telos reject <reason>             # abort that merge and send the task back to t
 
 `telos init` writes `spec/telos.md`, which explains the workflow in full.
 
+## Customizing steps
+
+A project can add instructions to a step by creating `spec/steps/<step>.md`.
+The file is optional and applied *after* the built-in instructions: it adds to
+them, never replaces or skips them.
+
+| File                            | Applies to                                   |
+|---------------------------------|----------------------------------------------|
+| `spec/steps/idea.md`            | `telos idea`                                 |
+| `spec/steps/prepare.md`         | `telos prepare`                              |
+| `spec/steps/backlog.md`         | `telos backlog`                              |
+| `spec/steps/todo.md`            | `telos todo`                                 |
+| `spec/steps/run.md`             | every `telos run` stage                      |
+| `spec/steps/run_todo.md`        | `telos run` on a todo task (→ inprogress)    |
+| `spec/steps/run_inprogress.md`  | `telos run` on an inprogress task (→ review) |
+| `spec/steps/run_review.md`      | `telos run` on a review task (→ done / back) |
+
+For `telos run`, `run.md` is applied first, then the stage-specific file.
+
 ## Agent sandbox
 
 `telos run` starts the agent with the environment it was started with, and
