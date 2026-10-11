@@ -1,6 +1,6 @@
 ---
 name: telos-prepare
-description: Prepare a telos idea until it is sharp, write its description.md and promote it to {{ board_prepare_dir }}.
+description: Prepare a telos idea or a fresh task description until it is sharp, write its description.md and promote it to {{ board_prepare_dir }}. Use when the user runs `telos prepare`, or asks to refine, challenge or promote an existing idea or a new task.
 ---
 
 # Prepare the idea
@@ -11,12 +11,14 @@ building it.
 
 ## Goal
 
-Take an idea from `{{ board_ideas_dir }}/<slug>/idea.md` and press it until it
-is sharp enough to act on, then write:
+Take an idea from `{{ board_ideas_dir }}/<slug>/idea.md`, or a fresh task
+description given as the argument, and press it until it is sharp enough to act
+on, then write `description.md`:
 
-```
-{{ board_ideas_dir }}/<slug>/description.md
-```
+- existing idea: `{{ board_ideas_dir }}/<slug>/description.md`
+- fresh description: straight into `{{ board_prepare_dir }}/<TYPE>-<slug>/`
+  once the user accepts promotion. A fresh description never touches
+  `{{ board_ideas_dir }}`.
 
 ## Rules of preparation
 
@@ -50,8 +52,10 @@ is sharp enough to act on, then write:
 
 ## Then write
 
-Show a one-paragraph summary and get an explicit OK before writing. Write or
-append `{{ board_ideas_dir }}/<slug>/description.md`:
+Show a one-paragraph summary and get an explicit OK before writing. For an
+existing idea, write or append `{{ board_ideas_dir }}/<slug>/description.md`.
+For a fresh description, write nothing yet: hold it until the promotion
+answer below. The content is:
 
 ```markdown
 # <short title>
@@ -76,17 +80,24 @@ append `{{ board_ideas_dir }}/<slug>/description.md`:
 
 ## Then move it
 
-Ask if the user wants this promoted. If yes, move the directory to:
+Ask if the user wants this promoted.
 
-```
-{{ board_prepare_dir }}/<TYPE>-<slug>/description.md
-```
-
-using the `<TYPE>` decided above. Use a single `mv` of the directory — never
-copy; nothing may remain in `{{ board_ideas_dir }}/<slug>/`. If no, leave it in
+Existing idea: if yes, move the directory to
+`{{ board_prepare_dir }}/<TYPE>-<slug>/description.md` (the `<TYPE>` decided
+above) with a single `mv` of the directory — never copy; nothing may remain in
+`{{ board_ideas_dir }}/<slug>/`. If no, leave it in
 `{{ board_ideas_dir }}/<slug>/` for later.
 
-Report the path you wrote and stop.
+Fresh description: if yes, write `description.md` directly to
+`{{ board_prepare_dir }}/<TYPE>-<slug>/description.md`; nothing may be written
+under `{{ board_ideas_dir }}`. If no, write nothing and say the description
+was discarded.
+
+Report the path you wrote, then print the final line and stop:
+
+- promoted: `next: telos backlog <TYPE>-<slug>`
+- existing idea not promoted: where it stayed,
+  `{{ board_ideas_dir }}/<slug>/`
 
 ## Arguments
 
@@ -94,10 +105,11 @@ Anything passed after the skill name is the user's input.
 
 - If it exactly matches a directory name in `{{ board_ideas_dir }}/`, it is an
   existing idea slug: prepare that idea.
-- Otherwise it is a **fresh idea description**. Never guess a similar existing
-  idea and never ask whether it means one. Pick a `<slug>` (lowercase, words
-  separated by `_`, 2-4 words), create `{{ board_ideas_dir }}/<slug>/idea.md`
-  from the description, and prepare that.
+- Otherwise it is a **fresh task description** (one word or more). Never guess
+  a similar existing idea and never ask whether it means one. Pick a `<slug>` (lowercase, words
+  separated by `_`, 2-4 words) but do not create anything under
+  `{{ board_ideas_dir }}`: keep the description in the conversation and
+  prepare it from there.
 - If empty, ask the user to describe the idea.
 
 ## Project-specific additions
