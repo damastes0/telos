@@ -917,26 +917,44 @@ def unblock_hint(blocked_md: str) -> str:
     return "\n".join(lines)
 
 
+def blocked_tasks(telos: "Telos") -> list[tuple[Board, Task]]:
+    """Tasks in the active boards that have a blocked.md."""
+    return [
+        (board, task)
+        for board in active_boards(telos)
+        for task in board.tasks()
+        if os.path.isfile(os.path.join(task.path, BLOCKED_FILE))
+    ]
+
+
 def cmd_blocked(args):
-    for board in active_boards(Telos()):
-        for task in board.tasks():
-            blocked_md = os.path.join(task.path, BLOCKED_FILE)
-            if os.path.isfile(blocked_md):
-                print(f"{board.name}  {task.name}")
-                if hint := unblock_hint(blocked_md):
-                    print(textwrap.indent(hint, "    "))
+    for board, task in blocked_tasks(Telos()):
+        print(f"{board.name}  {task.name}")
+        if hint := unblock_hint(os.path.join(task.path, BLOCKED_FILE)):
+            print(textwrap.indent(hint, "    "))
     return 0
 
 
 def cmd_unblock(args):
     telos = Telos()
+    name = args.task
+    if not name:
+        blocked = blocked_tasks(telos)
+        if not blocked:
+            print("no blocked tasks")
+            return 0
+        name = select_menu(
+            [task.name for _, task in blocked],
+            "Choose a task to unblock",
+            allow_none=True,
+        )
+        if name is None:
+            return 0
     found = [
-        (board, task)
-        for board in active_boards(telos)
-        if (task := board.task(args.task))
+        (board, task) for board in active_boards(telos) if (task := board.task(name))
     ]
     if not found:
-        sys.exit(f"Task `{args.task}` is not in todo, inprogress or review")
+        sys.exit(f"Task `{name}` is not in todo, inprogress or review")
     board, task = found[0]
     if not os.path.isfile(os.path.join(task.path, BLOCKED_FILE)):
         sys.exit(f"Task `{task.name}` is not blocked: it has no {BLOCKED_FILE}")
@@ -1215,7 +1233,11 @@ def build_parser():
     p_unblock = sub.add_parser(
         "unblock", help="run the agent on one blocked task to diagnose and fix it"
     )
-    p_unblock.add_argument("task", help="a blocked task in todo, inprogress or review")
+    p_unblock.add_argument(
+        "task",
+        nargs="?",
+        help="a blocked task in todo, inprogress or review; omit to pick from a list",
+    )
     p_unblock.add_argument(
         "-i",
         "--interactive",

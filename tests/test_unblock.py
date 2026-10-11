@@ -77,3 +77,24 @@ class TestUnblock(InTempDir):
         assert args == ("P0-telos-DOC-a",)
         assert kwargs["model"] == telos.Telos().board.review.model
         assert Path("board/review/P0-telos-DOC-a").is_dir()
+
+    def test_no_argument_without_blocked_tasks(self):
+        self.make_task("inprogress", "P0-telos-DOC-a")
+        out = io.StringIO()
+        with redirect_stdout(out):
+            assert self.unblock(None) == 0
+        assert "no blocked tasks" in out.getvalue()
+        assert self.calls == []
+
+    def test_no_argument_picks_from_menu(self):
+        self.make_task("review", "P0-telos-DOC-a", blocked=True)
+        with mock.patch("builtins.input", return_value="1"), redirect_stdout(io.StringIO()):
+            assert self.unblock(None) == 0
+        (name, args, kwargs), = self.calls
+        assert args == ("P0-telos-DOC-a",)
+
+    def test_no_argument_none_choice_does_nothing(self):
+        self.make_task("review", "P0-telos-DOC-a", blocked=True)
+        with mock.patch("builtins.input", return_value="2"), redirect_stdout(io.StringIO()):
+            assert self.unblock(None) == 0
+        assert self.calls == []
