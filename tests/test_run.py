@@ -1,3 +1,5 @@
+import contextlib
+import io
 from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
@@ -48,3 +50,28 @@ class TestRun(InTempDir):
         assert result == 1
         assert [task for _, task in calls] == ["P0-telos-DOC-example"]
         assert (blocked / "blocked.md").exists()
+
+    def test_summary_buckets(self):
+        # example task: agent leaves it in place -> stopped
+        Path("board/todo/P0-telos-DOC-example").rmdir()
+        for name in ("done", "stopped", "blocked", "waiting"):
+            Path(f"board/todo/P0-telos-DOC-{name}").mkdir(parents=True)
+        Path("board/todo/P0-telos-DOC-blocked/blocked.md").write_text("# Blocked\n")
+        Path("board/todo/P0-telos-DOC-waiting/dependencies.md").write_text(
+            "P0-telos-DOC-stopped\n"
+        )
+
+        def agent(board, task):
+            if task == "P0-telos-DOC-done":
+                Path("board", board, task, "next").write_text("done")
+
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.run_with_agent(agent)
+
+        lines = out.getvalue().splitlines()
+        assert "summary:" in lines
+        assert "  done:  P0-telos-DOC-done" in lines
+        assert "  blocked:  P0-telos-DOC-blocked" in lines
+        assert "  stopped:  P0-telos-DOC-stopped" in lines
+        assert "  waiting:  P0-telos-DOC-waiting" in lines
