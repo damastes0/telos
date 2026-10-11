@@ -6,6 +6,7 @@ import os
 import shutil
 import subprocess
 import sys
+import textwrap
 import jinja2
 import yaml
 from collections import Counter
@@ -51,6 +52,7 @@ SKILLS_DIR = os.path.join(".claude", "skills")
 IDEA_FILE = "idea.md"
 DEPENDENCIES_FILE = "dependencies.md"
 REJECT_FILE = "reject.md"
+BLOCKED_FILE = "blocked.md"
 
 PRIORITIES = [0, 1, 2, 3]
 TYPES = {
@@ -791,6 +793,18 @@ def rebase_task(
             return
 
 
+def sync_src(telos: "Telos", task: Task, base: str) -> bool:
+    """Bring the task's src/ clone up to date with `base`; False when the
+    rebase hit conflicts and is left in progress."""
+    if telos.config["src"]["repo"] and telos.src.is_clean():
+        # bring src/ up to date with the remote before branching off it
+        telos.src.git("pull", "--ff-only")
+    # no remote configured: branch off the local src/ checkout
+    task.src.clone(SRC_DIR, base, task.name)
+    # an existing clone may be behind: a dependency was reworked or merged
+    return task.src.refresh(base)
+
+
 def run_task(telos: "Telos", board: Board, task: Task, interactive: bool) -> bool:
     """Advance the task one stage; False when it had to be skipped or the
     agent left it where it was (blocked)."""
@@ -806,20 +820,14 @@ def run_task(telos: "Telos", board: Board, task: Task, interactive: bool) -> boo
 
     if task.repo == SRC_DIR:
         base = branch or start_branch(telos, task) or telos.config["src"]["branch"]
-        if telos.config["src"]["repo"] and telos.src.is_clean():
-            # bring src/ up to date with the remote before branching off it
-            telos.src.git("pull", "--ff-only")
-        # no remote configured: branch off the local src/ checkout
-        task.src.clone(SRC_DIR, base, task.name)
-        # an existing clone may be behind: a dependency was reworked or merged
-        if not task.src.refresh(base):
+        if not sync_src(telos, task, base):
             rebase_task(telos, task, base, interactive, task_dir)
             # a restart may send the task back to inprogress
             board, task = move_task(telos, task)
             if not task.src.contains(f"origin/{base}"):
                 print(
                     f"skipping {task.name}: rebasing onto {base} failed, "
-                    f"see {task.path}/blocked.md"
+                    f"see {task.path}/{BLOCKED_FILE}"
                 )
                 return False
 
@@ -842,7 +850,7 @@ def run_task(telos: "Telos", board: Board, task: Task, interactive: bool) -> boo
     if board is started:
         print(
             f"stopping {task.name}: it stayed in {board.name}, "
-            f"see {task.path}/blocked.md"
+            f"see {task.path}/{BLOCKED_FILE}"
         )
         return False
     if task.repo == SRC_DIR and board.name == telos.board.done.name:
@@ -904,6 +912,67 @@ def cmd_run(args):
             "and make sure their branches are merged into the src repository"
         )
         return 1
+    return 0
+
+
+def active_boards(telos: "Telos") -> list[Board]:
+    b = telos.board
+    return [b.todo, b.inprogress, b.review]
+
+
+def unblock_hint(blocked_md: str) -> str:
+    """The "To unblock" field of a blocked.md, with its continuation lines."""
+    lines = []
+    for line in Path(blocked_md).read_text().splitlines():
+        if line.startswith("- **To unblock:**"):
+            lines.append(line)
+        elif lines and line.startswith((" ", "\t")):
+            lines.append(line)
+        elif lines:
+            break
+    return "\n".join(lines)
+
+
+def cmd_blocked(args):
+    for board in active_boards(Telos()):
+        for task in board.tasks():
+            blocked_md = os.path.join(task.path, BLOCKED_FILE)
+            if os.path.isfile(blocked_md):
+                print(f"{board.name}  {task.name}")
+                if hint := unblock_hint(blocked_md):
+                    print(textwrap.indent(hint, "    "))
+    return 0
+
+
+def cmd_unblock(args):
+    telos = Telos()
+    found = [
+        (board, task)
+        for board in active_boards(telos)
+        if (task := board.task(args.task))
+    ]
+    if not found:
+        sys.exit(f"Task `{args.task}` is not in todo, inprogress or review")
+    board, task = found[0]
+    if not args.reason and not os.path.isfile(os.path.join(task.path, BLOCKED_FILE)):
+        sys.exit(
+            f"Task `{task.name}` has no {BLOCKED_FILE}: say what is wrong, "
+            f'`telos unblock {task.name} "<what is wrong>"`'
+        )
+
+    if task.repo == SRC_DIR:
+        base = start_branch(telos, task) or telos.config["src"]["branch"]
+        # a rebase left in progress is the agent's to diagnose
+        sync_src(telos, task, base)
+
+    telos.run_skill(
+        "telos-unblock",
+        task.name,
+        args.reason or "",
+        interactive=args.interactive,
+        allowed_dirs=[os.path.join(BOARD_DIR, "*", task.name)],
+        model=board.model,
+    )
     return 0
 
 
@@ -1040,7 +1109,7 @@ def send_back_to_todo(task: Task, reason: str) -> None:
 COMMAND_SECTIONS = {
     "setup": ["init", "update"],
     "board": ["idea", "prepare", "backlog", "todo"],
-    "implementation": ["run"],
+    "implementation": ["run", "blocked", "unblock"],
     "status": ["tree", "plan", "next", "status"],
     "finishing": ["done", "accept", "reject"],
 }
@@ -1156,6 +1225,26 @@ def build_parser():
         help="run the agent in an interactive session",
     )
     p_run.set_defaults(func=cmd_run)
+
+    p_blocked = sub.add_parser(
+        "blocked", help="list active tasks that have a blocked.md"
+    )
+    p_blocked.set_defaults(func=cmd_blocked)
+
+    p_unblock = sub.add_parser(
+        "unblock", help="run the agent on one blocked task to diagnose and fix it"
+    )
+    p_unblock.add_argument("task", help="a task in todo, inprogress or review")
+    p_unblock.add_argument(
+        "reason", nargs="?", help="what is wrong (default: read the task's blocked.md)"
+    )
+    p_unblock.add_argument(
+        "-i",
+        "--interactive",
+        action="store_true",
+        help="run the agent in an interactive session",
+    )
+    p_unblock.set_defaults(func=cmd_unblock)
 
     p_done = sub.add_parser(
         "done",
