@@ -61,11 +61,6 @@ When you have to stop without finishing, write `<task dir>/blocked.md`
 
 Also print the same summary as your final message.
 
-At the start of every run, if `blocked.md` exists, read it first as context.
-Once you are past the problem, rename it to `blocked_<n>.md`, where `<n>` is
-the number of `blocked_*.md` files already in the task directory (first one is
-`blocked_0.md`).
-
 ## todo
 
 `telos run` moves todo tasks to `{{ board_inprogress_dir }}` before calling
@@ -90,8 +85,8 @@ steps below on the task where it is.
    present, rename it to `review_<n>.md`, where `<n>` is the number of
    `review_*.md` files already in the task directory (first one is
    `review_0.md`), so review history is kept. Do the same for `reject.md`
-   (`reject_<n>.md`), `restarted.md` (`restarted_<n>.md`) and `blocked.md`
-   (`blocked_<n>.md`), counting each prefix separately. Then write `review`
+   (`reject_<n>.md`) and `restarted.md` (`restarted_<n>.md`), counting each
+   prefix separately. Then write `review`
    into `next`.
 
 ## review

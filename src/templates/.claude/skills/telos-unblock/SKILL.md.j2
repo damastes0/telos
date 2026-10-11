@@ -1,13 +1,14 @@
 ---
 name: telos-unblock
-description: Diagnose and fix one blocked task without moving it. Use when the user runs `telos unblock <task>`, or asks to unblock or fix a stuck task in {{ board_todo_dir }}, {{ board_inprogress_dir }} or {{ board_review_dir }}.
+description: Diagnose and fix one blocked task without moving it. Use when the user runs `telos unblock <task>`, or asks to unblock or fix a stuck task in {{ board_todo_dir }}, {{ board_inprogress_dir }} or {{ board_review_dir }}. A fixed task is picked up again by the next `telos run`.
 ---
 
 # Unblock one task
 
 You are the Implementer: one task is stuck (failed checks, rebase trouble,
 wrong implementation, unclear requirement) and you find the cause and fix it.
-You handle exactly one task per run and never change its stage.
+You handle exactly one task per run and never change its stage; once fixed,
+the next `telos run` picks it up again.
 
 ## Arguments
 
