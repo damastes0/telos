@@ -617,10 +617,50 @@ def cmd_prepare(args):
     )
 
 
+def run_skill_for_new_tasks(
+    telos: "Telos", board, skill: str, *args, model=None
+) -> list[str]:
+    """Run a skill; return the task dirs that appeared on `board` meanwhile."""
+    before = {task.name for task in board.tasks()}
+    telos.run_skill(skill, *args, model=model)
+    return [task.name for task in board.tasks() if task.name not in before]
+
+
+def chain_to_backlog(telos: "Telos", description: str) -> list[str]:
+    """Prepare a task from `description`, then plan it into the backlog.
+
+    Returns the new backlog task names; empty when a stage produced nothing.
+    """
+    board = telos.board
+    prepared = run_skill_for_new_tasks(
+        telos, board.prepare, "telos-prepare", description, model=board.prepare.model
+    )
+    if not prepared:
+        print("stopped: no task created")
+        print(f'next: telos prepare "{description}"')
+        return []
+
+    planned = []
+    for slug in prepared:
+        new = run_skill_for_new_tasks(
+            telos, board.backlog, "telos-backlog", slug, model=board.backlog.model
+        )
+        if not new:
+            print(f"stopped: task left in board/prepare/{slug}")
+            print(f"next: telos backlog {slug}")
+            return planned
+        planned.extend(new)
+    return planned
+
+
 def cmd_backlog(args):
     telos = Telos()
 
-    slug = args.slug
+    text = " ".join(args.slug or [])
+    if text and not telos.board.prepare.task(text):
+        return 0 if chain_to_backlog(telos, text) else 1
+
+    slug = text
     if not slug and (slug := choose_task(telos.board.prepare, allow_none=True)) is None:
         sys.exit("No task selected")
 
@@ -1233,8 +1273,9 @@ def build_parser():
     )
     p_backlog.add_argument(
         "slug",
-        nargs="?",
-        help="a prepared task slug (<type>-<slug>); omit to pick from a list",
+        nargs="*",
+        help="a prepared task slug (<type>-<slug>), or a task description; "
+        "omit to pick from a list",
     )
     p_backlog.set_defaults(func=cmd_backlog)
 

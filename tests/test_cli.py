@@ -79,6 +79,65 @@ class TestPrepare(InTempDir):
         assert "preparing idea `caching`" in out
 
 
+class TestBacklog(InTempDir):
+    def setUp(self):
+        super().setUp()
+        telos.Telos().update()
+
+    def backlog(self, words, creates):
+        """Run cmd_backlog; `creates` maps skill name -> dir to create."""
+        calls = []
+
+        def fake_run_skill(self, name, *args, **kwargs):
+            calls.append((name, *args, kwargs.get("model")))
+            if name in creates:
+                Path(creates[name]).mkdir(parents=True)
+            return 0
+
+        out = io.StringIO()
+        with mock.patch.object(telos.Telos, "run_skill", fake_run_skill), contextlib.redirect_stdout(out):
+            code = telos.cmd_backlog(SimpleNamespace(slug=words))
+        return code, calls, out.getvalue()
+
+    def test_description_chains_prepare_and_backlog(self):
+        ideas = Path("board/ideas")
+        before = sorted(ideas.iterdir()) if ideas.exists() else []
+        code, calls, out = self.backlog(
+            ["add", "caching"],
+            {
+                "telos-prepare": "board/prepare/FEAT-x",
+                "telos-backlog": "board/backlog/P2-src-FEAT-x",
+            },
+        )
+        assert code == 0
+        assert calls == [
+            ("telos-prepare", "add caching", "opus"),
+            ("telos-backlog", "FEAT-x", "opus"),
+        ]
+        assert (sorted(ideas.iterdir()) if ideas.exists() else []) == before
+
+    def test_stops_when_prepare_creates_nothing(self):
+        code, calls, out = self.backlog(["caching"], {})
+        assert code == 1
+        assert [c[0] for c in calls] == ["telos-prepare"]
+        assert "stopped: no task created" in out
+        assert 'next: telos prepare "caching"' in out
+
+    def test_stops_when_backlog_creates_nothing(self):
+        code, calls, out = self.backlog(
+            ["caching"], {"telos-prepare": "board/prepare/FEAT-x"}
+        )
+        assert code == 1
+        assert "stopped: task left in board/prepare/FEAT-x" in out
+        assert "next: telos backlog FEAT-x" in out
+
+    def test_known_slug_runs_backlog_only(self):
+        Path("board/prepare/FEAT-x").mkdir(parents=True)
+        code, calls, out = self.backlog(["FEAT-x"], {})
+        assert code == 0
+        assert calls == [("telos-backlog", "FEAT-x", "opus")]
+
+
 class TestTodo(InTempDir):
     def setUp(self):
         super().setUp()

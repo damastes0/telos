@@ -42,6 +42,7 @@ type being one of the predefined task types and determined based on the nature o
 Create an execution plan for the task. Split into subtasks, determine dependencies, and tasks are prioritized.
 `telos backlog <type>-<slug>`
 creates `{{ board_prepare_dir }}/<type>-<slug>/plan.md` with the execution plan for the task.
+`telos backlog <description...>` (an argument that is not a task in `{{ board_prepare_dir }}`) first runs `telos prepare` on the description, then backlogs the new task; each stage is a separate skill run with its own approval, and the chain stops with a `next:` hint if a stage creates no task.
 If user agrees with the plan, the task is moved to the backlog stage to `{{ board_backlog_dir }}/P<priority>-<repo>-<type>-<slug>/`
 or split into multiple subtasks, each with its own directory under `{{ board_backlog_dir }}/P<priority>-<repo>-<type>-<slug>/`
 Each directory contains the following files:
