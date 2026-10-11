@@ -291,7 +291,9 @@ class Board:
         if not os.path.isdir(self.path):
             return []
         tasks = (
-            Task(os.path.join(self.path, d)) for d in sorted(os.listdir(self.path))
+            Task(os.path.join(self.path, d))
+            for d in sorted(os.listdir(self.path))
+            if not d.startswith(".")
         )
         return [task for task in tasks if task.exists()]
 
