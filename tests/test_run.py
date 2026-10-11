@@ -95,3 +95,32 @@ class TestRun(InTempDir):
             "P1-telos-DOC-dependent",
             "P1-telos-DOC-dependent",
         ]
+
+
+class TestRunHint(InTempDir):
+    def setUp(self):
+        super().setUp()
+        telos.Telos().update()
+        self.args = SimpleNamespace(interactive=False)
+
+    def run_output(self):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            telos.cmd_run(self.args)
+        return out.getvalue()
+
+    def test_backlog_task_hints_telos_todo(self):
+        Path("board/backlog/P0-telos-DOC-example").mkdir(parents=True)
+        out = self.run_output()
+        assert "no tasks available for execution" in out
+        assert "`telos todo`" in out
+
+    def test_empty_board_hints_idea_and_prepare(self):
+        out = self.run_output()
+        assert "`telos idea` / `telos prepare`" in out
+
+    def test_active_task_gets_no_hint(self):
+        # dependency validation keeps `cmd_run` from reaching an empty plan
+        # with active tasks, so check the helper directly
+        Path("board/todo/P0-telos-DOC-active").mkdir(parents=True)
+        assert telos.next_step_hint(telos.Telos()) is None

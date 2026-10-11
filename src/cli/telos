@@ -950,10 +950,21 @@ def move_task(telos: "Telos", task: Task) -> tuple[Board, Task]:
     return target, target.task(task.name)
 
 
+def next_step_hint(telos: "Telos") -> str | None:
+    """Hint for an empty pipeline, None when active tasks exist but cannot run."""
+    if any(board.tasks() for board in active_boards(telos)):
+        return None
+    if telos.board.backlog.tasks():
+        return "backlog has tasks: add them to todo with `telos todo`"
+    return "backlog is empty: define new tasks with `telos idea` / `telos prepare`"
+
+
 def cmd_run(args):
     telos = Telos()
     if not (plan := build_plan(telos)):
         print("no tasks available for execution")
+        if hint := next_step_hint(telos):
+            print(hint)
 
     # keep advancing until every active task is done; each round re-plans,
     # since a task reaching done unblocks the tasks depending on it.

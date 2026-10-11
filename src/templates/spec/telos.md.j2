@@ -66,7 +66,7 @@ Tasks are selected for execution as follows:
 - pick the next task from the review based on priority and dependencies, if any
 - pick the next task from the inprogress based on priority and dependencies, if any
 - pick the next task from the todo based on priority and dependencies, if any
-- no tasks available for execution
+- no tasks available for execution; when todo, inprogress and review are all empty, `telos run` also hints at the next step: add backlog tasks to todo with `telos todo`, or, if the backlog is empty, define new tasks with `telos idea` / `telos prepare`
 If task is from:
 - review phase - review is done and if there are some issues or feedback, the `{{ board_review_dir }}/P<priority>-<repo>-<type>-<slug>/review.md` is created, 
   and task is sent back to the inprogress stage to `{{ board_inprogress_dir }}/P<priority>-<repo>-<type>-<slug>/`, if there are no issues or feedback
