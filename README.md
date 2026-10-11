@@ -34,6 +34,8 @@ telos plan                        # show the execution order of active tasks
 telos next                        # show the next task `telos run` will pick
 telos status                      # count tasks per stage and check the src repository
 telos run [-i]                    # advance active tasks until all are done; -i runs the agent interactively
+telos blocked                     # list active tasks with a blocked.md and how to unblock them
+telos unblock <task>              # run the agent on one blocked task to diagnose and fix it; the stage stays
 telos done [<task>]               # start merging a done task's branch into src (archive it if it has none)
 telos accept                      # commit the merge started by `telos done` and archive the task
 telos reject <reason>             # abort that merge and send the task back to todo

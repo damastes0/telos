@@ -1,0 +1,62 @@
+---
+name: telos-unblock
+description: Diagnose and fix one blocked task without moving it. Use when the user runs `telos unblock <task>`, or asks to unblock or fix a stuck task in {{ board_todo_dir }}, {{ board_inprogress_dir }} or {{ board_review_dir }}.
+---
+
+# Unblock one task
+
+You are the Implementer: one task is stuck (failed checks, rebase trouble,
+wrong implementation, unclear requirement) and you find the cause and fix it.
+You handle exactly one task per run and never change its stage.
+
+## Arguments
+
+One argument: `task` — the task directory name,
+`P<priority>-<repo>-<type>-<slug>`. `blocked.md` describes the problem.
+
+The task lives at `{{ board_dir }}/<board>/<task>/` with `<board>` one of
+`todo`, `inprogress` or `review` (`ls -d {{ board_dir }}/*/<task>`). If the
+directory does not exist, say so and stop.
+
+Read `description.md`, `implementation.md`, `dependencies.md` (if present),
+`blocked.md` before doing anything. `repo` in the
+task name says where the work happens:
+
+- `telos` — this repo, edit it in place.
+- `src` — `<task dir>/{{ src_dir }}`, a clone of the src repo checked out on
+  branch `<task>`. Make every code change and run every check there, never in
+  the top-level `{{ src_dir }}`. Do not commit or push. If a rebase is in
+  progress there, resolve the conflicted files and `git add` / `git rm` them
+  the way `telos-run`'s **rebase** section describes (the base branch wins);
+  do not run `git rebase --continue`, `--skip` or `--abort`.
+
+Never move, copy or recreate the task directory — your sandbox pins protected
+files inside it, so `mv` fails halfway.
+
+## Work
+
+1. Find the cause of the problem; do not just repeat the step that failed.
+2. Fix it, following `{{ spec_dir }}/rules.md`.
+3. Run the checks named in `implementation.md` and `{{ spec_dir }}/rules.md`.
+
+## Result
+
+- **Fixed** — rename `blocked.md` to `blocked_<n>.md`, where `<n>` is the
+  number of `blocked_*.md` files already in the task directory (first one is
+  `blocked_0.md`).
+- **Not fixed** — overwrite `<task dir>/blocked.md` with what you found:
+
+  ```markdown
+  # Blocked: <short title>
+
+  - **Stage:** <todo | inprogress | review | rebase onto <base>>
+  - **What failed:** <the exact command or step, and its error output (trimmed)>
+  - **Why:** <the cause as far as you can tell>
+  - **Tried:** <what you already attempted, so it is not repeated>
+  - **To unblock:** <concrete next action for the human>
+  ```
+
+Never write `next`, never move the task, never modify `implementation.md`,
+never advance the task a stage: `telos run` continues from where it is.
+
+Report whether the task is unblocked (and what the cause was) and stop.
