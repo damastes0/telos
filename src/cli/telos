@@ -895,10 +895,17 @@ def cmd_run(args):
     # since a task reaching done unblocks the tasks depending on it.
     # A task that was skipped, got blocked or used up its runs sits out the
     # rest of this run, otherwise it would burn an agent session every round.
+    # The plan assumes each task reaches done before its dependents run; one
+    # that only advanced a stage leaves them waiting for a later round.
     runs = Counter()
     stopped = set()
     while plan:
+        progressed = False
         for board, task in plan:
+            done = telos.board.done
+            if not all(done.task(dependency) for dependency in task.dependencies):
+                continue
+            progressed = True
             runs[task.name] += 1
             if not run_task(telos, board, task, args.interactive):
                 stopped.add(task.name)
@@ -909,6 +916,8 @@ def cmd_run(args):
                 )
                 stopped.add(task.name)
 
+        if not progressed:
+            break
         plan = [(b, t) for b, t in build_plan(telos) if t.name not in stopped]
 
     print_run_summary(run_summary(telos, runs, stopped))

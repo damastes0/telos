@@ -75,3 +75,23 @@ class TestRun(InTempDir):
         assert "  blocked:  P0-telos-DOC-blocked" in lines
         assert "  stopped:  P0-telos-DOC-stopped" in lines
         assert "  waiting:  P0-telos-DOC-waiting" in lines
+
+    def test_dependent_waits_for_dependency_in_same_run(self):
+        dependent = Path("board/todo/P1-telos-DOC-dependent")
+        dependent.mkdir(parents=True)
+        (dependent / "dependencies.md").write_text("P0-telos-DOC-example\n")
+
+        def agent(board, task):
+            # inprogress -> review -> done: the dependency needs two runs
+            target = "review" if board == "inprogress" else "done"
+            Path("board", board, task, "next").write_text(target)
+
+        result, calls = self.run_with_agent(agent)
+
+        assert result == 0
+        assert [task for _, task in calls] == [
+            "P0-telos-DOC-example",
+            "P0-telos-DOC-example",
+            "P1-telos-DOC-dependent",
+            "P1-telos-DOC-dependent",
+        ]
