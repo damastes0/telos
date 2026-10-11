@@ -875,7 +875,6 @@ def cmd_run(args):
     telos = Telos()
     if not (plan := build_plan(telos)):
         print("no tasks available for execution")
-        return 0
 
     # keep advancing until every active task is done; each round re-plans,
     # since a task reaching done unblocks the tasks depending on it.
@@ -897,6 +896,8 @@ def cmd_run(args):
 
         plan = [(b, t) for b, t in build_plan(telos) if t.name not in stopped]
 
+    print_run_summary(run_summary(telos, runs, stopped))
+
     if stopped - {task.name for task in telos.board.done.tasks()}:
         print(
             "some tasks were stopped: fix them, or review the tasks in board/done "
@@ -909,6 +910,32 @@ def cmd_run(args):
 def active_boards(telos: "Telos") -> list[Board]:
     b = telos.board
     return [b.todo, b.inprogress, b.review]
+
+
+def run_summary(telos: "Telos", runs: Counter, stopped: set[str]) -> dict[str, list[str]]:
+    """Put every task this run touched or left active in exactly one bucket."""
+    buckets = {"done": [], "blocked": [], "stopped": [], "waiting": []}
+    done_names = {task.name for task in telos.board.done.tasks()}
+    buckets["done"] = [name for name in runs if name in done_names]
+
+    for board in active_boards(telos):
+        for task in board.tasks():
+            if os.path.isfile(os.path.join(task.path, BLOCKED_FILE)):
+                buckets["blocked"].append(task.name)
+            elif task.name in stopped and set(task.dependencies) <= done_names:
+                buckets["stopped"].append(task.name)
+            else:
+                buckets["waiting"].append(task.name)
+    return buckets
+
+
+def print_run_summary(buckets: dict[str, list[str]]) -> None:
+    if not any(buckets.values()):
+        return
+    print("summary:")
+    for bucket, names in buckets.items():
+        if names:
+            print(f"  {bucket}:  {', '.join(sorted(names))}")
 
 
 def unblock_hint(blocked_md: str) -> str:
