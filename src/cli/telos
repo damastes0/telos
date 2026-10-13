@@ -175,21 +175,6 @@ class Repo:
     def has_branch(self, name: str) -> bool:
         return self.rev(f"refs/heads/{name}") is not None
 
-    def attention(self, base: str) -> list[str]:
-        """Uncommitted changes and branches unmerged into `base` - leftovers
-        of earlier tasks that still need finishing."""
-        if not os.path.isdir(os.path.join(self.path, ".git")):
-            return []
-        status = self.git(
-            "status", "--porcelain", capture_output=True, text=True, check=True
-        )
-        issues = []
-        if changes := status.stdout.splitlines():
-            issues.append(f"{len(changes)} uncommitted change(s)")
-        for branch in self.unmerged_branches(base):
-            issues.append(f"branch {branch} not merged into {base}")
-        return issues
-
     def unmerged_branches(self, base: str) -> list[str]:
         unmerged = self.git(
             "branch",
@@ -225,16 +210,13 @@ class Task:
 
     @cached_property
     def type(self) -> str | None:
-        value = self._metadata(TYPE_FILE)
+        value = self._read(TYPE_FILE).strip()
         return value if value in TYPES else None
 
     @cached_property
     def priority(self) -> int | None:
-        value = self._metadata(PRIORITY_FILE)
+        value = self._read(PRIORITY_FILE).strip()
         return int(value) if value.isdigit() and int(value) in PRIORITIES else None
-
-    def _metadata(self, filename: str) -> str:
-        return self._read(filename).strip()
 
     def exists(self) -> bool:
         return os.path.isdir(self.path)
@@ -254,10 +236,6 @@ class Task:
     @property
     def is_blocked(self) -> bool:
         return os.path.isfile(self.blocked_md)
-
-    @cached_property
-    def idea(self) -> str:
-        return self._read(IDEA_FILE)
 
     @property
     def is_proposal(self) -> bool:
@@ -372,7 +350,7 @@ class Telos:
         *args: str,
         allowed_dirs: list[str] = None,
         interactive: bool = True,
-    ) -> int:
+    ) -> None:
         """Run skill `name` in claude. Its model is configured under the skill
         name without the `telos-` prefix, falling back to the agent model."""
         prompt = " ".join([f"/{name}", *filter(None, args)])
@@ -389,7 +367,7 @@ class Telos:
             # they stop matching once it cds into a task's src clone
             rules = [f"Edit(/{os.path.abspath(d)}/**)" for d in allowed_dirs]
             cmd += ["--allowedTools", ",".join(rules)]
-        return subprocess.run(cmd, check=True, env=self.skill_env()).returncode
+        subprocess.run(cmd, check=True, env=self.skill_env())
 
     def skill_env(self) -> dict[str, str]:
         """os.environ plus the git author/committer read here: the agent's
@@ -561,9 +539,9 @@ def cmd_idea(args):
             or sys.exit("No task selected")
         )
         task = get_task(propose, slug)
-        if not task.idea:
+        if not (idea := task._read(IDEA_FILE)):
             sys.exit(f"Idea for task `{task.name}` does not exist")
-        print(task.idea)
+        print(idea)
         return 0
 
     if not words:
@@ -835,10 +813,10 @@ def cmd_status(args):
     print(f"active       {sum(map(count, active))} ({active_details})")
     print(f"done         {count(b.done)}")
 
-    if issues := telos.src.attention(telos.config["src"]["branch"]):
+    if steps := settle_steps(telos):
         print("src          needs attention:")
-        for issue in issues:
-            print(f"               - {issue}")
+        for step in steps:
+            print(f"               - {step}")
     else:
         print("src          clean")
     return 0
@@ -986,10 +964,10 @@ def move_task(telos: "Telos", task: Task) -> tuple[Board, Task]:
         return board, task
     target_name = Path(next_path).read_text().strip()
     os.remove(next_path)
-    target = getattr(telos.board, target_name, None)
-    if target is None or target_name not in ("inprogress", "review", "done"):
+    if target_name not in ("inprogress", "review", "done"):
         print(f"{task.name}: ignoring unknown next board {target_name!r}")
         return board, task
+    target = getattr(telos.board, target_name)
     if target is not board:
         print(f"{task.name}: {board.name} -> {target.name}")
         os.makedirs(target.path, exist_ok=True)
@@ -1132,12 +1110,9 @@ def cmd_unblock(args):
         )
         if name is None:
             return 0
-    found = [
-        (board, task) for board in active_boards(telos) if (task := board.task(name))
-    ]
-    if not found:
+    task = next((t for b in active_boards(telos) if (t := b.task(name))), None)
+    if task is None:
         sys.exit(f"Task `{name}` is not in todo, inprogress or review")
-    _, task = found[0]
     if not task.is_blocked:
         sys.exit(f"Task `{task.name}` is not blocked: it has no {BLOCKED_FILE}")
 
@@ -1318,7 +1293,7 @@ def build_parser():
         "repo",
         nargs="?",
         default="",
-        help="repo to clone into src_dir (default: create an empty git repo with main/develop branches)",
+        help="repo to clone into src_dir",
     )
     p_init.add_argument(
         "branch",

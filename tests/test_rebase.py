@@ -3,13 +3,9 @@ import subprocess
 from pathlib import Path
 from unittest import mock
 
-from telos_loader import telos, InTempDir
+from telos_loader import telos, InTempDir, git
 
 NAME = "x"
-
-
-def git(path, *args):
-    subprocess.run(["git", "-C", path, *args], check=True, capture_output=True)
 
 
 class TestRebaseTask(InTempDir):

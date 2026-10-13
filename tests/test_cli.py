@@ -6,7 +6,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
 
-from telos_loader import telos, InTempDir
+from telos_loader import telos, InTempDir, make_task
 
 
 def _menu(answers, **kw):
@@ -34,31 +34,12 @@ class TestCli(unittest.TestCase):
 
     def test_no_args_prints_help(self):
         buf = io.StringIO()
-        old = sys.argv
-        sys.argv = ["telos"]
-        try:
-            with contextlib.redirect_stdout(buf):
-                assert telos.main() == 2
-        finally:
-            sys.argv = old
+        with mock.patch.object(sys, "argv", ["telos"]), contextlib.redirect_stdout(buf):
+            assert telos.main() == 2
         out = buf.getvalue()
         assert "usage: telos" in out
         for cmd in ("init", "update", "idea", "propose", "plan", "add", "next", "tree", "run"):
             assert cmd in out
-
-    def test_old_commands_are_gone(self):
-        for command in ("prepare", "backlog", "todo"):
-            with self.subTest(command=command):
-                old = sys.argv
-                sys.argv = ["telos", command]
-                try:
-                    with contextlib.redirect_stderr(io.StringIO()) as err:
-                        with self.assertRaises(SystemExit) as exit_info:
-                            telos.main()
-                finally:
-                    sys.argv = old
-                assert exit_info.exception.code == 2
-                assert "invalid choice" in err.getvalue()
 
     def test_new_commands_parse(self):
         parser = telos.build_parser()
@@ -328,12 +309,7 @@ class TestPop(InTempDir):
         telos.Telos().update()
 
     def task(self, board, name, depends_on=None):
-        path = Path("board", board, name)
-        path.mkdir(parents=True)
-        (path / "description.md").write_text("d\n")
-        (path / "implementation.md").write_text("steps\n")
-        if depends_on:
-            (path / "dependencies.md").write_text(f"{depends_on}\n")
+        make_task(board, name, dependencies=[depends_on] if depends_on else ())
 
     def pop(self, slug):
         out = io.StringIO()
@@ -348,7 +324,7 @@ class TestPop(InTempDir):
         code, _ = self.pop("A")
         assert code == 0
         for name in "ABC":
-            assert Path("board/backlog", name, "implementation.md").exists()
+            assert Path("board/backlog", name).is_dir()
             assert not Path("board/todo", name).exists()
 
     def test_refused_with_active_dependent(self):

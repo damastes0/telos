@@ -41,6 +41,11 @@ def make_task(board, slug, type=None, priority=None, dependencies=()):
     return path
 
 
+def git(path, *args):
+    """Run git in `path` and return its stdout; raises when git fails."""
+    return subprocess.run(["git", "-C", path, *args], check=True, capture_output=True, text=True).stdout
+
+
 def make_src():
     """Create a `src` git repo with a `develop` branch for tasks to clone."""
     env = dict(GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@t", GIT_COMMITTER_NAME="t", GIT_COMMITTER_EMAIL="t@t")
