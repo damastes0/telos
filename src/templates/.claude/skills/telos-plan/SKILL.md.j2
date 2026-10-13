@@ -1,6 +1,6 @@
 ---
-name: telos-backlog
-description: Create an execution plan for a proposed task, split it into prioritized subtasks with dependencies, and promote it to {{ board_backlog_dir }}. Use when the user runs `telos backlog`, or asks to plan, split, or promote a task from {{ board_propose_dir }}.
+name: telos-plan
+description: Create an execution plan for a proposed task, split it into prioritized subtasks with dependencies, and promote it to {{ board_backlog_dir }}. Use when the user runs `telos plan`, or asks to plan, split, or promote a task from {{ board_propose_dir }}.
 ---
 
 # Plan the task
@@ -44,7 +44,7 @@ and print `next: telos propose <slug>`)
      source there; never put work outside the clone into a `src` unit.
    - **slug** — lowercase, words separated by `_`, 2-4 words. Unique across
      every board in `board/` and `board/archive/done` (check with `ls`), and
-     never `all`: `telos todo all` means every backlog task.
+     never `all`: `telos add all` means every backlog task.
    - **dependencies** — which other units (in this plan or already on the
      board) must land first, if any.
 4. Write `plan.md`:
@@ -110,4 +110,4 @@ Anything passed after the skill name is a task slug in `{{ board_propose_dir }}`
 
 ## Project-specific additions
 
-If the file `spec/steps/backlog.md` exists in the project, read it and follow its instructions after completing the steps above. This file is optional and applies only to this step. If it doesn't exist, continue without it.
+If the file `spec/steps/plan.md` exists in the project, read it and follow its instructions after completing the steps above. This file is optional and applies only to this step. If it doesn't exist, continue without it.

@@ -73,3 +73,38 @@ class TestUpdate(InTempDir):
         assert "boards" not in config
 
         assert telos.Telos().update() == 0
+
+    def test_update_renames_commands(self):
+        Path(".telos.yaml").write_text(
+            "agent: {model: opus}\n"
+            "boards:\n  propose: {model: a}\n  backlog: {model: b}\n"
+            "  todo: {model: c}\n  review: {model: d}\n"
+            "skills:\n  add: {model: x}\n"
+        )
+        for skill in ("telos-backlog", "telos-todo"):
+            Path(telos.SKILLS_DIR, skill).mkdir(parents=True)
+            Path(telos.SKILLS_DIR, skill, "SKILL.md").write_text("old")
+        steps = Path("spec/steps")
+        steps.mkdir(parents=True)
+        for name in ("backlog", "todo", "add"):
+            (steps / f"{name}.md").write_text(name)
+
+        assert telos.Telos().update() == 0
+
+        assert not Path(telos.SKILLS_DIR, "telos-backlog").exists()
+        assert not Path(telos.SKILLS_DIR, "telos-todo").exists()
+        assert Path(telos.SKILLS_DIR, "telos-plan", "SKILL.md").exists()
+        assert Path(telos.SKILLS_DIR, "telos-add", "SKILL.md").exists()
+        config = telos.Telos().config
+        assert config["skills"]["propose"]["model"] == "a"
+        assert config["skills"]["plan"]["model"] == "b"
+        assert config["skills"]["add"]["model"] == "x"
+        assert config["skills"]["review"]["model"] == "d"
+        assert "boards" not in config
+        assert "backlog" not in config["skills"]
+        assert (steps / "plan.md").read_text() == "backlog"
+        assert not (steps / "backlog.md").exists()
+        assert (steps / "todo.md").exists()
+        assert (steps / "add.md").read_text() == "add"
+
+        assert telos.Telos().update() == 0

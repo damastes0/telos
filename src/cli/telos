@@ -33,8 +33,8 @@ CONFIG_DEFAULT = {
     "skills": {
         "idea": {"model": "haiku"},
         "propose": {"model": "opus"},
-        "backlog": {"model": "opus"},
-        "todo": {"model": "sonnet"},
+        "plan": {"model": "opus"},
+        "add": {"model": "sonnet"},
         "inprogress": {"model": "sonnet"},
         "review": {"model": "opus"},
     },
@@ -72,7 +72,7 @@ TYPES = {
     "feature": "feature to build",
     "docs": "documentation",
 }
-# `telos todo all` means every backlog task, so no task may use these slugs
+# `telos add all` means every backlog task, so no task may use these slugs
 RESERVED_SLUGS = {"all"}
 
 # task names used to carry the metadata: P<n>-<repo>-<CODE>-<slug>
@@ -441,10 +441,37 @@ class Telos:
                 skills.setdefault("idea" if name == "ideas" else name, legacy)
             self.save()
 
+    def migrate_commands(self) -> None:
+        """Rename the backlog/todo skills, models and step files; never fails."""
+        for old in ("telos-backlog", "telos-todo"):
+            shutil.rmtree(os.path.join(SKILLS_DIR, old), ignore_errors=True)
+
+        skills = self.config.setdefault("skills", {})
+        changed = False
+        for old, new in (("backlog", "plan"), ("todo", "add")):
+            if old not in skills:
+                continue
+            value = skills.pop(old)
+            skills.setdefault(new, value)
+            changed = True
+        if changed:
+            self.save()
+
+        steps = Path(SPEC_DIR, "steps")
+        for old, new in (("backlog", "plan"), ("todo", "add")):
+            source, target = steps / f"{old}.md", steps / f"{new}.md"
+            if not source.exists():
+                continue
+            if target.exists():
+                print(f"warning: not moving {source}: {target} exists")
+                continue
+            shutil.move(str(source), target)
+
     def update(self) -> int:
         if code := self.migrate_task_names():
             return code
         self.migrate_ideas()
+        self.migrate_commands()
         variables = {
             "src_dir": SRC_DIR,
             "spec_dir": SPEC_DIR,
@@ -590,33 +617,6 @@ def build_plan(telos: "Telos") -> list[tuple[Board, Task]]:
     return plan
 
 
-def print_plan_tree(plan: list[tuple[Board, Task]]) -> None:
-    """Print the plan as a tree: roots run first, each task sits under the
-    planned dependency that runs last before it. Numbers are execution order."""
-    position = {task.name: i for i, (_, task) in enumerate(plan, 1)}
-    children = {name: [] for name in position}
-    roots = []
-    for item in plan:
-        planned_deps = [d for d in item[1].dependencies if d in position]
-        if planned_deps:
-            parent = max(planned_deps, key=position.get)
-            children[parent].append(item)
-        else:
-            roots.append(item)
-
-    width = len(str(len(plan)))
-
-    def print_item(item, depth):
-        board, task = item
-        number = str(position[task.name]).rjust(width)
-        print(f"{number}  {' ' * 9 * depth}{board.name}:{task.name}")
-        for child in children[task.name]:
-            print_item(child, depth + 1)
-
-    for root in roots:
-        print_item(root, 0)
-
-
 def raw_ideas(board: Board) -> list[Task]:
     return [task for task in board.tasks() if task.is_idea]
 
@@ -733,7 +733,7 @@ def cmd_propose(args):
         text = " ".join(words)
         existing = telos.board.propose.task(text)
         if existing and existing.is_proposal:
-            sys.exit(f"already proposed: telos backlog {text}")
+            sys.exit(f"already proposed: telos plan {text}")
         if existing:
             print(f"proposing idea `{text}`")
         else:
@@ -763,7 +763,7 @@ def run_skill_for_new_tasks(
     return [task.name for task in listing(board) if task.name not in before]
 
 
-def chain_to_backlog(telos: "Telos", description: str) -> list[str]:
+def chain_to_plan(telos: "Telos", description: str) -> list[str]:
     """Propose a task from `description`, then plan it into the backlog.
 
     Returns the new backlog task names; empty when a stage produced nothing.
@@ -785,23 +785,23 @@ def chain_to_backlog(telos: "Telos", description: str) -> list[str]:
     planned = []
     for slug in proposed:
         new = run_skill_for_new_tasks(
-            telos, board.backlog, "telos-backlog", slug, model=telos.model("backlog")
+            telos, board.backlog, "telos-plan", slug, model=telos.model("plan")
         )
         if not new:
             print(f"stopped: task left in board/propose/{slug}")
-            print(f"next: telos backlog {slug}")
+            print(f"next: telos plan {slug}")
             return planned
         planned.extend(new)
     return planned
 
 
-def cmd_backlog(args):
+def cmd_plan(args):
     telos = Telos()
 
     text = " ".join(args.slug or [])
     propose = telos.board.propose
     if text and not propose.task(text):
-        return 0 if chain_to_backlog(telos, text) else 1
+        return 0 if chain_to_plan(telos, text) else 1
 
     slug = text
     if not slug and (
@@ -813,7 +813,7 @@ def cmd_backlog(args):
         print(f"`{slug}` is a raw idea, not a proposal")
         print(f"next: telos propose {slug}")
         sys.exit(1)
-    return telos.run_skill("telos-backlog", slug, model=telos.model("backlog"))
+    return telos.run_skill("telos-plan", slug, model=telos.model("plan"))
 
 
 def pop_task(telos: "Telos", task: Task) -> int:
@@ -905,7 +905,7 @@ def settle_steps(telos: "Telos") -> list[str]:
     return steps
 
 
-def cmd_todo(args):
+def cmd_add(args):
     telos = Telos()
 
     if steps := settle_steps(telos):
@@ -917,30 +917,30 @@ def cmd_todo(args):
             print(f"  - {step}")
         return 1
 
-    def run_todo(slug):
-        return telos.run_skill("telos-todo", slug, model=telos.model("todo"))
+    def run_add(slug):
+        return telos.run_skill("telos-add", slug, model=telos.model("add"))
 
     text = " ".join(args.slug or [])
     if text and not telos.board.backlog.task(text):
-        return todo_from_description(telos, text)
+        return add_from_description(telos, text)
 
     slugs = [task.name for task in telos.board.backlog.tasks()]
     if text or len(slugs) < 2:
         if slug := choose_task(telos.board.backlog, text or None):
-            return run_todo(slug)
+            return run_add(slug)
         return 0
 
     pick = select_menu([ALL_TASKS] + slugs, "Choose a task")
     if pick != ALL_TASKS:
-        return run_todo(pick)
+        return run_add(pick)
 
-    return run_todo("all")
+    return run_add("all")
 
 
-def todo_from_description(telos: "Telos", description: str) -> int:
-    """Chain propose, backlog and todo for a new task described in words."""
+def add_from_description(telos: "Telos", description: str) -> int:
+    """Chain propose, plan and add for a new task described in words."""
     board = telos.board
-    backlogged = chain_to_backlog(telos, description)
+    backlogged = chain_to_plan(telos, description)
     if not backlogged:
         return 1
 
@@ -948,11 +948,11 @@ def todo_from_description(telos: "Telos", description: str) -> int:
         if not board.backlog.task(slug):
             continue  # already moved as a dependency of an earlier task
         planned = run_skill_for_new_tasks(
-            telos, board.todo, "telos-todo", slug, model=telos.model("todo")
+            telos, board.todo, "telos-add", slug, model=telos.model("add")
         )
         if not planned:
             print(f"stopped: task left in board/backlog/{slug}")
-            print(f"next: telos todo {slug}")
+            print(f"next: telos add {slug}")
             return 1
     return 0
 
@@ -963,14 +963,12 @@ def cmd_tree(args):
     return print_dependency_tree(dependencies_tree(*boards))
 
 
-def cmd_plan(args):
+def cmd_next(args):
     if not (plan := build_plan(Telos())):
         print("no tasks available for execution")
-    elif args.next:
+    else:
         next_board, next_task = plan[0]
         print(f"{next_board.name}: {next_task.name}")
-    else:
-        print_plan_tree(plan)
     return 0
 
 
@@ -1163,7 +1161,7 @@ def next_step_hint(telos: "Telos") -> str | None:
     if any(board.tasks() for board in active_boards(telos)):
         return None
     if telos.board.backlog.tasks():
-        return "backlog has tasks: add them to todo with `telos todo`"
+        return "backlog has tasks: add them to todo with `telos add`"
     return "backlog is empty: define new tasks with `telos idea` / `telos propose`"
 
 
@@ -1449,9 +1447,9 @@ def send_back_to_todo(task: Task, reason: str) -> None:
 
 COMMAND_SECTIONS = {
     "setup": ["init", "update"],
-    "board": ["idea", "propose", "backlog", "todo", "pop"],
+    "board": ["idea", "propose", "plan", "add", "pop"],
     "implementation": ["run", "unblock"],
-    "status": ["tree", "plan", "next", "status", "blocked"],
+    "status": ["tree", "next", "status", "blocked"],
     "finishing": ["done", "accept", "reject"],
 }
 
@@ -1521,27 +1519,27 @@ def build_parser():
     )
     p_propose.set_defaults(func=cmd_propose)
 
-    p_backlog = sub.add_parser(
-        "backlog",
+    p_plan = sub.add_parser(
+        "plan",
         help="create an execution plan for a proposed task and move it to backlog",
     )
-    p_backlog.add_argument(
+    p_plan.add_argument(
         "slug",
         nargs="*",
         help="a proposed task slug, or a task description; "
         "omit to pick from a list",
     )
-    p_backlog.set_defaults(func=cmd_backlog)
+    p_plan.set_defaults(func=cmd_plan)
 
-    p_todo = sub.add_parser(
-        "todo", help="write implementation steps for a backlog task and move it to todo"
+    p_add = sub.add_parser(
+        "add", help="write implementation steps for a backlog task and move it to todo"
     )
-    p_todo.add_argument(
+    p_add.add_argument(
         "slug",
         nargs="*",
         help="a backlog task slug, or a task description; omit to pick from a list",
     )
-    p_todo.set_defaults(func=cmd_todo)
+    p_add.set_defaults(func=cmd_add)
 
     p_pop = sub.add_parser(
         "pop",
@@ -1555,13 +1553,8 @@ def build_parser():
     p_tree = sub.add_parser("tree", help="view the tree structure of the boards")
     p_tree.set_defaults(func=cmd_tree)
 
-    p_plan = sub.add_parser(
-        "plan", help="show the execution plan for review/inprogress/todo"
-    )
-    p_plan.set_defaults(func=cmd_plan, next=False)
-
     p_next = sub.add_parser("next", help="show the next task to run")
-    p_next.set_defaults(func=cmd_plan, next=True)
+    p_next.set_defaults(func=cmd_next)
 
     p_status = sub.add_parser(
         "status", help="count tasks per stage and check the src repository"
