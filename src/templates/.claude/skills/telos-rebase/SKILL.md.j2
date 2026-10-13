@@ -1,0 +1,68 @@
+---
+name: telos-rebase
+description: Resolve the conflicts of one task's rebase onto the latest base branch, or give up so telos rebuilds the task. Use when `telos run` hits rebase conflicts in a task's {{ src_dir }} clone.
+---
+
+# Resolve one task's rebase
+
+`telos run` rebased the task's `{{ src_dir }}` clone onto the latest base
+branch and hit conflicts. You resolve one conflicted commit.
+
+## Arguments
+
+Two arguments, in order:
+
+1. `task` — the task directory name, the task's `<slug>`.
+2. `base` — the branch the task is being rebased onto.
+
+The task can be on any board (`ls -d {{ board_dir }}/*/<task>`) — leave it
+there, except when giving up (below). If an argument is missing or the task
+directory does not exist, say so and stop.
+
+Read `description.md`, `implementation.md` and `dependencies.md` (if present)
+before doing anything.
+
+{% include "partials/task_rules.md" %}
+
+## Steps
+
+The rebase is left in progress in `<task dir>/{{ src_dir }}`.
+
+The base branch always wins: it is the current state of the project. Keep
+every change it brings and adapt the task's changes to it — re-apply what the
+task intends (per `description.md` and `implementation.md`) on top of the new
+code, never restore the task's older version of it. For example, a file the
+task deletes or moves but the base modified: carry the base's modifications
+into the task's new location, then delete the old file. During a rebase
+`HEAD`/"ours" is the base and "theirs" is the task's commit.
+
+You handle one conflicted commit per run; `telos run` continues the rebase
+and calls you again if the next commit conflicts too:
+
+1. Resolve every conflicted file (`git diff --name-only --diff-filter=U`),
+   then `git add` / `git rm` it. Run the project's checks where you can.
+2. Do not run `git rebase --continue`, `--skip` or `--abort` — telos does.
+
+### Give up when resolving is not worth it
+
+If the conflicts are not easy to resolve — the base reshaped the code the
+task touches, the task's intent no longer maps cleanly onto it, or your
+resolution keeps failing the checks — do not spend long defending old code.
+Leave the conflicted files unresolved; telos then drops the task's previous
+work and rebuilds its branch from the base. Before you stop:
+
+1. Write `<task dir>/restarted.md`: the date, the base branch, which
+   conflicts made you give up, and that every step must be done again.
+   A restart is not a block: do not write `blocked.md`. Keep
+   `review*.md` / `reject*.md` — their feedback still applies to the redo.
+2. If the task is in `{{ board_review_dir }}`, write `inprogress` into
+   `next`: there will be nothing to review.
+
+Do not push. Report whether you resolved the conflicts (and how) or gave up
+(and why), and stop.
+
+## Project-specific additions
+
+After the steps above, read and follow `spec/steps/run.md` if it exists
+(applied to every task run). It follows the built-in instructions and never
+replaces or skips them.

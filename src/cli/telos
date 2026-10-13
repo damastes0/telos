@@ -35,6 +35,7 @@ CONFIG_DEFAULT = {
         "add": {"model": "sonnet"},
         "inprogress": {"model": "sonnet"},
         "review": {"model": "opus"},
+        "rebase": {"model": "sonnet"},
     },
 }
 
@@ -109,6 +110,10 @@ class Repo:
 
     def git(self, *args: str, **kwargs) -> subprocess.CompletedProcess:
         return subprocess.run(["git", "-C", self.path, *args], **kwargs)
+
+    def config(self, key: str) -> str:
+        """Value of git config `key`, or "" when it is unset."""
+        return self.git("config", key, capture_output=True, text=True).stdout.strip()
 
     def clone(self, repo: str, branch: str, new_branch: str) -> None:
         """Clone `branch` of `repo` here and start `new_branch` from it."""
@@ -367,13 +372,17 @@ class Telos:
         *args: str,
         allowed_dirs: list[str] = None,
         interactive: bool = True,
-        model: str = None,
+        stage: str = None,
     ) -> int:
+        """Run skill `name` in claude. Its model is configured under the skill
+        name without the `telos-` prefix, or under `stage` for telos-unblock,
+        which works a task on any board stage."""
         prompt = " ".join([f"/{name}", *filter(None, args)])
         cmd = ["claude"]
         if not interactive or not sys.stdin.isatty():
             cmd += ["-p"]
         cmd += [prompt]
+        model = self.model(stage or name.removeprefix("telos-"))
         if model:
             cmd += ["--model", model]
         # Bash is auto-allowed by the sandbox in .claude/settings.json
@@ -382,23 +391,20 @@ class Telos:
             # they stop matching once it cds into a task's src clone
             rules = [f"Edit(/{os.path.abspath(d)}/**)" for d in allowed_dirs]
             cmd += ["--allowedTools", ",".join(rules)]
-        return subprocess.run(cmd, check=True, env=git_identity_env()).returncode
+        return subprocess.run(cmd, check=True, env=self.skill_env()).returncode
 
-
-def git_identity_env() -> dict[str, str]:
-    """os.environ plus the git author/committer read here: the agent's
-    sandbox may hide the global git config, so its `git rebase --continue`
-    could not commit."""
-    env = dict(os.environ)
-    for key, role in (("name", "NAME"), ("email", "EMAIL")):
-        result = subprocess.run(
-            ["git", "config", f"user.{key}"], capture_output=True, text=True
-        )
-        value = result.stdout.strip()
-        if value:
-            env.setdefault(f"GIT_AUTHOR_{role}", value)
-            env.setdefault(f"GIT_COMMITTER_{role}", value)
-    return env
+    def skill_env(self) -> dict[str, str]:
+        """os.environ plus the git author/committer read here: the agent's
+        sandbox may hide the global git config, so its `git rebase --continue`
+        could not commit."""
+        env = dict(os.environ)
+        project = Repo(".")
+        for key, role in (("name", "NAME"), ("email", "EMAIL")):
+            value = project.config(f"user.{key}")
+            if value:
+                env.setdefault(f"GIT_AUTHOR_{role}", value)
+                env.setdefault(f"GIT_COMMITTER_{role}", value)
+        return env
 
 
 def dependencies_tree(*boards: Board) -> dict[str, dict[str, dict[str, str]]]:
@@ -563,14 +569,13 @@ def cmd_idea(args):
         return 0
 
     if not words:
-        return telos.run_skill("telos-idea", model=telos.model("idea"))
+        return telos.run_skill("telos-idea")
 
     return telos.run_skill(
         "telos-idea",
         " ".join(words),
         allowed_dirs=[propose.path],
         interactive=False,
-        model=telos.model("idea"),
     )
 
 
@@ -587,26 +592,26 @@ def cmd_propose(args):
             print(f"proposing idea `{text}`")
         else:
             print("new task from description")
-        return telos.run_skill("telos-propose", text, model=telos.model("propose"))
+        return telos.run_skill("telos-propose", text)
 
     propose = telos.board.propose
     if slug := choose_task(
         propose, allow_none=True, default="None", tasks=raw_ideas(propose)
     ):
-        return telos.run_skill("telos-propose", slug, model=telos.model("propose"))
+        return telos.run_skill("telos-propose", slug)
 
     description = input("Describe the idea to propose (empty to cancel): ").strip()
     if not description:
         return 0
-    return telos.run_skill("telos-propose", description, model=telos.model("propose"))
+    return telos.run_skill("telos-propose", description)
 
 
 def run_skill_for_new_tasks(
-    telos: "Telos", board, skill: str, *args, model=None, listing=Board.tasks
+    telos: "Telos", board, skill: str, *args, listing=Board.tasks
 ) -> list[str]:
     """Run a skill; return the tasks `listing(board)` shows that are new."""
     before = {task.name for task in listing(board)}
-    telos.run_skill(skill, *args, model=model)
+    telos.run_skill(skill, *args)
     return [task.name for task in listing(board) if task.name not in before]
 
 
@@ -621,7 +626,6 @@ def chain_to_plan(telos: "Telos", description: str) -> list[str]:
         board.propose,
         "telos-propose",
         description,
-        model=telos.model("propose"),
         listing=proposals,
     )
     if not proposed:
@@ -631,9 +635,7 @@ def chain_to_plan(telos: "Telos", description: str) -> list[str]:
 
     planned = []
     for slug in proposed:
-        new = run_skill_for_new_tasks(
-            telos, board.backlog, "telos-plan", slug, model=telos.model("plan")
-        )
+        new = run_skill_for_new_tasks(telos, board.backlog, "telos-plan", slug)
         if not new:
             print(f"stopped: task left in board/propose/{slug}")
             print(f"next: telos plan {slug}")
@@ -662,7 +664,7 @@ def cmd_plan(args):
         print(f"`{slug}` is a raw idea, not a proposal")
         print(f"next: telos propose {slug}")
         sys.exit(1)
-    return telos.run_skill("telos-plan", slug, model=telos.model("plan"))
+    return telos.run_skill("telos-plan", slug)
 
 
 def dependents(names: set[str], boards: list[Board]) -> list[tuple[Board, Task]]:
@@ -769,7 +771,7 @@ def cmd_add(args):
         return 1
 
     def run_add(slug):
-        return telos.run_skill("telos-add", slug, model=telos.model("add"))
+        return telos.run_skill("telos-add", slug)
 
     text = " ".join(args.slug or [])
     if text and not telos.board.backlog.task(text):
@@ -795,9 +797,7 @@ def add_from_description(telos: "Telos", description: str) -> int:
     for slug in backlogged:
         if not board.backlog.task(slug):
             continue  # already moved as a dependency of an earlier task
-        planned = run_skill_for_new_tasks(
-            telos, board.todo, "telos-add", slug, model=telos.model("add")
-        )
+        planned = run_skill_for_new_tasks(telos, board.todo, "telos-add", slug)
         if not planned:
             print(f"stopped: task left in board/backlog/{slug}")
             print(f"next: telos add {slug}")
@@ -872,13 +872,11 @@ def rebase_task(
     src = task.src
     while src.rebasing():
         telos.run_skill(
-            "telos-run",
-            "rebase",
+            "telos-rebase",
             task.name,
             base,
             interactive=interactive,
             allowed_dirs=[task_dir],
-            model=telos.model("inprogress"),
         )
         if not src.rebasing():
             return
@@ -961,12 +959,10 @@ def run_task(
         task = board.task(task.name)
 
     telos.run_skill(
-        "telos-run",
-        board.name,
+        f"telos-{board.name}",
         task.name,
         interactive=interactive,
         allowed_dirs=[task_dir],
-        model=telos.model(board.name),
     )
     started = board
     board, task = move_task(telos, task)
@@ -1155,7 +1151,7 @@ def cmd_unblock(args):
         "telos-unblock",
         task.name,
         allowed_dirs=[os.path.join(BOARD_DIR, "*", task.name)],
-        model=telos.model(board.name),
+        stage=board.name,
     )
     return 0
 

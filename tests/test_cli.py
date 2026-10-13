@@ -67,6 +67,22 @@ class TestCli(unittest.TestCase):
         assert parser.parse_args(["next"]).func is telos.cmd_next
 
 
+class TestRunSkillModel(InTempDir):
+    def model_for(self, name, **kwargs):
+        """The --model run_skill passes to claude for skill `name`."""
+        with mock.patch.object(telos.subprocess, "run") as run:
+            telos.Telos().run_skill(name, interactive=False, **kwargs)
+        cmd = run.call_args_list[-1].args[0]
+        return cmd[cmd.index("--model") + 1]
+
+    def test_model_by_skill_name_stage_or_agent_default(self):
+        assert self.model_for("telos-idea") == "haiku"
+        assert self.model_for("telos-add") == "sonnet"
+        assert self.model_for("telos-review") == "opus"
+        assert self.model_for("telos-unblock", stage="inprogress") == "sonnet"
+        assert self.model_for("telos-init") == "opus"  # agent default
+
+
 class TestPropose(InTempDir):
     def setUp(self):
         super().setUp()
@@ -133,7 +149,7 @@ class TestPlan(InTempDir):
         calls = []
 
         def fake_run_skill(self, name, *args, **kwargs):
-            calls.append((name, *args, kwargs.get("model")))
+            calls.append((name, *args))
             if name in creates:
                 _make_task(creates[name])
             return 0
@@ -153,8 +169,8 @@ class TestPlan(InTempDir):
         )
         assert code == 0
         assert calls == [
-            ("telos-propose", "add caching", "opus"),
-            ("telos-plan", "x", "opus"),
+            ("telos-propose", "add caching"),
+            ("telos-plan", "x"),
         ]
         assert Path("board/propose/x/description.md").exists()
 
@@ -185,7 +201,7 @@ class TestPlan(InTempDir):
         Path("board/propose/x").mkdir(parents=True)
         code, calls, out = self.backlog(["x"], {})
         assert code == 0
-        assert calls == [("telos-plan", "x", "opus")]
+        assert calls == [("telos-plan", "x")]
 
 
 class TestAdd(InTempDir):
@@ -235,7 +251,7 @@ class TestAdd(InTempDir):
         calls = []
 
         def fake_run_skill(self, name, *args, **kw):
-            calls.append((name, args[0], kw.get("model")))
+            calls.append((name, args[0]))
             paths = creates.get(name, [])
             if paths == "each":  # todo accepts the task it was asked for
                 paths = [f"board/todo/{args[0]}"]
@@ -258,9 +274,9 @@ class TestAdd(InTempDir):
         })
         assert code == 0
         assert calls == [
-            ("telos-propose", "add caching", "opus"),
-            ("telos-plan", "x", "opus"),
-            ("telos-add", "x", "sonnet"),
+            ("telos-propose", "add caching"),
+            ("telos-plan", "x"),
+            ("telos-add", "x"),
         ]
 
     def test_description_split_runs_todo_per_task(self):

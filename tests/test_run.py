@@ -18,7 +18,8 @@ class TestRun(InTempDir):
     def run_with_agent(self, agent):
         calls = []
 
-        def fake_run_skill(self, name, board, task, **kwargs):
+        def fake_run_skill(self, name, task, **kwargs):
+            board = name.removeprefix("telos-")
             calls.append((board, task))
             agent(board, task)
 

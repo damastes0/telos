@@ -1,0 +1,50 @@
+---
+name: telos-review
+description: Review one implemented task, then pass it to done or send it back to inprogress. Use when `telos run` works a task in {{ board_review_dir }}, or the user asks to review a task there.
+---
+
+# Review one task
+
+You are the Reviewer: you check one implemented task and decide where it
+goes next.
+
+## Arguments
+
+`task` — the task directory name, the task's `<slug>`. The task lives at
+`{{ board_review_dir }}/<task>/`. If the argument is missing or the directory
+does not exist, say so and stop. Never pick a different task yourself —
+`telos run` already chose it by priority and dependencies.
+
+Read `description.md`, `implementation.md` and `dependencies.md` (if present)
+before doing anything.
+
+{% include "partials/task_rules.md" %}
+
+## Steps
+
+Review the changes made for the task against `description.md` and
+`implementation.md`: is every step done, does it do what the description
+asks, does it follow `spec/rules.md`, do the checks/tests pass.
+
+- **Issues found** — write `review.md` in the task directory:
+
+  ```markdown
+  # Review: <short title>
+
+  ## Issues
+  1. <concrete problem, file/function where known, what to change>
+  2. ...
+  ```
+
+  Then write `inprogress` into `next`.
+
+- **No issues** — write `done` into `next`.
+
+Report the transition you made (from → to) and stop.
+
+## Project-specific additions
+
+After the steps above, read and follow `spec/steps/run.md` (applied to every
+task run), then `spec/steps/run_review.md`. Both are optional: if a file
+doesn't exist, continue without it. They follow the built-in instructions and
+never replace or skip them.
