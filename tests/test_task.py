@@ -1,8 +1,11 @@
+import contextlib
+import io
 import os
 import shutil
 import subprocess
 from pathlib import Path
 from types import SimpleNamespace
+from unittest import mock
 
 from telos_loader import telos, InTempDir, git, make_src, make_task
 
@@ -181,3 +184,15 @@ class TestPop(InTempDir):
         t = telos.Telos()
         assert telos.pop_task(t, t.board.todo.task("base")) == 1
         assert [task.name for task in t.board.todo.tasks()] == ["base", "mid"]
+
+    def test_done_prints_git_error_on_land_failure(self):
+        make_task("done", "x")
+        error = subprocess.CalledProcessError(
+            1, ["git", "push"], "", "fatal: rejected"
+        )
+        out = io.StringIO()
+        with mock.patch.object(telos.Task, "src_land", side_effect=error):
+            with contextlib.redirect_stdout(out):
+                assert telos.cmd_done(SimpleNamespace(task="x")) == 1
+        assert "git push failed" in out.getvalue()
+        assert "fatal: rejected" in out.getvalue()

@@ -1,5 +1,8 @@
 import contextlib
 import io
+import os
+import subprocess
+import tempfile
 from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
@@ -137,6 +140,53 @@ class TestRun(InTempDir):
         text = self.run_captured(agent)
 
         assert "example: sent back to inprogress, see " in text
+
+    def test_git_failure_blocks_only_that_task(self):
+        Path("board/todo/other").mkdir(parents=True)
+        real_refresh = telos.Repo.refresh
+
+        def refresh(repo, branch):
+            if repo.path.endswith("example/src"):
+                raise subprocess.CalledProcessError(
+                    1, ["git", "fetch"], "", "fatal: boom"
+                )
+            return real_refresh(repo, branch)
+
+        with mock.patch.object(telos.Repo, "refresh", refresh):
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                result, calls = self.run_with_agent(lambda board, task: None)
+
+        assert result == 1
+        assert calls == [("inprogress", "other")]
+        blocked = Path("board/todo/example/blocked.md").read_text()
+        assert "git fetch" in blocked
+        assert "fatal: boom" in blocked
+        assert "- **To unblock:**" in blocked
+        assert "stopping example: git failed" in out.getvalue()
+
+    def test_no_git_output_on_success(self):
+        def agent(board, task):
+            target = "review" if board == "inprogress" else "done"
+            Path("board", board, task, "next").write_text(target)
+
+        # subprocess output bypasses redirect_stdout: redirect the fds
+        with tempfile.TemporaryFile("w+") as capture:
+            saved = [os.dup(1), os.dup(2)]
+            os.dup2(capture.fileno(), 1)
+            os.dup2(capture.fileno(), 2)
+            try:
+                self.run_with_agent(agent)
+            finally:
+                os.dup2(saved[0], 1)
+                os.dup2(saved[1], 2)
+                for fd in saved:
+                    os.close(fd)
+            capture.seek(0)
+            text = capture.read()
+
+        assert "Cloning into" not in text
+        assert "Switched to" not in text
 
     def test_say_colors_only_on_a_terminal(self):
         out = io.StringIO()

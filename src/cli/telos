@@ -109,6 +109,10 @@ def select_menu(
         print(f"Invalid choice, enter a number between 1 and {len(names)}.")
 
 
+# git call kwargs: raise on failure, keep the output out of the terminal
+QUIET = {"check": True, "capture_output": True, "text": True}
+
+
 class Repo:
     def __init__(self, path: str):
         self.path = path
@@ -127,14 +131,16 @@ class Repo:
     def clone(self, repo: str, branch: str, new_branch: str) -> None:
         """Clone `branch` of `repo` here and start `new_branch` from it."""
         if not self.exists():
-            subprocess.run(["git", "clone", "-b", branch, repo, self.path], check=True)
-            self.git("checkout", "-b", new_branch, check=True)
+            subprocess.run(
+                ["git", "clone", "-b", branch, repo, self.path], **QUIET
+            )
+            self.git("checkout", "-b", new_branch, **QUIET)
 
     def commit(self, message: str) -> bool:
         if self.exists():
-            self.git("add", ".", check=True)
+            self.git("add", ".", **QUIET)
             if self.git("diff", "--cached", "--quiet").returncode:
-                self.git("commit", "-m", message, check=True)
+                self.git("commit", "-m", message, **QUIET)
                 return True
         return False
 
@@ -154,14 +160,17 @@ class Repo:
 
     def push(self, branch: str) -> None:
         # the agent may have rebuilt the task branch from the base
-        self.git("push", "--force-with-lease", "-u", "origin", branch, check=True)
+        self.git("push", "--force-with-lease", "-u", "origin", branch, **QUIET)
 
     def refresh(self, branch: str) -> bool:
         """Fetch origin and rebase the current branch onto the latest
         `branch`; on a conflict the rebase is left in progress for the agent
         to resolve and False returned."""
-        self.git("fetch", "--prune", "origin", check=True)
-        return self.git("rebase", "--autostash", f"origin/{branch}").returncode == 0
+        self.git("fetch", "--prune", "origin", **QUIET)
+        rebase = self.git(
+            "rebase", "--autostash", f"origin/{branch}", capture_output=True
+        )
+        return rebase.returncode == 0
 
     def rebasing(self) -> bool:
         git_dir = os.path.join(self.path, ".git")
@@ -934,7 +943,7 @@ def rebase_task(
             return
         if src.conflicted():
             say("stop", f"restarting {task.name}: its changes conflict with {base}")
-            src.git("rebase", "--abort", check=True)
+            src.git("rebase", "--abort", **QUIET)
             # --force: the abort re-applies refresh()'s autostash, and the
             # restart discards that uncommitted work anyway
             src.git(
@@ -944,13 +953,15 @@ def rebase_task(
                 "-B",
                 task.name,
                 f"origin/{base}",
-                check=True,
+                **QUIET,
             )
             return
-        src.git("-c", "core.editor=true", "rebase", "--continue")
+        src.git(
+            "-c", "core.editor=true", "rebase", "--continue", capture_output=True
+        )
         if src.rebasing() and not src.conflicted():
             # stuck without conflicts (e.g. an empty commit): give up cleanly
-            src.git("rebase", "--abort")
+            src.git("rebase", "--abort", capture_output=True)
             return
 
 
@@ -959,7 +970,7 @@ def sync_src(telos: "Telos", task: Task, base: str) -> bool:
     rebase hit conflicts and is left in progress."""
     if telos.config["src"]["repo"] and telos.src.is_clean():
         # bring src/ up to date with the remote before branching off it
-        telos.src.git("pull", "--ff-only")
+        telos.src.git("pull", "--ff-only", capture_output=True)
     # no remote configured: branch off the local src/ checkout
     task.src.clone(SRC_DIR, base, task.name)
     # an existing clone may be behind: a dependency was reworked or merged
@@ -1077,6 +1088,32 @@ def next_step_hint(telos: "Telos") -> str | None:
     return "backlog is empty: define new tasks with `telos idea` / `telos propose`"
 
 
+def block_on_command_error(
+    telos: "Telos", task: Task, error: subprocess.CalledProcessError
+) -> None:
+    """Write blocked.md for a task whose command failed, and say so."""
+    board = next(b for b in vars(telos.board).values() if b.task(task.name))
+    task_dir = board.task(task.name).path
+    command = " ".join(map(str, error.cmd))
+    kind = "git" if str(error.cmd[0]) == "git" else "command"
+    raw = f"{error.stderr or ''}{error.stdout or ''}".strip()
+    output = "\n".join(f"  {line}" for line in raw.splitlines())
+    blocked_md = os.path.join(task_dir, "blocked.md")
+    Path(blocked_md).write_text(
+        f"# Blocked: {kind} failed\n"
+        "\n"
+        f"- **Stage:** {board.name}\n"
+        f"- **What failed:** `{command}` exited with {error.returncode}:\n"
+        f"{output}\n"
+        f"- **Why:** {kind} failed while telos prepared or landed the task.\n"
+        "- **Tried:** nothing, telos stopped the task.\n"
+        "- **To unblock:** fix the cause above (network, remote, permissions,\n"
+        f"  a dirty or broken clone in {task_dir}/src), then run\n"
+        f"  `telos run -f` or `telos unblock {task.name}`.\n"
+    )
+    say("stop", f"stopping {task.name}: {kind} failed, see {blocked_md}")
+
+
 def cmd_run(args):
     telos = Telos()
     only = args.task
@@ -1118,9 +1155,14 @@ def cmd_run(args):
                 continue
             progressed = True
             runs[task.name] += 1
-            if not run_task(
-                telos, board, task, args.interactive, args.force, runs[task.name]
-            ):
+            try:
+                ran = run_task(
+                    telos, board, task, args.interactive, args.force, runs[task.name]
+                )
+            except subprocess.CalledProcessError as error:
+                block_on_command_error(telos, task, error)
+                ran = False
+            if not ran:
                 stopped.add(task.name)
             elif runs[task.name] >= MAX_TASK_RUNS:
                 say(
@@ -1257,7 +1299,12 @@ def cmd_done(args):
         )
         return 1
 
-    task.src_land()
+    try:
+        task.src_land()
+    except subprocess.CalledProcessError as error:
+        print(f"{' '.join(map(str, error.cmd))} failed:")
+        print(f"{error.stderr or ''}{error.stdout or ''}".strip())
+        return 1
     if merge and src["repo"]:
         # the task branch was pushed to the remote, bring it into src/
         telos.src.git("fetch", "origin", f"{task.name}:{task.name}")
