@@ -23,11 +23,6 @@ def _make_task(path):
 
 
 class TestCli(unittest.TestCase):
-    def test_skill_prompt(self):
-        assert telos.Telos.skill_prompt("telos-idea") == "/telos-idea"
-        assert telos.Telos.skill_prompt("telos-idea", "a cache") == "/telos-idea a cache"
-        assert telos.Telos.skill_prompt("telos-propose", "") == "/telos-propose"
-
     def test_select_menu(self):
         assert _menu([""]) == "a"
         assert _menu(["2"]) == "b"

@@ -157,12 +157,6 @@ class TestTaskMetadata(InTempDir):
         task = telos.Task(str(make_task("todo", "z", priority="high")))
         assert task.priority is None
 
-    def test_old_name_is_the_fallback_for_missing_files(self):
-        task = telos.Task(str(make_task("todo", "P1-src-FEAT-x")))
-        assert (task.type, task.priority) == ("feature", 1)
-        task = telos.Task(str(make_task("todo", "P2-telos-BUG-y")))
-        assert (task.type, task.priority) == ("bug", 2)
-
     def test_plan_order_reads_metadata(self):
         make_task("todo", "low", type="bug", priority=3)
         make_task("todo", "high_docs", type="docs", priority=0)
@@ -172,3 +166,23 @@ class TestTaskMetadata(InTempDir):
         assert [task.name for _, task in plan] == [
             "high_bug", "high_docs", "low", "bare",
         ]
+
+
+class TestPop(InTempDir):
+    def test_pop_moves_transitive_dependents(self):
+        make_task("todo", "base")
+        make_task("todo", "mid", dependencies=["base"])
+        make_task("todo", "top", dependencies=["mid"])
+        make_task("todo", "other")
+        t = telos.Telos()
+        assert telos.pop_task(t, t.board.todo.task("base")) == 0
+        assert [task.name for task in t.board.todo.tasks()] == ["other"]
+        assert [task.name for task in t.board.backlog.tasks()] == ["base", "mid", "top"]
+
+    def test_pop_refuses_when_a_dependent_is_past_todo(self):
+        make_task("todo", "base")
+        make_task("todo", "mid", dependencies=["base"])
+        make_task("review", "top", dependencies=["mid"])
+        t = telos.Telos()
+        assert telos.pop_task(t, t.board.todo.task("base")) == 1
+        assert [task.name for task in t.board.todo.tasks()] == ["base", "mid"]

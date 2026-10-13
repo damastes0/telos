@@ -4,7 +4,6 @@ import argparse
 import glob
 import graphlib
 import os
-import re
 import shutil
 import subprocess
 import sys
@@ -43,7 +42,6 @@ CONFIG_DEFAULT = {
 MAX_TASK_RUNS = 6
 
 BOARD_DIR = "board"
-LEGACY_IDEAS_DIR = os.path.join(BOARD_DIR, "ideas")
 BOARD_ARCHIVE_DONE_DIR = os.path.join(BOARD_DIR, "archive", "done")
 STAGE_NAMES = ("propose", "backlog", "todo", "inprogress", "review", "done")
 STAGES = {name: os.path.join(BOARD_DIR, name) for name in STAGE_NAMES}
@@ -70,37 +68,6 @@ TYPES = {
     "feature": "feature to build",
     "docs": "documentation",
 }
-# `telos add all` means every backlog task, so no task may use these slugs
-RESERVED_SLUGS = {"all"}
-
-# task names used to carry the metadata: P<n>-<repo>-<CODE>-<slug>
-# (backlog and later) or <CODE>-<slug> (propose); only `update` still reads them
-OLD_TYPE_CODES = {
-    "SEC": "security",
-    "BUG": "bug",
-    "PERF": "performance",
-    "TEST": "test",
-    "REF": "refactor",
-    "FEAT": "feature",
-    "DOC": "docs",
-}
-OLD_BACKLOG_NAME = re.compile(r"^P(\d)-([^-]+)-([A-Z]+)-(.+)$")
-OLD_PROPOSE_NAME = re.compile(r"^([A-Z]+)-(.+)$")
-
-
-def parse_old_name(name: str) -> tuple[str, dict[str, str]] | None:
-    """Slug and metadata files of an old-style name, None for a plain slug."""
-    if m := OLD_BACKLOG_NAME.match(name):
-        priority, _repo, code, slug = m.groups()
-        files = {PRIORITY_FILE: priority}
-    elif m := OLD_PROPOSE_NAME.match(name):
-        code, slug = m.groups()
-        files = {}
-    else:
-        return None
-    if code not in OLD_TYPE_CODES:
-        return None
-    return slug, {TYPE_FILE: OLD_TYPE_CODES[code], **files}
 
 
 def select_menu(
@@ -262,11 +229,7 @@ class Task:
         return int(value) if value.isdigit() and int(value) in PRIORITIES else None
 
     def _metadata(self, filename: str) -> str:
-        """File value; falls back to the old-style name for unmigrated tasks."""
-        if value := self._read(filename).strip():
-            return value
-        _, old_files = parse_old_name(self.name) or ("", {})
-        return old_files.get(filename, "")
+        return self._read(filename).strip()
 
     def exists(self) -> bool:
         return os.path.isdir(self.path)
@@ -278,6 +241,14 @@ class Task:
     @property
     def name(self) -> str:
         return os.path.basename(self.path)
+
+    @property
+    def blocked_md(self) -> str:
+        return os.path.join(self.path, BLOCKED_FILE)
+
+    @property
+    def is_blocked(self) -> bool:
+        return os.path.isfile(self.blocked_md)
 
     @cached_property
     def idea(self) -> str:
@@ -362,110 +333,7 @@ class Telos:
     def save(self):
         Path(CONFIG_PATH).write_text(yaml.safe_dump(self.config, indent=2))
 
-    def migrate_task_names(self) -> int:
-        """Move type and priority from propose/backlog task names to files."""
-        board = self.board
-        late = [board.todo, board.inprogress, board.review, board.done]
-        unfinished = [
-            task.name
-            for stage in late
-            for task in stage.tasks()
-            if parse_old_name(task.name)
-        ]
-        if unfinished:
-            print(
-                "cannot update task names: finish these tasks first "
-                "(their branches are named after the old name):"
-            )
-            for name in unfinished:
-                print(f"  - {name}")
-            return 1
-
-        candidates = {}
-        for stage in (board.propose, board.backlog):
-            for task in stage.tasks():
-                if parsed := parse_old_name(task.name):
-                    candidates[task.path] = parsed
-        everywhere = [*vars(board).values(), Board("archive", BOARD_ARCHIVE_DONE_DIR)]
-        taken = {task.name for stage in everywhere for task in stage.tasks()}
-        slug_uses = Counter(slug for slug, _ in candidates.values())
-
-        renamed = {}
-        for path, (slug, files) in candidates.items():
-            if slug_uses[slug] > 1 or slug in taken or slug in RESERVED_SLUGS:
-                print(f"warning: not renaming {path}: slug {slug!r} is already used")
-                continue
-            for filename, value in files.items():
-                Path(path, filename).write_text(f"{value}\n")
-            os.rename(path, os.path.join(os.path.dirname(path), slug))
-            renamed[os.path.basename(path)] = slug
-
-        for stage in vars(board).values():
-            for task in stage.tasks():
-                entries = task.dependencies
-                updated = [renamed.get(entry, entry) for entry in entries]
-                if updated != entries:
-                    Path(task.path, DEPENDENCIES_FILE).write_text(
-                        "".join(f"{entry}\n" for entry in updated)
-                    )
-        return 0
-
-    def migrate_ideas(self) -> None:
-        """Move board/ideas/<slug> into board/propose; never fails."""
-        legacy = Path(LEGACY_IDEAS_DIR)
-        propose = Path(STAGES["propose"])
-        if legacy.is_dir():
-            for idea in sorted(legacy.iterdir()):
-                if idea.name.startswith(".") or not idea.is_dir():
-                    continue
-                if (propose / idea.name).exists():
-                    print(f"warning: not moving {idea}: {propose / idea.name} exists")
-                    continue
-                propose.mkdir(parents=True, exist_ok=True)
-                shutil.move(str(idea), propose / idea.name)
-            if all(entry.name == ".gitkeep" for entry in legacy.iterdir()):
-                shutil.rmtree(legacy)
-            else:
-                print(f"warning: {legacy} still holds ideas that could not move")
-
-        legacy_boards = self.config.pop("boards", None)
-        if legacy_boards:
-            skills = self.config.setdefault("skills", {})
-            for name, legacy in legacy_boards.items():
-                skills.setdefault("idea" if name == "ideas" else name, legacy)
-            self.save()
-
-    def migrate_commands(self) -> None:
-        """Rename the backlog/todo skills, models and step files; never fails."""
-        for old in ("telos-backlog", "telos-todo"):
-            shutil.rmtree(os.path.join(SKILLS_DIR, old), ignore_errors=True)
-
-        skills = self.config.setdefault("skills", {})
-        changed = False
-        for old, new in (("backlog", "plan"), ("todo", "add")):
-            if old not in skills:
-                continue
-            value = skills.pop(old)
-            skills.setdefault(new, value)
-            changed = True
-        if changed:
-            self.save()
-
-        steps = Path(SPEC_DIR, "steps")
-        for old, new in (("backlog", "plan"), ("todo", "add")):
-            source, target = steps / f"{old}.md", steps / f"{new}.md"
-            if not source.exists():
-                continue
-            if target.exists():
-                print(f"warning: not moving {source}: {target} exists")
-                continue
-            shutil.move(str(source), target)
-
     def update(self) -> int:
-        if code := self.migrate_task_names():
-            return code
-        self.migrate_ideas()
-        self.migrate_commands()
         variables = {
             "src_dir": SRC_DIR,
             "spec_dir": SPEC_DIR,
@@ -493,10 +361,6 @@ class Telos:
             Path(path, ".gitkeep").touch()
         return 0
 
-    @staticmethod
-    def skill_prompt(name: str, *args: str) -> str:
-        return " ".join([f"/{name}", *filter(None, args)])
-
     def run_skill(
         self,
         name: str,
@@ -505,7 +369,7 @@ class Telos:
         interactive: bool = True,
         model: str = None,
     ) -> int:
-        prompt = self.skill_prompt(name, *args)
+        prompt = " ".join([f"/{name}", *filter(None, args)])
         cmd = ["claude"]
         if not interactive or not sys.stdin.isatty():
             cmd += ["-p"]
@@ -623,12 +487,8 @@ def get_task(board: Board, slug: str) -> Task:
     return task
 
 
-ALL_TASKS = "All"
-
-
 def choose_task(
     board: Board,
-    slug: str | None = None,
     *,
     prompt: str = "Choose a task",
     allow_none: bool = False,
@@ -636,14 +496,12 @@ def choose_task(
     tasks: list[Task] | None = None,
 ) -> str | None:
     slugs = [task.name for task in (board.tasks() if tasks is None else tasks)]
-    if slug is None:
-        return select_menu(slugs, prompt, allow_none=allow_none, default=default)
-    return slug if slug in slugs else None
+    return select_menu(slugs, prompt, allow_none=allow_none, default=default)
 
 
 def print_dependency_tree(
     dependencies_tree: dict[str, dict[str, dict[str, str]]],
-) -> int:
+) -> None:
     def print_tree(board_name, task_name, shown_board, prefix):
         suffix = f" [{board_name}]" if board_name != shown_board else ""
         print(f"{prefix}{task_name}{suffix}")
@@ -659,7 +517,6 @@ def print_dependency_tree(
         for task_name in tasks:
             if task_name not in depended_on:
                 print_tree(board_name, task_name, board_name, "    ")
-    return 0
 
 
 def cmd_init(args):
@@ -808,33 +665,38 @@ def cmd_plan(args):
     return telos.run_skill("telos-plan", slug, model=telos.model("plan"))
 
 
-def pop_task(telos: "Telos", task: Task) -> int:
-    """Move a todo task and the todo tasks depending on it back to backlog."""
-    # name -> (board name, task directory)
-    dependents: dict[str, tuple[str, str]] = {}
+def dependents(names: set[str], boards: list[Board]) -> list[tuple[Board, Task]]:
+    """Tasks in `boards` that depend on `names`, directly or through each
+    other, in the order they were found."""
+    wanted = set(names)
+    found = []
     grew = True
     while grew:
         grew = False
-        for board in active_boards(telos):
-            for other in board.tasks():
-                if other.name in dependents:
+        for board in boards:
+            for task in board.tasks():
+                if task.name in wanted or not wanted.intersection(task.dependencies):
                     continue
-                wanted = {task.name, *dependents}
-                if wanted.intersection(other.dependencies):
-                    dependents[other.name] = (board.name, other.path)
-                    grew = True
+                found.append((board, task))
+                wanted.add(task.name)
+                grew = True
+    return found
 
-    past_todo = {n: b for n, (b, _) in dependents.items() if b != "todo"}
+
+def pop_task(telos: "Telos", task: Task) -> int:
+    """Move a todo task and the todo tasks depending on it back to backlog."""
+    found = dependents({task.name}, active_boards(telos))
+
+    past_todo = [(board, other) for board, other in found if board is not telos.board.todo]
     if past_todo:
-        print(f"cannot pop {task.name}: these tasks depend on it " "and are past todo")
-        for name, board_name in past_todo.items():
-            print(f"  {name} ({board_name})")
+        print(f"cannot pop {task.name}: these tasks depend on it and are past todo")
+        for board, other in past_todo:
+            print(f"  {other.name} ({board.name})")
         return 1
 
     backlog = telos.board.backlog
-    moves = [(n, path) for n, (_, path) in dependents.items()]
-    moves.append((task.name, task.path))
-    taken = [n for n, _ in moves if os.path.exists(os.path.join(backlog.path, n))]
+    moves = [other for _, other in found] + [task]
+    taken = [t.name for t in moves if os.path.exists(os.path.join(backlog.path, t.name))]
     if taken:
         print(f"cannot pop {task.name}: already in {backlog.name}:")
         for name in taken:
@@ -842,9 +704,9 @@ def pop_task(telos: "Telos", task: Task) -> int:
         return 1
 
     os.makedirs(backlog.path, exist_ok=True)
-    for name, path in moves:
-        shutil.move(path, backlog.path)
-        print(f"{name}: todo -> {backlog.name}")
+    for moved in moves:
+        shutil.move(moved.path, backlog.path)
+        print(f"{moved.name}: todo -> {backlog.name}")
     return 0
 
 
@@ -861,7 +723,7 @@ def cmd_pop(args):
 def settle_steps(telos: "Telos") -> list[str]:
     """What the user has to do before src/ is settled, one hint per issue."""
     base = telos.config["src"]["branch"]
-    if not telos.src.attention(base):
+    if not os.path.isdir(os.path.join(SRC_DIR, ".git")):
         return []
 
     steps = []
@@ -912,18 +774,15 @@ def cmd_add(args):
     text = " ".join(args.slug or [])
     if text and not telos.board.backlog.task(text):
         return add_from_description(telos, text)
+    if text:
+        return run_add(text)
 
     slugs = [task.name for task in telos.board.backlog.tasks()]
-    if text or len(slugs) < 2:
-        if slug := choose_task(telos.board.backlog, text or None):
-            return run_add(slug)
+    if not slugs:
         return 0
-
-    pick = select_menu([ALL_TASKS] + slugs, "Choose a task")
-    if pick != ALL_TASKS:
-        return run_add(pick)
-
-    return run_add("all")
+    options = slugs if len(slugs) == 1 else ["All", *slugs]
+    pick = select_menu(options, "Choose a task")
+    return run_add("all" if pick == "All" else pick)
 
 
 def add_from_description(telos: "Telos", description: str) -> int:
@@ -949,7 +808,8 @@ def add_from_description(telos: "Telos", description: str) -> int:
 def cmd_tree(args):
     b = Telos().board
     boards = [b.done, b.review, b.inprogress, b.todo, b.backlog, b.propose]
-    return print_dependency_tree(dependencies_tree(*boards))
+    print_dependency_tree(dependencies_tree(*boards))
+    return 0
 
 
 def cmd_next(args):
@@ -1062,16 +922,15 @@ def run_task(
     """Advance the task one stage; False when it had to be skipped or the
     agent left it where it was (blocked). With force, a blocked.md is moved
     aside to the next free blocked_<n>.md and the task runs."""
-    blocked_md = os.path.join(task.path, BLOCKED_FILE)
-    if os.path.isfile(blocked_md):
+    if task.is_blocked:
         if not force:
             print(
-                f"skipping {task.name}: blocked, see {blocked_md} "
+                f"skipping {task.name}: blocked, see {task.blocked_md} "
                 f"(run telos unblock {task.name}, or telos run -f)"
             )
             return False
         old = len(glob.glob(os.path.join(task.path, "blocked_*.md")))
-        os.rename(blocked_md, os.path.join(task.path, f"blocked_{old}.md"))
+        os.rename(task.blocked_md, os.path.join(task.path, f"blocked_{old}.md"))
 
     branch = None
     if board.name == telos.board.todo.name:
@@ -1091,7 +950,7 @@ def run_task(
         if not task.src.contains(f"origin/{base}"):
             print(
                 f"skipping {task.name}: rebasing onto {base} failed, "
-                f"see {task.path}/{BLOCKED_FILE}"
+                f"see {task.blocked_md}"
             )
             return False
 
@@ -1114,7 +973,7 @@ def run_task(
     if board is started:
         print(
             f"stopping {task.name}: it stayed in {board.name}, "
-            f"see {task.path}/{BLOCKED_FILE}"
+            f"see {task.blocked_md}"
         )
         return False
     if board.name == telos.board.done.name:
@@ -1215,7 +1074,7 @@ def run_summary(
 
     for board in active_boards(telos):
         for task in board.tasks():
-            if os.path.isfile(os.path.join(task.path, BLOCKED_FILE)):
+            if task.is_blocked:
                 buckets["blocked"].append(task.name)
             elif task.name in stopped and set(task.dependencies) <= done_names:
                 buckets["stopped"].append(task.name)
@@ -1252,14 +1111,14 @@ def blocked_tasks(telos: "Telos") -> list[tuple[Board, Task]]:
         (board, task)
         for board in active_boards(telos)
         for task in board.tasks()
-        if os.path.isfile(os.path.join(task.path, BLOCKED_FILE))
+        if task.is_blocked
     ]
 
 
 def cmd_blocked(args):
     for board, task in blocked_tasks(Telos()):
         print(f"{board.name}  {task.name}")
-        if hint := unblock_hint(os.path.join(task.path, BLOCKED_FILE)):
+        if hint := unblock_hint(task.blocked_md):
             print(textwrap.indent(hint, "    "))
     return 0
 
@@ -1285,7 +1144,7 @@ def cmd_unblock(args):
     if not found:
         sys.exit(f"Task `{name}` is not in todo, inprogress or review")
     board, task = found[0]
-    if not os.path.isfile(os.path.join(task.path, BLOCKED_FILE)):
+    if not task.is_blocked:
         sys.exit(f"Task `{task.name}` is not blocked: it has no {BLOCKED_FILE}")
 
     base = start_branch(telos, task) or telos.config["src"]["branch"]
@@ -1405,22 +1264,15 @@ def cmd_reject(args):
     # (a dependency in an earlier board), so they are sent back as well
     rejected = {task.name}
     later_boards = [telos.board.inprogress, telos.board.review, telos.board.done]
-    found = True
-    while found:
-        found = False
-        for board in later_boards:
-            for other in board.tasks():
-                blockers = rejected.intersection(other.dependencies)
-                if not blockers:
-                    continue
-                reason = (
-                    f"Dependency {', '.join(sorted(blockers))} was rejected at merge. "
-                    "Revisit this task once it is fixed and done: rebuild on top "
-                    "of its new work."
-                )
-                send_back_to_todo(other, reason)
-                rejected.add(other.name)
-                found = True
+    for _, other in dependents(rejected, later_boards):
+        blockers = rejected.intersection(other.dependencies)
+        reason = (
+            f"Dependency {', '.join(sorted(blockers))} was rejected at merge. "
+            "Revisit this task once it is fixed and done: rebuild on top "
+            "of its new work."
+        )
+        send_back_to_todo(other, reason)
+        rejected.add(other.name)
     return 0
 
 
@@ -1481,10 +1333,8 @@ def build_parser():
         help="branch to clone and use as default",
         default="develop",
     )
-    p_init.set_defaults(func=cmd_init)
 
-    p_update = sub.add_parser("update", help="update telos templates")
-    p_update.set_defaults(func=cmd_update)
+    sub.add_parser("update", help="update telos templates")
 
     p_idea = sub.add_parser("idea", help="run the agent on the ideas board prompt")
     p_idea.add_argument(
@@ -1494,7 +1344,6 @@ def build_parser():
         "`suggest` lets the agent propose its own telos_* ideas; "
         "otherwise an idea description (if given, runs non-interactively)",
     )
-    p_idea.set_defaults(func=cmd_idea)
 
     p_propose = sub.add_parser(
         "propose", help="turn an idea into a description and promote it"
@@ -1504,7 +1353,6 @@ def build_parser():
         nargs="*",
         help="an existing idea slug, or a fresh idea description; omit to pick from a list",
     )
-    p_propose.set_defaults(func=cmd_propose)
 
     p_plan = sub.add_parser(
         "plan",
@@ -1515,7 +1363,6 @@ def build_parser():
         nargs="*",
         help="a proposed task slug, or a task description; " "omit to pick from a list",
     )
-    p_plan.set_defaults(func=cmd_plan)
 
     p_add = sub.add_parser(
         "add", help="write implementation steps for a backlog task and move it to todo"
@@ -1525,7 +1372,6 @@ def build_parser():
         nargs="*",
         help="a backlog task slug, or a task description; omit to pick from a list",
     )
-    p_add.set_defaults(func=cmd_add)
 
     p_pop = sub.add_parser(
         "pop",
@@ -1534,18 +1380,10 @@ def build_parser():
     p_pop.add_argument(
         "slug", nargs="?", help="a todo task slug; omit to pick from a list"
     )
-    p_pop.set_defaults(func=cmd_pop)
 
-    p_tree = sub.add_parser("tree", help="view the tree structure of the boards")
-    p_tree.set_defaults(func=cmd_tree)
-
-    p_next = sub.add_parser("next", help="show the next task to run")
-    p_next.set_defaults(func=cmd_next)
-
-    p_status = sub.add_parser(
-        "status", help="count tasks per stage and check the src repository"
-    )
-    p_status.set_defaults(func=cmd_status)
+    sub.add_parser("tree", help="view the tree structure of the boards")
+    sub.add_parser("next", help="show the next task to run")
+    sub.add_parser("status", help="count tasks per stage and check the src repository")
 
     p_run = sub.add_parser("run", help="advance the next task one stage")
     p_run.add_argument(
@@ -1560,12 +1398,8 @@ def build_parser():
         action="store_true",
         help="retry blocked tasks: move blocked.md aside and run them",
     )
-    p_run.set_defaults(func=cmd_run)
 
-    p_blocked = sub.add_parser(
-        "blocked", help="list active tasks that have a blocked.md"
-    )
-    p_blocked.set_defaults(func=cmd_blocked)
+    sub.add_parser("blocked", help="list active tasks that have a blocked.md")
 
     p_unblock = sub.add_parser(
         "unblock",
@@ -1576,7 +1410,6 @@ def build_parser():
         nargs="?",
         help="a blocked task in todo, inprogress or review; omit to pick from a list",
     )
-    p_unblock.set_defaults(func=cmd_unblock)
 
     p_done = sub.add_parser(
         "done",
@@ -1587,19 +1420,20 @@ def build_parser():
         nargs="?",
         help="a task in the done board; omit to pick from a list",
     )
-    p_done.set_defaults(func=cmd_done)
 
-    p_accept = sub.add_parser(
+    sub.add_parser(
         "accept", help="commit the merge started by `telos done` and archive the task"
     )
-    p_accept.set_defaults(func=cmd_accept)
 
     p_reject = sub.add_parser(
         "reject",
         help="abort the merge started by `telos done` and send the task back to todo",
     )
     p_reject.add_argument("reason", help="what to fix, saved to the task's reject.md")
-    p_reject.set_defaults(func=cmd_reject)
+
+    # every command `x` is handled by `cmd_x`
+    for name, command_parser in sub.choices.items():
+        command_parser.set_defaults(func=globals()[f"cmd_{name}"])
 
     parser.description = format_command_sections(sub)
     return parser

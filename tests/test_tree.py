@@ -14,5 +14,5 @@ class TestTree(unittest.TestCase):
         ]:
             out = io.StringIO()
             with contextlib.redirect_stdout(out):
-                assert telos.print_dependency_tree(tree) == 0
+                telos.print_dependency_tree(tree)
             assert out.getvalue() == expected, out.getvalue()
