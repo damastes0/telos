@@ -5,7 +5,7 @@ from unittest import mock
 
 from telos_loader import telos, InTempDir
 
-NAME = "P0-src-FEAT-x"
+NAME = "x"
 
 
 def git(path, *args):

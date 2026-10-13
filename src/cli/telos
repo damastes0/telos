@@ -4,6 +4,7 @@ import argparse
 import glob
 import graphlib
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -52,19 +53,53 @@ SKILLS_DIR = os.path.join(".claude", "skills")
 
 IDEA_FILE = "idea.md"
 DEPENDENCIES_FILE = "dependencies.md"
+TYPE_FILE = "type.md"
+PRIORITY_FILE = "priority.md"
+REPOSITORY_FILE = "repository.md"
 REJECT_FILE = "reject.md"
 BLOCKED_FILE = "blocked.md"
 
 PRIORITIES = [0, 1, 2, 3]
 TYPES = {
-    "SEC": "security issue",
-    "BUG": "defect",
-    "PERF": "performance issue",
-    "TEST": "testing",
-    "REF": "refactor",
-    "FEAT": "feature to build",
-    "DOC": "documentation",
+    "security": "security issue",
+    "bug": "defect",
+    "performance": "performance issue",
+    "test": "testing",
+    "refactor": "refactor",
+    "feature": "feature to build",
+    "docs": "documentation",
 }
+# `telos todo all` means every backlog task, so no task may use these slugs
+RESERVED_SLUGS = {"all"}
+
+# task names used to carry the metadata: P<n>-<repo>-<CODE>-<slug>
+# (backlog and later) or <CODE>-<slug> (propose); only `update` still reads them
+OLD_TYPE_CODES = {
+    "SEC": "security",
+    "BUG": "bug",
+    "PERF": "performance",
+    "TEST": "test",
+    "REF": "refactor",
+    "FEAT": "feature",
+    "DOC": "docs",
+}
+OLD_BACKLOG_NAME = re.compile(r"^P(\d)-([^-]+)-([A-Z]+)-(.+)$")
+OLD_PROPOSE_NAME = re.compile(r"^([A-Z]+)-(.+)$")
+
+
+def parse_old_name(name: str) -> tuple[str, dict[str, str]] | None:
+    """Slug and metadata files of an old-style name, None for a plain slug."""
+    if m := OLD_BACKLOG_NAME.match(name):
+        priority, repo, code, slug = m.groups()
+        files = {PRIORITY_FILE: priority, REPOSITORY_FILE: repo}
+    elif m := OLD_PROPOSE_NAME.match(name):
+        code, slug = m.groups()
+        files = {}
+    else:
+        return None
+    if code not in OLD_TYPE_CODES:
+        return None
+    return slug, {TYPE_FILE: OLD_TYPE_CODES[code], **files}
 
 
 def select_menu(
@@ -216,26 +251,25 @@ class Task:
         self.path = path
 
     @cached_property
-    def _parts(self) -> tuple[str, ...]:
-        return tuple(os.path.basename(self.path).split("-"))
-
-    @cached_property
     def type(self) -> str | None:
-        if len(self._parts) < 2:
-            return None
-        return self._parts[-2]
+        value = self._metadata(TYPE_FILE)
+        return value if value in TYPES else None
 
     @cached_property
     def repo(self) -> str | None:
-        if len(self._parts) < 3:
-            return None
-        return self._parts[-3]
+        return self._metadata(REPOSITORY_FILE) or None
 
     @cached_property
     def priority(self) -> int | None:
-        if len(self._parts) < 4:
-            return None
-        return int(self._parts[0][1:]) if self._parts[0].startswith("P") else None
+        value = self._metadata(PRIORITY_FILE)
+        return int(value) if value.isdigit() and int(value) in PRIORITIES else None
+
+    def _metadata(self, filename: str) -> str:
+        """File value; falls back to the old-style name for unmigrated tasks."""
+        if value := self._read(filename).strip():
+            return value
+        _, old_files = parse_old_name(self.name) or ("", {})
+        return old_files.get(filename, "")
 
     def exists(self) -> bool:
         return os.path.isdir(self.path)
@@ -328,7 +362,57 @@ class Telos:
     def save(self):
         Path(CONFIG_PATH).write_text(yaml.safe_dump(self.config, indent=2))
 
+    def migrate_task_names(self) -> int:
+        """Move type, priority and repo from propose/backlog task names to files."""
+        board = self.board
+        late = [board.todo, board.inprogress, board.review, board.done]
+        unfinished = [
+            task.name
+            for stage in late
+            for task in stage.tasks()
+            if parse_old_name(task.name)
+        ]
+        if unfinished:
+            print(
+                "cannot update task names: finish these tasks first "
+                "(their branches are named after the old name):"
+            )
+            for name in unfinished:
+                print(f"  - {name}")
+            return 1
+
+        candidates = {}
+        for stage in (board.propose, board.backlog):
+            for task in stage.tasks():
+                if parsed := parse_old_name(task.name):
+                    candidates[task.path] = parsed
+        everywhere = [*vars(board).values(), Board("archive", BOARD_ARCHIVE_DONE_DIR)]
+        taken = {task.name for stage in everywhere for task in stage.tasks()}
+        slug_uses = Counter(slug for slug, _ in candidates.values())
+
+        renamed = {}
+        for path, (slug, files) in candidates.items():
+            if slug_uses[slug] > 1 or slug in taken or slug in RESERVED_SLUGS:
+                print(f"warning: not renaming {path}: slug {slug!r} is already used")
+                continue
+            for filename, value in files.items():
+                Path(path, filename).write_text(f"{value}\n")
+            os.rename(path, os.path.join(os.path.dirname(path), slug))
+            renamed[os.path.basename(path)] = slug
+
+        for stage in vars(board).values():
+            for task in stage.tasks():
+                entries = task.dependencies
+                updated = [renamed.get(entry, entry) for entry in entries]
+                if updated != entries:
+                    Path(task.path, DEPENDENCIES_FILE).write_text(
+                        "".join(f"{entry}\n" for entry in updated)
+                    )
+        return 0
+
     def update(self) -> int:
+        if code := self.migrate_task_names():
+            return code
         variables = {
             "src_dir": SRC_DIR,
             "spec_dir": SPEC_DIR,
@@ -447,7 +531,7 @@ def build_plan(telos: "Telos") -> list[tuple[Board, Task]]:
         """Sort key for ready tasks, each part more important than the next:
         1. board: review, inprogress, todo
         2. repo: telos, other repos, src
-        3. priority: P0 first
+        3. priority: 0 first
         4. type: order of TYPES
         Tasks with a missing or unknown part go last within that part.
         """
@@ -559,7 +643,7 @@ def cmd_init(args):
 
 
 def cmd_update(args):
-    Telos().update()
+    return Telos().update()
 
 
 def cmd_idea(args):
@@ -1381,7 +1465,7 @@ def build_parser():
     p_backlog.add_argument(
         "slug",
         nargs="*",
-        help="a proposed task slug (<type>-<slug>), or a task description; "
+        help="a proposed task slug, or a task description; "
         "omit to pick from a list",
     )
     p_backlog.set_defaults(func=cmd_backlog)

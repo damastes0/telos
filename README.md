@@ -27,7 +27,7 @@ telos idea suggest                # let the agent propose its own telos_* ideas
 telos propose                     # pick an idea from a menu and sharpen it into board/propose
 telos propose <slug>              # propose an existing idea
 telos propose <text...>           # two or more words: propose a new idea from that description
-telos backlog [<type>-<slug>|<text...>]  # plan a proposed task into board/backlog; text: propose it first; no arg: pick from a menu
+telos backlog [<slug>|<text...>]  # plan a proposed task into board/backlog; text: propose it first; no arg: pick from a menu
 telos todo [<slug>|<text...>]      # write implementation steps into board/todo; text: propose and backlog it first; no arg: pick from a menu, "All" promotes every backlog task one by one
 telos pop [<slug>]                 # move a todo task and the todo tasks depending on it back to board/backlog; refused while a dependent is in inprogress/review
 telos tree                        # show task dependencies across done/review/inprogress/todo/backlog/propose

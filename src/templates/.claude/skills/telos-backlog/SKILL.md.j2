@@ -11,10 +11,10 @@ each one prioritized.
 
 ## Goal
 
-Take a task from `{{ board_propose_dir }}/<type>-<slug>/description.md` and write:
+Take a task from `{{ board_propose_dir }}/<slug>/description.md` and write:
 
 ```
-{{ board_propose_dir }}/<type>-<slug>/plan.md
+{{ board_propose_dir }}/<slug>/plan.md
 ```
 
 ## Steps
@@ -40,6 +40,9 @@ Take a task from `{{ board_propose_dir }}/<type>-<slug>/description.md` and writ
      `{{ spec_dir }}`, `AGENTS.md` and `.claude/` are read-only to its
      agent. A file generated from `{{ src_dir }}` changes through its
      source there; never put work outside the clone into a `src` unit.
+   - **slug** — lowercase, words separated by `_`, 2-4 words. Unique across
+     every board in `board/` and `board/archive/done` (check with `ls`), and
+     never `all`: `telos todo all` means every backlog task.
    - **dependencies** — which other units (in this plan or already on the
      board) must land first, if any.
 4. Write `plan.md`:
@@ -48,7 +51,7 @@ Take a task from `{{ board_propose_dir }}/<type>-<slug>/description.md` and writ
    # Plan: <short title>
 
    ## Subtasks
-   1. P<priority>-<repo>-<type>-<slug> — <one line>
+   1. <slug> — <one line> (priority, repo, type)
       depends on: <none, or list>
    2. ...
 
@@ -63,25 +66,34 @@ Take a task from `{{ board_propose_dir }}/<type>-<slug>/description.md` and writ
 For each subtask, create:
 
 ```
-{{ board_backlog_dir }}/P<priority>-<repo>-<type>-<slug>/description.md
+{{ board_backlog_dir }}/<slug>/description.md
+{{ board_backlog_dir }}/<slug>/type.md
+{{ board_backlog_dir }}/<slug>/priority.md
+{{ board_backlog_dir }}/<slug>/repository.md
 ```
 
 - `description.md` — carried over from
-  `{{ board_propose_dir }}/<type>-<slug>/description.md`, narrowed to that
+  `{{ board_propose_dir }}/<slug>/description.md`, narrowed to that
   subtask's scope.
+- `type.md` — one of {% for name in types %}`{{ name }}`{% if not loop.last %}, {% endif %}{% endfor %}; carried over from
+  `{{ board_propose_dir }}/<slug>/type.md` unless the subtask differs.
+- `priority.md` — the priority number.
+- `repository.md` — `telos` or `src`.
+
+Each metadata file holds that one value and a trailing newline.
 
 If the subtask has dependencies, also write:
 
 ```
-{{ board_backlog_dir }}/P<priority>-<repo>-<type>-<slug>/dependencies.md
+{{ board_backlog_dir }}/<slug>/dependencies.md
 ```
 
-- `dependencies.md` — one dependency per line, as
-  `P<priority>-<repo>-<type>-<slug>`. Omit this file entirely when the
-  subtask has no dependencies — do not write it with `none` or empty.
+- `dependencies.md` — one dependency per line, as its plain `<slug>`. Omit
+  this file entirely when the subtask has no dependencies — do not write it
+  with `none` or empty.
 
 Once every subtask directory is written, remove the original with
-`rm -r {{ board_propose_dir }}/<type>-<slug>/` — nothing may remain in
+`rm -r {{ board_propose_dir }}/<slug>/` — nothing may remain in
 `{{ board_propose_dir }}` for this task.
 
 If the user does not agree with the plan, leave `plan.md` in place for
@@ -92,7 +104,7 @@ Report the paths you wrote and stop.
 ## Arguments
 
 Anything passed after the skill name is a task slug in `{{ board_propose_dir }}`
-(`<type>-<slug>`). If empty, ask which task to plan.
+(`<slug>`). If empty, ask which task to plan.
 
 ## Project-specific additions
 

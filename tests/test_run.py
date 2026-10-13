@@ -11,7 +11,7 @@ class TestRun(InTempDir):
     def setUp(self):
         super().setUp()
         telos.Telos().update()
-        Path("board/todo/P0-telos-DOC-example").mkdir(parents=True)
+        Path("board/todo/example").mkdir(parents=True)
         self.args = SimpleNamespace(interactive=False, force=False)
 
     def run_with_agent(self, agent):
@@ -29,7 +29,7 @@ class TestRun(InTempDir):
         # the agent writes no `next`: the task stays put
         result, calls = self.run_with_agent(lambda board, task: None)
         assert result == 1
-        assert calls == [("inprogress", "P0-telos-DOC-example")]
+        assert calls == [("inprogress", "example")]
 
     def test_review_ping_pong_is_capped(self):
         def bounce(board, task):
@@ -41,39 +41,39 @@ class TestRun(InTempDir):
         assert len(calls) == telos.MAX_TASK_RUNS
 
     def test_force_retries_blocked_task(self):
-        blocked = Path("board/todo/P0-telos-DOC-blocked")
+        blocked = Path("board/todo/blocked")
         blocked.mkdir(parents=True)
         (blocked / "blocked.md").write_text("# Blocked: stuck\n")
         self.args.force = True
         result, calls = self.run_with_agent(lambda board, task: None)
-        assert any(task == "P0-telos-DOC-blocked" for _, task in calls), calls
-        (task_dir,) = Path("board").glob("*/P0-telos-DOC-blocked")
+        assert any(task == "blocked" for _, task in calls), calls
+        (task_dir,) = Path("board").glob("*/blocked")
         assert (task_dir / "blocked_0.md").exists()
         assert not (task_dir / "blocked.md").exists()
 
     def test_blocked_task_is_skipped(self):
-        blocked = Path("board/todo/P0-telos-DOC-blocked")
+        blocked = Path("board/todo/blocked")
         blocked.mkdir(parents=True)
         (blocked / "blocked.md").write_text("# Blocked: stuck\n")
 
         result, calls = self.run_with_agent(lambda board, task: None)
 
         assert result == 1
-        assert [task for _, task in calls] == ["P0-telos-DOC-example"]
+        assert [task for _, task in calls] == ["example"]
         assert (blocked / "blocked.md").exists()
 
     def test_summary_buckets(self):
         # example task: agent leaves it in place -> stopped
-        Path("board/todo/P0-telos-DOC-example").rmdir()
+        Path("board/todo/example").rmdir()
         for name in ("done", "stopped", "blocked", "waiting"):
-            Path(f"board/todo/P0-telos-DOC-{name}").mkdir(parents=True)
-        Path("board/todo/P0-telos-DOC-blocked/blocked.md").write_text("# Blocked\n")
-        Path("board/todo/P0-telos-DOC-waiting/dependencies.md").write_text(
-            "P0-telos-DOC-stopped\n"
+            Path(f"board/todo/{name}").mkdir(parents=True)
+        Path("board/todo/blocked/blocked.md").write_text("# Blocked\n")
+        Path("board/todo/waiting/dependencies.md").write_text(
+            "stopped\n"
         )
 
         def agent(board, task):
-            if task == "P0-telos-DOC-done":
+            if task == "done":
                 Path("board", board, task, "next").write_text("done")
 
         out = io.StringIO()
@@ -82,15 +82,15 @@ class TestRun(InTempDir):
 
         lines = out.getvalue().splitlines()
         assert "summary:" in lines
-        assert "  done:  P0-telos-DOC-done" in lines
-        assert "  blocked:  P0-telos-DOC-blocked" in lines
-        assert "  stopped:  P0-telos-DOC-stopped" in lines
-        assert "  waiting:  P0-telos-DOC-waiting" in lines
+        assert "  done:  done" in lines
+        assert "  blocked:  blocked" in lines
+        assert "  stopped:  stopped" in lines
+        assert "  waiting:  waiting" in lines
 
     def test_dependent_waits_for_dependency_in_same_run(self):
-        dependent = Path("board/todo/P1-telos-DOC-dependent")
+        dependent = Path("board/todo/dependent")
         dependent.mkdir(parents=True)
-        (dependent / "dependencies.md").write_text("P0-telos-DOC-example\n")
+        (dependent / "dependencies.md").write_text("example\n")
 
         def agent(board, task):
             # inprogress -> review -> done: the dependency needs two runs
@@ -101,10 +101,10 @@ class TestRun(InTempDir):
 
         assert result == 0
         assert [task for _, task in calls] == [
-            "P0-telos-DOC-example",
-            "P0-telos-DOC-example",
-            "P1-telos-DOC-dependent",
-            "P1-telos-DOC-dependent",
+            "example",
+            "example",
+            "dependent",
+            "dependent",
         ]
 
 
@@ -121,7 +121,7 @@ class TestRunHint(InTempDir):
         return out.getvalue()
 
     def test_backlog_task_hints_telos_todo(self):
-        Path("board/backlog/P0-telos-DOC-example").mkdir(parents=True)
+        Path("board/backlog/example").mkdir(parents=True)
         out = self.run_output()
         assert "no tasks available for execution" in out
         assert "`telos todo`" in out
@@ -133,5 +133,5 @@ class TestRunHint(InTempDir):
     def test_active_task_gets_no_hint(self):
         # dependency validation keeps `cmd_run` from reaching an empty plan
         # with active tasks, so check the helper directly
-        Path("board/todo/P0-telos-DOC-active").mkdir(parents=True)
+        Path("board/todo/active").mkdir(parents=True)
         assert telos.next_step_hint(telos.Telos()) is None

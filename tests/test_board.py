@@ -10,8 +10,8 @@ class TestBoard(InTempDir):
         telos.Telos().update()
         for path in telos.STAGES.values():
             assert Path(path, ".gitkeep").is_file(), path
-        Path("board/todo/P0-src-BUG-x").mkdir()
-        Path("board/todo/P0-src-BUG-x/description.md").touch()
-        subprocess.run(["mv", "board/todo/P0-src-BUG-x", "board/inprogress/"], check=True)
-        assert Path("board/inprogress/P0-src-BUG-x/description.md").exists()
-        assert [t.path for t in telos.Telos().board.inprogress.tasks()] == [os.path.join(telos.STAGES["inprogress"],"P0-src-BUG-x")]
+        Path("board/todo/x").mkdir()
+        Path("board/todo/x/description.md").touch()
+        subprocess.run(["mv", "board/todo/x", "board/inprogress/"], check=True)
+        assert Path("board/inprogress/x/description.md").exists()
+        assert [t.path for t in telos.Telos().board.inprogress.tasks()] == [os.path.join(telos.STAGES["inprogress"],"x")]

@@ -35,27 +35,29 @@ its own ideas whenever it spots something worth considering; their slugs always 
 ### Preparation
 Propose the task description file with detailed instructions for the agent.
 `telos propose` - analyzes the user input, and creates `{{ board_ideas_dir }}/<slug>/description.md`
-If the user agrees with the description, it is moved to the proposal stage to `{{ board_propose_dir }}/<type>-<slug>/description.md`,
-type being one of the predefined task types and determined based on the nature of the task.
+If the user agrees with the description, it is moved to the proposal stage to `{{ board_propose_dir }}/<slug>/description.md`,
+with the task type (one of the predefined task types, determined based on the nature of the task) written to `type.md` next to it.
 
 ### Backlog
 Create an execution plan for the task. Split into subtasks, determine dependencies, and tasks are prioritized.
-`telos backlog <type>-<slug>`
-creates `{{ board_propose_dir }}/<type>-<slug>/plan.md` with the execution plan for the task.
+`telos backlog <slug>`
+creates `{{ board_propose_dir }}/<slug>/plan.md` with the execution plan for the task.
 `telos backlog <description...>` (an argument that is not a task in `{{ board_propose_dir }}`) first runs `telos propose` on the description, then backlogs the new task; each stage is a separate skill run with its own approval, and the chain stops with a `next:` hint if a stage creates no task.
 `telos pop [<task>]` for a task in `{{ board_todo_dir }}` moves it and every todo task depending on it (transitively, via `dependencies.md`) back to `{{ board_backlog_dir }}` unchanged (`implementation.md`, `blocked*.md`, `reject*.md` and the `src/` clone are kept). If a dependent is in inprogress or review, it moves nothing, lists them and exits non-zero. It runs no agent and asks no confirmation.
-If user agrees with the plan, the task is moved to the backlog stage to `{{ board_backlog_dir }}/P<priority>-<repo>-<type>-<slug>/`
-or split into multiple subtasks, each with its own directory under `{{ board_backlog_dir }}/P<priority>-<repo>-<type>-<slug>/`
+If user agrees with the plan, the task is moved to the backlog stage to `{{ board_backlog_dir }}/<slug>/`
+or split into multiple subtasks, each with its own directory under `{{ board_backlog_dir }}/<slug>/`
 Each directory contains the following files:
 - `description.md` — the task description with instructions for the agent.
+- `type.md`, `priority.md`, `repository.md` — the task metadata, one value per
+  file (see **Task Directory Structure**).
 - `dependencies.md` — lists the task's dependencies, one per line. Present
   only when the task has dependencies; omitted otherwise.
 
 ### Todo
 Tasks in this phase are prepared for active work. An execution plan for the task is created and the task is prepared for active work.
-`telos todo P<priority>-<repo>-<type>-<slug>` creates `{{ board_backlog_dir }}/P<priority>-<repo>-<type>-<slug>/implementation.md`` with implementation steps for agent.
-If task has dependencies, they are also analyzed and for each one of them `implementation.md` is created under the corresponding directory in `{{ board_backlog_dir }}/P<priority>-<repo>-<type>-<slug>/`.
-If user accepts the implementation plan, the task is moved to the todo stage to `{{ board_todo_dir }}/P<priority>-<repo>-<type>-<slug>/`.
+`telos todo <slug>` creates `{{ board_backlog_dir }}/<slug>/implementation.md`` with implementation steps for agent.
+If task has dependencies, they are also analyzed and for each one of them `implementation.md` is created under the corresponding directory in `{{ board_backlog_dir }}/<slug>/`.
+If user accepts the implementation plan, the task is moved to the todo stage to `{{ board_todo_dir }}/<slug>/`.
 `telos todo` without a slug and with two or more backlog tasks offers "All" as the default menu entry: it runs one agent session that plans every backlog task with one subagent each (sequentially) and asks for a single approval at the end. Approved tasks move to todo; rejected or failed plans, and the tasks depending on them, stay in the backlog, while the others are unaffected.
 
 `telos todo <description...>` (an argument that is not a task in `{{ board_backlog_dir }}`) runs the `telos backlog <description...>` chain, then `telos-todo` on each new backlog task, so one command takes a description to `{{ board_todo_dir }}`. Each stage is a separate skill run with its own approval; the chain stops with `stopped:` / `next:` lines if a stage creates no task. The description goes only to propose.
@@ -69,12 +71,12 @@ Tasks are selected for execution as follows:
 - pick the next task from the todo based on priority and dependencies, if any
 - no tasks available for execution; when todo, inprogress and review are all empty, `telos run` also hints at the next step: add backlog tasks to todo with `telos todo`, or, if the backlog is empty, define new tasks with `telos idea` / `telos propose`
 If task is from:
-- review phase - review is done and if there are some issues or feedback, the `{{ board_review_dir }}/P<priority>-<repo>-<type>-<slug>/review.md` is created, 
-  and task is sent back to the inprogress stage to `{{ board_inprogress_dir }}/P<priority>-<repo>-<type>-<slug>/`, if there are no issues or feedback
-  task is moved to the done stage to `{{ board_done_dir }}/P<priority>-<repo>-<type>-<slug>/` (name unchanged, so dependencies keep resolving).
-- inprogress phase and review.md exists - task applies the feedback from the review and when completed renames review.md to the next free review_<n>.md (review_0.md, review_1.md, ...) and sends task to `{{ board_review_dir }}/P<priority>-<repo>-<type>-<slug>/`.
-- inprogress phase - if all implementation steps are completed successfully, the task is moved to the review stage to `{{ board_review_dir }}/P<priority>-<repo>-<type>-<slug>/`.
-- todo phase - task is selected for execution and moved to the inprogress stage to `{{ board_inprogress_dir }}/P<priority>-<repo>-<type>-<slug>/`.
+- review phase - review is done and if there are some issues or feedback, the `{{ board_review_dir }}/<slug>/review.md` is created, 
+  and task is sent back to the inprogress stage to `{{ board_inprogress_dir }}/<slug>/`, if there are no issues or feedback
+  task is moved to the done stage to `{{ board_done_dir }}/<slug>/` (name unchanged, so dependencies keep resolving).
+- inprogress phase and review.md exists - task applies the feedback from the review and when completed renames review.md to the next free review_<n>.md (review_0.md, review_1.md, ...) and sends task to `{{ board_review_dir }}/<slug>/`.
+- inprogress phase - if all implementation steps are completed successfully, the task is moved to the review stage to `{{ board_review_dir }}/<slug>/`.
+- todo phase - task is selected for execution and moved to the inprogress stage to `{{ board_inprogress_dir }}/<slug>/`.
 
 Stuck tasks:
 - `telos blocked` lists the tasks in todo, inprogress and review that have a `blocked.md`, with their "To unblock" line.
@@ -85,7 +87,7 @@ Stuck tasks:
 - `restarted.md` - written when a rebase is given up and the branch is rebuilt from the base. It means every step must be redone, and is renamed to the next free `restarted_<n>.md` when the work is done. A restart is not a block.
 
 ### Task workspace
-A `src` task works in `<task dir>/src`, a clone of `{{ src_dir }}/` checked out on a branch named after the task (`P<priority>-src-<type>-<slug>`).
+A `src` task works in `<task dir>/src`, a clone of `{{ src_dir }}/` checked out on a branch named after the task (`<slug>`).
 The branch is based on `develop` (the configured src branch), or on the one unmerged dependency branch it builds on, and is rebased when that base moves.
 The agent does not commit, push or move the task: it writes the target board name (`inprogress`, `review`, `done`) into `<task dir>/next`, and telos moves the task after the agent stops. No `next` file means the task stays where it is.
 
@@ -107,12 +109,18 @@ in `{{ src_dir }}/` (`git merge --no-commit --no-ff`) and waits for your review:
 
 ## Task Directory Structure
 
-- `priority`: {% for p in priorities %}`{{ p }}`{% if not loop.last %}, {% endif %}{% endfor %} — 0 is highest.
-- `repo`: which repo the task applies to — `telos` (this repo) or `src` (project's own source, `{{ src_dir }}`).
-- `type`: one of
-{% for code, desc in types.items() %}
-  - `{{ code }}` — {{ desc }}
-{%- endfor %}
-- `slug`: lowercase, words separated by `_`.
+A task is a directory named by its `<slug>`: lowercase, words separated by `_`,
+unique across all boards and the archive. `all` is reserved (`telos todo all`
+means every backlog task). The name never changes while the task moves through
+the stages. Metadata lives in files next to `description.md`, one value per file
+with a trailing newline:
 
-Example: `P1-src-FEAT-user_login`
+- `type.md` (from propose on): one of
+{% for name, desc in types.items() %}
+  - `{{ name }}` — {{ desc }}
+{%- endfor %}
+- `priority.md` (from backlog on): {% for p in priorities %}`{{ p }}`{% if not loop.last %}, {% endif %}{% endfor %} — 0 is highest.
+- `repository.md` (from backlog on): which repo the task applies to — `telos` (this repo) or `src` (project's own source, `{{ src_dir }}`).
+- `dependencies.md`: plain slugs, one per line.
+
+Example: `user_login` with `type.md` = `feature`, `priority.md` = `1`, `repository.md` = `src`
