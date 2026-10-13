@@ -1026,7 +1026,25 @@ def next_step_hint(telos: "Telos") -> str | None:
 
 def cmd_run(args):
     telos = Telos()
-    if not (plan := build_plan(telos)):
+    only = args.task
+
+    def plan_for_run():
+        plan = build_plan(telos)
+        return [(b, t) for b, t in plan if t.name == only] if only else plan
+
+    if only:
+        task = next(
+            (t for board in active_boards(telos) if (t := board.task(only))), None
+        )
+        if task is None:
+            print(f"{only} is not in todo, inprogress or review")
+            return 1
+        waiting = [d for d in task.dependencies if not telos.board.done.task(d)]
+        if waiting:
+            print(f"{only} is waiting for: {', '.join(waiting)}")
+            return 1
+
+    if not (plan := plan_for_run()):
         print("no tasks available for execution")
         if hint := next_step_hint(telos):
             print(hint)
@@ -1058,7 +1076,7 @@ def cmd_run(args):
 
         if not progressed:
             break
-        plan = [(b, t) for b, t in build_plan(telos) if t.name not in stopped]
+        plan = [(b, t) for b, t in plan_for_run() if t.name not in stopped]
 
     print_run_summary(run_summary(telos, runs, stopped))
 
@@ -1405,6 +1423,9 @@ def build_parser():
         "--force",
         action="store_true",
         help="retry blocked tasks: move blocked.md aside and run them",
+    )
+    p_run.add_argument(
+        "task", nargs="?", help="run only this task, until it is done"
     )
 
     sub.add_parser("blocked", help="list active tasks that have a blocked.md")
