@@ -522,7 +522,7 @@ def cmd_idea(args):
     cmd, rest = (words[0], words[1:]) if words else (None, [])
 
     if cmd == "ls":
-        for task in propose.tasks:
+        for task in propose.tasks():
             if task.is_idea:
                 print(task.name)
         return 0
@@ -1256,8 +1256,8 @@ def send_back_to_todo(task: Task, reason: str) -> None:
 
 COMMAND_SECTIONS = {
     "setup": ["init", "update"],
-    "create": ["idea", "propose", "plan"],
-    "implementation": ["add", "pop", "run", "unblock"],
+    "create tasks": ["idea", "propose", "plan"],
+    "task development": ["add", "pop", "run", "unblock"],
     "status": ["tree", "next", "status", "blocked"],
     "finishing": ["done", "accept", "reject"],
 }
