@@ -47,6 +47,28 @@ class TestCli(unittest.TestCase):
         assert parser.parse_args(["add", "x"]).func is telos.cmd_add
         assert parser.parse_args(["next"]).func is telos.cmd_next
 
+    def run_main_raising(self, error):
+        """Run `telos next` with cmd_next raising `error`; return (exit code, stderr)."""
+        buf = io.StringIO()
+        with mock.patch.object(sys, "argv", ["telos", "next"]), \
+                mock.patch.object(telos, "cmd_next", side_effect=error), \
+                contextlib.redirect_stderr(buf):
+            code = telos.main()
+        assert "Traceback" not in buf.getvalue()
+        return code, buf.getvalue()
+
+    def test_ctrl_c_prints_interrupted(self):
+        code, err = self.run_main_raising(KeyboardInterrupt())
+        assert code == 130
+        assert err == "interrupted\n"
+
+    def test_failed_subprocess_prints_one_line(self):
+        error = telos.subprocess.CalledProcessError(3, ["git", "push"], stderr="boom")
+        code, err = self.run_main_raising(error)
+        assert code == 3
+        assert "error: git push failed (exit 3)" in err
+        assert "boom" in err
+
 
 class TestRunSkillModel(InTempDir):
     def model_for(self, name, **kwargs):
