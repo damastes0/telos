@@ -22,6 +22,30 @@ def _make_task(path):
         Path(path, "description.md").write_text("description")
 
 
+class TestMenu(InTempDir):
+    def test_order_and_label(self):
+        specs = {
+            "zeta": (None, None),
+            "beta": (1, "feature"),
+            "alpha": (1, "feature"),
+            "bug_fix": (1, "bug"),
+            "urgent_one": (0, None),
+            "typed_only": (None, "bug"),
+        }
+        tasks = [
+            telos.Task(str(make_task("backlog", name, type=kind, priority=priority)))
+            for name, (priority, kind) in specs.items()
+        ]
+
+        ordered = [task.name for task in telos.menu_order(tasks)]
+        assert ordered == ["urgent_one", "bug_fix", "alpha", "beta", "typed_only", "zeta"]
+
+        labels = {task.name: telos.menu_label(task) for task in tasks}
+        assert labels["zeta"] == "zeta"
+        assert labels["typed_only"] == "typed only  [bug]"
+        assert labels["bug_fix"] == "bug fix  [P1 bug]"
+
+
 class TestCli(unittest.TestCase):
     def test_select_menu(self):
         assert _menu([""]) == "a"
@@ -31,6 +55,14 @@ class TestCli(unittest.TestCase):
         assert _menu([""], allow_none=True, default="None") is None
         assert _menu([""], default="b") == "b"
         assert _menu(["4", "x", "2"]) == "b"  # invalid entries re-prompt
+
+    def test_select_menu_labels(self):
+        buf = io.StringIO()
+        with mock.patch("builtins.input", return_value="2"), contextlib.redirect_stdout(buf):
+            pick = telos.select_menu(["a_b", "c_d"], "pick", allow_none=True, labels=["a b", "c d"])
+        assert pick == "c_d"
+        assert "1. a b" in buf.getvalue() and "a_b" not in buf.getvalue()
+        assert "3. None" in buf.getvalue()
 
     def test_no_args_prints_help(self):
         buf = io.StringIO()

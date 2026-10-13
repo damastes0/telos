@@ -76,27 +76,34 @@ def select_menu(
     prompt: str = "Choose one",
     allow_none: bool = False,
     default: str | None = None,
+    labels: list[str] | None = None,
 ) -> str | None:
-    """Numbered pick from `options`; with allow_none the last entry is None."""
+    """Numbered pick from `options`; with allow_none the last entry is None.
+
+    `labels`, when given, are printed instead of `options` (same order); the
+    return value is still an entry of `options`.
+    """
     if not options:
         return None
     if len(options) == 1 and not allow_none:
         return options[0]
 
-    labels = options + (["None"] if allow_none else [])
+    none_entry = ["None"] if allow_none else []
+    names = options + none_entry
+    shown = (labels or options) + none_entry
     # `default` is an option name, or "None" for the None entry (needs allow_none)
-    default_idx = labels.index(default) + 1 if default in labels else 1
+    default_idx = names.index(default) + 1 if default in names else 1
     print(prompt)
-    for i, name in enumerate(labels, 1):
-        print(f"  {i}. {name}")
+    for i, text in enumerate(shown, 1):
+        print(f"  {i}. {text}")
     while True:
-        choice = input(f"[1-{len(labels)}] (default {default_idx}): ").strip()
+        choice = input(f"[1-{len(names)}] (default {default_idx}): ").strip()
         if not choice:
             choice = str(default_idx)
-        if choice.isdigit() and 1 <= int(choice) <= len(labels):
+        if choice.isdigit() and 1 <= int(choice) <= len(names):
             idx = int(choice) - 1
             return None if allow_none and idx == len(options) else options[idx]
-        print(f"Invalid choice, enter a number between 1 and {len(labels)}.")
+        print(f"Invalid choice, enter a number between 1 and {len(names)}.")
 
 
 class Repo:
@@ -466,16 +473,44 @@ def get_task(board: Board, slug: str) -> Task:
     return task
 
 
+def menu_order(tasks: list[Task]) -> list[Task]:
+    """Tasks in pick-menu order: priority, then type, then name; missing parts last."""
+
+    def key(task):
+        priority_rank = len(PRIORITIES) if task.priority is None else task.priority
+        type_rank = list(TYPES).index(task.type) if task.type in TYPES else len(TYPES)
+        return priority_rank, type_rank, task.name
+
+    return sorted(tasks, key=key)
+
+
+def menu_label(task: Task) -> str:
+    """Readable pick-menu entry: `dict cli  [P1 feature]`; absent parts are left out."""
+    details = []
+    if task.priority is not None:
+        details.append(f"P{task.priority}")
+    if task.type:
+        details.append(task.type)
+    name = task.name.replace("_", " ")
+    return f"{name}  [{' '.join(details)}]" if details else name
+
+
 def choose_task(
-    board: Board,
+    board: Board | None = None,
     *,
     prompt: str = "Choose a task",
     allow_none: bool = False,
     default: str | None = None,
     tasks: list[Task] | None = None,
 ) -> str | None:
-    slugs = [task.name for task in (board.tasks() if tasks is None else tasks)]
-    return select_menu(slugs, prompt, allow_none=allow_none, default=default)
+    ordered = menu_order(board.tasks() if tasks is None else tasks)
+    return select_menu(
+        [task.name for task in ordered],
+        prompt,
+        allow_none=allow_none,
+        default=default,
+        labels=[menu_label(task) for task in ordered],
+    )
 
 
 def print_dependency_tree(
@@ -600,7 +635,7 @@ def chain_to_plan(telos: "Telos", description: str) -> list[str]:
         board.propose,
         "telos-propose",
         description,
-        listing=telos.board.propose.ideas,
+        listing=Board.proposals,
     )
     if not proposed:
         print("stopped: no task created")
@@ -757,11 +792,14 @@ def cmd_add(args):
     if text:
         return run_add(text)
 
-    slugs = [task.name for task in telos.board.backlog.tasks()]
-    if not slugs:
+    tasks = menu_order(telos.board.backlog.tasks())
+    if not tasks:
         return 0
-    options = slugs if len(slugs) == 1 else ["All", *slugs]
-    pick = select_menu(options, "Choose a task")
+    options = [task.name for task in tasks]
+    labels = [menu_label(task) for task in tasks]
+    if len(tasks) > 1:
+        options, labels = ["All", *options], ["All", *labels]
+    pick = select_menu(options, "Choose a task", labels=labels)
     return run_add("all" if pick == "All" else pick)
 
 
@@ -1105,9 +1143,9 @@ def cmd_unblock(args):
         if not blocked:
             print("no blocked tasks")
             return 0
-        name = select_menu(
-            [task.name for _, task in blocked],
-            "Choose a task to unblock",
+        name = choose_task(
+            tasks=[task for _, task in blocked],
+            prompt="Choose a task to unblock",
             allow_none=True,
         )
         if name is None:
