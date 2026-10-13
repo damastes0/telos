@@ -124,7 +124,7 @@ class TestRunHint(InTempDir):
         Path("board/backlog/example").mkdir(parents=True)
         out = self.run_output()
         assert "no tasks available for execution" in out
-        assert "`telos todo`" in out
+        assert "`telos add`" in out
 
     def test_empty_board_hints_idea_and_propose(self):
         out = self.run_output()

@@ -27,11 +27,10 @@ telos idea suggest                # let the agent propose its own telos_* ideas
 telos propose                     # pick an idea from a menu and sharpen it into board/propose
 telos propose <slug>              # propose an existing idea
 telos propose <text...>           # two or more words: propose a new idea from that description
-telos backlog [<slug>|<text...>]  # plan a proposed task into board/backlog; text: propose it first; no arg: pick from a menu
-telos todo [<slug>|<text...>]      # write implementation steps into board/todo; text: propose and backlog it first; no arg: pick from a menu, "All" promotes every backlog task one by one
+telos plan [<slug>|<text...>]     # plan a proposed task into board/backlog; text: propose it first; no arg: pick from a menu
+telos add [<slug>|<text...>]      # write implementation steps into board/todo; text: propose and plan it first; no arg: pick from a menu, "All" promotes every backlog task one by one
 telos pop [<slug>]                 # move a todo task and the todo tasks depending on it back to board/backlog; refused while a dependent is in inprogress/review
 telos tree                        # show task dependencies across done/review/inprogress/todo/backlog/propose
-telos plan                        # show the execution order of active tasks
 telos next                        # show the next task `telos run` will pick
 telos status                      # count tasks per stage and check the src repository
 telos run [-i]                    # advance active tasks until all are done; -i runs the agent interactively; with nothing active, hints at the next step
@@ -54,8 +53,8 @@ them, never replaces or skips them.
 |---------------------------------|----------------------------------------------|
 | `spec/steps/idea.md`            | `telos idea`                                 |
 | `spec/steps/propose.md`         | `telos propose`                              |
-| `spec/steps/backlog.md`         | `telos backlog`                              |
-| `spec/steps/todo.md`            | `telos todo`                                 |
+| `spec/steps/plan.md`            | `telos plan`                                 |
+| `spec/steps/add.md`             | `telos add`                                  |
 | `spec/steps/run.md`             | every `telos run` stage                      |
 | `spec/steps/run_todo.md`        | `telos run` on a todo task (→ inprogress)    |
 | `spec/steps/run_inprogress.md`  | `telos run` on an inprogress task (→ review) |

@@ -48,20 +48,28 @@ class TestCli(unittest.TestCase):
             sys.argv = old
         out = buf.getvalue()
         assert "usage: telos" in out
-        for cmd in ("init", "update", "idea", "propose", "backlog", "todo", "tree", "run"):
+        for cmd in ("init", "update", "idea", "propose", "plan", "add", "next", "tree", "run"):
             assert cmd in out
 
-    def test_prepare_command_is_gone(self):
-        old = sys.argv
-        sys.argv = ["telos", "prepare"]
-        try:
-            with contextlib.redirect_stderr(io.StringIO()) as err:
-                with self.assertRaises(SystemExit) as exit_info:
-                    telos.main()
-        finally:
-            sys.argv = old
-        assert exit_info.exception.code == 2
-        assert "invalid choice" in err.getvalue()
+    def test_old_commands_are_gone(self):
+        for command in ("prepare", "backlog", "todo"):
+            with self.subTest(command=command):
+                old = sys.argv
+                sys.argv = ["telos", command]
+                try:
+                    with contextlib.redirect_stderr(io.StringIO()) as err:
+                        with self.assertRaises(SystemExit) as exit_info:
+                            telos.main()
+                finally:
+                    sys.argv = old
+                assert exit_info.exception.code == 2
+                assert "invalid choice" in err.getvalue()
+
+    def test_new_commands_parse(self):
+        parser = telos.build_parser()
+        assert parser.parse_args(["plan", "x"]).func is telos.cmd_plan
+        assert parser.parse_args(["add", "x"]).func is telos.cmd_add
+        assert parser.parse_args(["next"]).func is telos.cmd_next
 
 
 class TestPropose(InTempDir):
@@ -104,7 +112,7 @@ class TestPropose(InTempDir):
         (task / "description.md").write_text("sharp")
         with self.assertRaises(SystemExit) as exit_info:
             self.propose(["caching"])
-        assert "telos backlog caching" in str(exit_info.exception)
+        assert "telos plan caching" in str(exit_info.exception)
 
 
 class TestIdeaLs(InTempDir):
@@ -120,7 +128,7 @@ class TestIdeaLs(InTempDir):
         assert out.getvalue().split() == ["raw"]
 
 
-class TestBacklog(InTempDir):
+class TestPlan(InTempDir):
     def setUp(self):
         super().setUp()
         telos.Telos().update()
@@ -137,7 +145,7 @@ class TestBacklog(InTempDir):
 
         out = io.StringIO()
         with mock.patch.object(telos.Telos, "run_skill", fake_run_skill), contextlib.redirect_stdout(out):
-            code = telos.cmd_backlog(SimpleNamespace(slug=words))
+            code = telos.cmd_plan(SimpleNamespace(slug=words))
         return code, calls, out.getvalue()
 
     def test_description_chains_propose_and_backlog(self):
@@ -145,13 +153,13 @@ class TestBacklog(InTempDir):
             ["add", "caching"],
             {
                 "telos-propose": "board/propose/x",
-                "telos-backlog": "board/backlog/x",
+                "telos-plan": "board/backlog/x",
             },
         )
         assert code == 0
         assert calls == [
             ("telos-propose", "add caching", "opus"),
-            ("telos-backlog", "x", "opus"),
+            ("telos-plan", "x", "opus"),
         ]
         assert Path("board/propose/x/description.md").exists()
 
@@ -176,16 +184,16 @@ class TestBacklog(InTempDir):
         )
         assert code == 1
         assert "stopped: task left in board/propose/x" in out
-        assert "next: telos backlog x" in out
+        assert "next: telos plan x" in out
 
     def test_known_slug_runs_backlog_only(self):
         Path("board/propose/x").mkdir(parents=True)
         code, calls, out = self.backlog(["x"], {})
         assert code == 0
-        assert calls == [("telos-backlog", "x", "opus")]
+        assert calls == [("telos-plan", "x", "opus")]
 
 
-class TestTodo(InTempDir):
+class TestAdd(InTempDir):
     def setUp(self):
         super().setUp()
         telos.Telos().update()
@@ -198,7 +206,7 @@ class TestTodo(InTempDir):
             mock.patch.object(telos.Telos, "run_skill", run_skill), \
             mock.patch("builtins.input", return_value=answer), \
             contextlib.redirect_stdout(io.StringIO()):
-            return telos.cmd_todo(SimpleNamespace(slug=words))
+            return telos.cmd_add(SimpleNamespace(slug=words))
 
     def recorder(self, calls, results=None):
         """Fake run_skill: record (skill name, slug) and return the
@@ -213,22 +221,22 @@ class TestTodo(InTempDir):
     def test_all_runs_one_session(self):
         calls = []
         assert self.todo(self.recorder(calls, {"all": 3}), answer="") == 3
-        assert calls == [("telos-todo", "all")]
+        assert calls == [("telos-add", "all")]
 
     def test_pick_one(self):
         calls = []
         assert self.todo(self.recorder(calls), answer="3") == 0
-        assert calls == [("telos-todo", "b")]
+        assert calls == [("telos-add", "b")]
 
     def test_single_task_no_menu(self):
         Path("board/backlog/b").rmdir()
         calls = []
         # answer=None: the menu would crash on input().strip()
         assert self.todo(self.recorder(calls)) == 0
-        assert calls == [("telos-todo", "a")]
+        assert calls == [("telos-add", "a")]
 
     def chain(self, creates, **kwargs):
-        """Run `telos todo "add caching"`; `creates` maps skill -> dirs to make."""
+        """Run `telos add "add caching"`; `creates` maps skill -> dirs to make."""
         calls = []
 
         def fake_run_skill(self, name, *args, **kw):
@@ -244,32 +252,32 @@ class TestTodo(InTempDir):
         with mock.patch.object(telos, "settle_steps", return_value=kwargs.get("settle", [])), \
             mock.patch.object(telos.Telos, "run_skill", fake_run_skill), \
             contextlib.redirect_stdout(out):
-            code = telos.cmd_todo(SimpleNamespace(slug=["add", "caching"]))
+            code = telos.cmd_add(SimpleNamespace(slug=["add", "caching"]))
         return code, calls, out.getvalue()
 
     def test_description_chains_to_todo(self):
         code, calls, out = self.chain({
             "telos-propose": ["board/propose/x"],
-            "telos-backlog": ["board/backlog/x"],
-            "telos-todo": ["board/todo/x"],
+            "telos-plan": ["board/backlog/x"],
+            "telos-add": ["board/todo/x"],
         })
         assert code == 0
         assert calls == [
             ("telos-propose", "add caching", "opus"),
-            ("telos-backlog", "x", "opus"),
-            ("telos-todo", "x", "sonnet"),
+            ("telos-plan", "x", "opus"),
+            ("telos-add", "x", "sonnet"),
         ]
 
     def test_description_split_runs_todo_per_task(self):
         code, calls, out = self.chain({
             "telos-propose": ["board/propose/x"],
-            "telos-backlog": ["board/backlog/x1", "board/backlog/x2"],
-            "telos-todo": "each",
+            "telos-plan": ["board/backlog/x1", "board/backlog/x2"],
+            "telos-add": "each",
         })
         assert code == 0
-        assert [c[:2] for c in calls if c[0] == "telos-todo"] == [
-            ("telos-todo", "x1"),
-            ("telos-todo", "x2"),
+        assert [c[:2] for c in calls if c[0] == "telos-add"] == [
+            ("telos-add", "x1"),
+            ("telos-add", "x2"),
         ]
 
     def test_stops_at_each_stage(self):
@@ -281,17 +289,17 @@ class TestTodo(InTempDir):
     def test_stops_when_backlog_rejected(self):
         code, calls, out = self.chain({"telos-propose": ["board/propose/x"]})
         assert code == 1
-        assert [c[0] for c in calls] == ["telos-propose", "telos-backlog"]
-        assert "next: telos backlog x" in out
+        assert [c[0] for c in calls] == ["telos-propose", "telos-plan"]
+        assert "next: telos plan x" in out
 
     def test_stops_when_todo_rejected(self):
         code, calls, out = self.chain({
             "telos-propose": ["board/propose/x"],
-            "telos-backlog": ["board/backlog/x"],
+            "telos-plan": ["board/backlog/x"],
         })
         assert code == 1
         assert "stopped: task left in board/backlog/x" in out
-        assert "next: telos todo x" in out
+        assert "next: telos add x" in out
 
     def test_settle_steps_block_before_any_skill(self):
         code, calls, out = self.chain({}, settle=["commit src"])
@@ -301,7 +309,7 @@ class TestTodo(InTempDir):
     def test_known_slug_runs_todo_only(self):
         calls = []
         assert self.todo(self.recorder(calls), words=["a"]) == 0
-        assert calls == [("telos-todo", "a")]
+        assert calls == [("telos-add", "a")]
 
 
 class TestPop(InTempDir):
