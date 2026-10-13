@@ -16,10 +16,10 @@ Telos guides ideas generation and task management through a kanban-style board o
 
 Tasks move left to right.
 ```
-ideas -> preparation -> backlog -> todo -> inprogress -> review -> done -> archive
+propose -> backlog -> todo -> inprogress -> review -> done -> archive
 
 ```
-User can skip ideas, preparation, and backlog stages if appropriate.
+User can skip the propose and backlog stages if appropriate.
 todo -> inprogress -> review -> done are the main stages for active tasks.
 
 ## Stages
@@ -28,15 +28,16 @@ runs from the CLI (`telos idea`) or straight from a chat (`/telos-idea ...`).
 
 ### Ideas
 Ideas for the project improvements are generated and collected.
-`telos idea` - quick brain dump into a file created at `{{ board_ideas_dir }}/<slug>/idea.md`
+`telos idea` - quick brain dump into a file created at `{{ board_propose_dir }}/<slug>/idea.md`
 `telos idea suggest` - the agent proposes its own project improvements. The agent is also free to add
 its own ideas whenever it spots something worth considering; their slugs always start with `telos_`.
 
-### Preparation
+### Propose
 Propose the task description file with detailed instructions for the agent.
-`telos propose` - analyzes the user input, and creates `{{ board_ideas_dir }}/<slug>/description.md`
-If the user agrees with the description, it is moved to the proposal stage to `{{ board_propose_dir }}/<slug>/description.md`,
+`telos propose` - analyzes the user input, and once the user agrees with the description, creates
+`{{ board_propose_dir }}/<slug>/description.md` (next to `idea.md` for an existing idea; the directory never moves),
 with the task type (one of the predefined task types, determined based on the nature of the task) written to `type.md` next to it.
+A task in `{{ board_propose_dir }}` with only `idea.md` is a raw idea; `telos backlog` accepts only tasks with `description.md`.
 
 ### Backlog
 Create an execution plan for the task. Split into subtasks, determine dependencies, and tasks are prioritized.

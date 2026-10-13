@@ -1,7 +1,7 @@
 # Telos
 
 A board-driven workflow for projects run with an AI coding agent (Claude Code).
-Tasks move through `board/` stages: ideas → propose → backlog → todo →
+Tasks move through `board/` stages: propose → backlog → todo →
 inprogress → review → done.
 
 ## Install
@@ -21,7 +21,7 @@ telos                             # print help
 telos init [<repo> [<branch>]]    # write config, spec and skills; optionally clone <repo> into src/ (branch defaults to develop)
 telos update                      # re-render templates
 telos idea [<text>]               # capture an idea; no arg: interactive, <text>: non-interactive
-telos idea ls                     # list ideas
+telos idea ls                     # list raw ideas
 telos idea show [<slug>]          # print an idea; no slug: pick from a menu
 telos idea suggest                # let the agent propose its own telos_* ideas
 telos propose                     # pick an idea from a menu and sharpen it into board/propose

@@ -29,8 +29,8 @@ CONFIG_DEFAULT = {
     },
     "agent": {"model": "opus"},
     "sandbox": {"allow": []},
+    "skills": {"idea": {"model": "haiku"}},
     "boards": {
-        "ideas": {"model": "haiku"},
         "propose": {"model": "opus"},
         "backlog": {"model": "opus"},
         "todo": {"model": "sonnet"},
@@ -43,8 +43,9 @@ CONFIG_DEFAULT = {
 MAX_TASK_RUNS = 6
 
 BOARD_DIR = "board"
+LEGACY_IDEAS_DIR = os.path.join(BOARD_DIR, "ideas")
 BOARD_ARCHIVE_DONE_DIR = os.path.join(BOARD_DIR, "archive", "done")
-STAGE_NAMES = ("ideas", "propose", "backlog", "todo", "inprogress", "review", "done")
+STAGE_NAMES = ("propose", "backlog", "todo", "inprogress", "review", "done")
 STAGES = {name: os.path.join(BOARD_DIR, name) for name in STAGE_NAMES}
 
 SPEC_DIR = "spec"
@@ -52,6 +53,7 @@ SRC_DIR = "src"
 SKILLS_DIR = os.path.join(".claude", "skills")
 
 IDEA_FILE = "idea.md"
+DESCRIPTION_FILE = "description.md"
 DEPENDENCIES_FILE = "dependencies.md"
 TYPE_FILE = "type.md"
 PRIORITY_FILE = "priority.md"
@@ -286,6 +288,14 @@ class Task:
     def idea(self) -> str:
         return self._read(IDEA_FILE)
 
+    @property
+    def is_proposal(self) -> bool:
+        return Path(self.path, DESCRIPTION_FILE).is_file()
+
+    @property
+    def is_idea(self) -> bool:
+        return Path(self.path, IDEA_FILE).is_file() and not self.is_proposal
+
     @cached_property
     def dependencies(self) -> list[str]:
         return [
@@ -346,6 +356,9 @@ class Telos:
             else deepcopy(CONFIG_DEFAULT)
         )
         agent_model = self.config["agent"].get("model")
+        self.idea_model = (
+            self.config.get("skills", {}).get("idea", {}).get("model") or agent_model
+        )
         boards = self.config.get("boards", {})
         self.board = SimpleNamespace(
             **{
@@ -410,9 +423,33 @@ class Telos:
                     )
         return 0
 
+    def migrate_ideas(self) -> None:
+        """Move board/ideas/<slug> into board/propose; never fails."""
+        legacy = Path(LEGACY_IDEAS_DIR)
+        propose = Path(STAGES["propose"])
+        if legacy.is_dir():
+            for idea in sorted(legacy.iterdir()):
+                if idea.name.startswith(".") or not idea.is_dir():
+                    continue
+                if (propose / idea.name).exists():
+                    print(f"warning: not moving {idea}: {propose / idea.name} exists")
+                    continue
+                propose.mkdir(parents=True, exist_ok=True)
+                shutil.move(str(idea), propose / idea.name)
+            if all(entry.name == ".gitkeep" for entry in legacy.iterdir()):
+                shutil.rmtree(legacy)
+            else:
+                print(f"warning: {legacy} still holds ideas that could not move")
+
+        legacy_model = self.config.get("boards", {}).pop("ideas", None)
+        if legacy_model is not None:
+            self.config.setdefault("skills", {}).setdefault("idea", legacy_model)
+            self.save()
+
     def update(self) -> int:
         if code := self.migrate_task_names():
             return code
+        self.migrate_ideas()
         variables = {
             "src_dir": SRC_DIR,
             "spec_dir": SPEC_DIR,
@@ -585,6 +622,14 @@ def print_plan_tree(plan: list[tuple[Board, Task]]) -> None:
         print_item(root, 0)
 
 
+def raw_ideas(board: Board) -> list[Task]:
+    return [task for task in board.tasks() if task.is_idea]
+
+
+def proposals(board: Board) -> list[Task]:
+    return [task for task in board.tasks() if task.is_proposal]
+
+
 def get_task(board: Board, slug: str) -> Task:
     if (task := board.task(slug)) is None:
         sys.exit(f"Task `{slug}` does not exist")
@@ -601,8 +646,9 @@ def choose_task(
     prompt: str = "Choose a task",
     allow_none: bool = False,
     default: str | None = None,
+    tasks: list[Task] | None = None,
 ) -> str | None:
-    slugs = [task.name for task in board.tasks()]
+    slugs = [task.name for task in (board.tasks() if tasks is None else tasks)]
     if slug is None:
         return select_menu(slugs, prompt, allow_none=allow_none, default=default)
     return slug if slug in slugs else None
@@ -648,34 +694,39 @@ def cmd_update(args):
 
 def cmd_idea(args):
     telos = Telos()
-    ideas = telos.board.ideas
+    propose = telos.board.propose
     words = args.description or []
     cmd, rest = (words[0], words[1:]) if words else (None, [])
 
     if cmd == "ls":
-        for task in ideas.tasks():
+        for task in raw_ideas(propose):
             print(task.name)
         return 0
 
     if cmd == "show":
         if len(rest) > 1:
             sys.exit("usage: telos idea show [<slug>]")
-        slug = rest[0] if rest else choose_task(ideas) or sys.exit("No task selected")
-        task = get_task(ideas, slug)
+        slug = (
+            rest[0]
+            if rest
+            else choose_task(propose, tasks=raw_ideas(propose))
+            or sys.exit("No task selected")
+        )
+        task = get_task(propose, slug)
         if not task.idea:
             sys.exit(f"Idea for task `{task.name}` does not exist")
         print(task.idea)
         return 0
 
     if not words:
-        return telos.run_skill("telos-idea", model=ideas.model)
+        return telos.run_skill("telos-idea", model=telos.idea_model)
 
     return telos.run_skill(
         "telos-idea",
         " ".join(words),
-        allowed_dirs=[ideas.path],
+        allowed_dirs=[propose.path],
         interactive=False,
-        model=ideas.model,
+        model=telos.idea_model,
     )
 
 
@@ -685,13 +736,19 @@ def cmd_propose(args):
 
     if words:
         text = " ".join(words)
-        if telos.board.ideas.task(text):
+        existing = telos.board.propose.task(text)
+        if existing and existing.is_proposal:
+            sys.exit(f"already proposed: telos backlog {text}")
+        if existing:
             print(f"proposing idea `{text}`")
         else:
             print("new task from description")
         return telos.run_skill("telos-propose", text, model=telos.board.propose.model)
 
-    if slug := choose_task(telos.board.ideas, allow_none=True, default="None"):
+    propose = telos.board.propose
+    if slug := choose_task(
+        propose, allow_none=True, default="None", tasks=raw_ideas(propose)
+    ):
         return telos.run_skill("telos-propose", slug, model=telos.board.propose.model)
 
     description = input("Describe the idea to propose (empty to cancel): ").strip()
@@ -703,12 +760,12 @@ def cmd_propose(args):
 
 
 def run_skill_for_new_tasks(
-    telos: "Telos", board, skill: str, *args, model=None
+    telos: "Telos", board, skill: str, *args, model=None, listing=Board.tasks
 ) -> list[str]:
-    """Run a skill; return the task dirs that appeared on `board` meanwhile."""
-    before = {task.name for task in board.tasks()}
+    """Run a skill; return the tasks `listing(board)` shows that are new."""
+    before = {task.name for task in listing(board)}
     telos.run_skill(skill, *args, model=model)
-    return [task.name for task in board.tasks() if task.name not in before]
+    return [task.name for task in listing(board) if task.name not in before]
 
 
 def chain_to_backlog(telos: "Telos", description: str) -> list[str]:
@@ -718,7 +775,12 @@ def chain_to_backlog(telos: "Telos", description: str) -> list[str]:
     """
     board = telos.board
     proposed = run_skill_for_new_tasks(
-        telos, board.propose, "telos-propose", description, model=board.propose.model
+        telos,
+        board.propose,
+        "telos-propose",
+        description,
+        model=board.propose.model,
+        listing=proposals,
     )
     if not proposed:
         print("stopped: no task created")
@@ -742,14 +804,20 @@ def cmd_backlog(args):
     telos = Telos()
 
     text = " ".join(args.slug or [])
-    if text and not telos.board.propose.task(text):
+    propose = telos.board.propose
+    if text and not propose.task(text):
         return 0 if chain_to_backlog(telos, text) else 1
 
     slug = text
-    if not slug and (slug := choose_task(telos.board.propose, allow_none=True)) is None:
+    if not slug and (
+        slug := choose_task(propose, allow_none=True, tasks=proposals(propose))
+    ) is None:
         sys.exit("No task selected")
 
-    get_task(telos.board.propose, slug)
+    if get_task(propose, slug).is_idea:
+        print(f"`{slug}` is a raw idea, not a proposal")
+        print(f"next: telos propose {slug}")
+        sys.exit(1)
     return telos.run_skill("telos-backlog", slug, model=telos.board.backlog.model)
 
 
@@ -921,8 +989,8 @@ def cmd_status(args):
     active = active_boards(telos)
     active_details = ", ".join(f"{board.name} {count(board)}" for board in active)
 
-    print(f"ideas        {count(b.ideas)}")
-    print(f"proposal     {count(b.propose)}")
+    print(f"ideas        {len(raw_ideas(b.propose))}")
+    print(f"proposal     {len(proposals(b.propose))}")
     print(f"backlog      {count(b.backlog)}")
     print(f"active       {sum(map(count, active))} ({active_details})")
     print(f"done         {count(b.done)}")

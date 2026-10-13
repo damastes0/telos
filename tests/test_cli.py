@@ -15,6 +15,13 @@ def _menu(answers, **kw):
         return telos.select_menu(["a", "b", "c"], "pick", **kw)
 
 
+def _make_task(path):
+    """Create a task dir; a propose one gets the description a proposal has."""
+    Path(path).mkdir(parents=True)
+    if Path(path).parent.name == "propose":
+        Path(path, "description.md").write_text("description")
+
+
 class TestCli(unittest.TestCase):
     def test_skill_prompt(self):
         assert telos.Telos.skill_prompt("telos-idea") == "/telos-idea"
@@ -75,20 +82,42 @@ class TestPropose(InTempDir):
         return calls, out.getvalue()
 
     def test_propose_fresh_one_word(self):
-        ideas = Path("board/ideas")
-        before = sorted(ideas.iterdir()) if ideas.exists() else []
+        proposed = Path("board/propose")
+        before = sorted(proposed.iterdir()) if proposed.exists() else []
         calls, out = self.propose(["caching"])
         assert calls == [("telos-propose", "caching")]
         assert "new task from description" in out
-        assert (sorted(ideas.iterdir()) if ideas.exists() else []) == before
+        assert (sorted(proposed.iterdir()) if proposed.exists() else []) == before
 
     def test_propose_existing_idea(self):
-        idea = Path("board/ideas/caching")
+        idea = Path("board/propose/caching")
         idea.mkdir(parents=True)
         (idea / "idea.md").write_text("cache things")
         calls, out = self.propose(["caching"])
         assert calls == [("telos-propose", "caching")]
         assert "proposing idea `caching`" in out
+
+    def test_propose_already_proposed(self):
+        task = Path("board/propose/caching")
+        task.mkdir(parents=True)
+        (task / "idea.md").write_text("cache things")
+        (task / "description.md").write_text("sharp")
+        with self.assertRaises(SystemExit) as exit_info:
+            self.propose(["caching"])
+        assert "telos backlog caching" in str(exit_info.exception)
+
+
+class TestIdeaLs(InTempDir):
+    def test_ls_lists_only_raw_ideas(self):
+        telos.Telos().update()
+        for name, files in {"raw": ["idea.md"], "sharp": ["idea.md", "description.md"]}.items():
+            Path("board/propose", name).mkdir()
+            for file in files:
+                Path("board/propose", name, file).write_text("x")
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            telos.cmd_idea(SimpleNamespace(description=["ls"]))
+        assert out.getvalue().split() == ["raw"]
 
 
 class TestBacklog(InTempDir):
@@ -103,7 +132,7 @@ class TestBacklog(InTempDir):
         def fake_run_skill(self, name, *args, **kwargs):
             calls.append((name, *args, kwargs.get("model")))
             if name in creates:
-                Path(creates[name]).mkdir(parents=True)
+                _make_task(creates[name])
             return 0
 
         out = io.StringIO()
@@ -112,8 +141,6 @@ class TestBacklog(InTempDir):
         return code, calls, out.getvalue()
 
     def test_description_chains_propose_and_backlog(self):
-        ideas = Path("board/ideas")
-        before = sorted(ideas.iterdir()) if ideas.exists() else []
         code, calls, out = self.backlog(
             ["add", "caching"],
             {
@@ -126,7 +153,15 @@ class TestBacklog(InTempDir):
             ("telos-propose", "add caching", "opus"),
             ("telos-backlog", "x", "opus"),
         ]
-        assert (sorted(ideas.iterdir()) if ideas.exists() else []) == before
+        assert Path("board/propose/x/description.md").exists()
+
+    def test_raw_idea_is_refused(self):
+        idea = Path("board/propose/caching")
+        idea.mkdir(parents=True)
+        (idea / "idea.md").write_text("cache things")
+        with self.assertRaises(SystemExit) as exit_info:
+            self.backlog(["caching"], {})
+        assert exit_info.exception.code == 1
 
     def test_stops_when_propose_creates_nothing(self):
         code, calls, out = self.backlog(["caching"], {})
@@ -202,7 +237,7 @@ class TestTodo(InTempDir):
             if paths == "each":  # todo accepts the task it was asked for
                 paths = [f"board/todo/{args[0]}"]
             for path in paths:
-                Path(path).mkdir(parents=True)
+                _make_task(path)
             return 0
 
         out = io.StringIO()

@@ -1,6 +1,6 @@
 ---
 name: telos-propose
-description: Propose a telos idea or a fresh task description until it is sharp, write its description.md and promote it to {{ board_propose_dir }}. Use when the user runs `telos propose`, or asks to refine, challenge or promote an existing idea or a new task.
+description: Propose a telos idea or a fresh task description until it is sharp, write its description.md next to it in {{ board_propose_dir }}. Use when the user runs `telos propose`, or asks to refine, challenge or promote an existing idea or a new task.
 ---
 
 # Propose the idea
@@ -11,14 +11,14 @@ building it.
 
 ## Goal
 
-Take an idea from `{{ board_ideas_dir }}/<slug>/idea.md`, or a fresh task
+Take an idea from `{{ board_propose_dir }}/<slug>/idea.md`, or a fresh task
 description given as the argument, and press it until it is sharp enough to act
 on, then write `description.md`:
 
-- existing idea: `{{ board_ideas_dir }}/<slug>/description.md`
-- fresh description: straight into `{{ board_propose_dir }}/<slug>/`
-  once the user accepts promotion. A fresh description never touches
-  `{{ board_ideas_dir }}`.
+- existing idea: `{{ board_propose_dir }}/<slug>/description.md`, next to
+  `idea.md`; the directory never moves
+- fresh description: `{{ board_propose_dir }}/<slug>/description.md` once the
+  user accepts it
 
 ## Rules of preparation
 
@@ -59,8 +59,8 @@ on, then write `description.md`:
 ## Then write
 
 Show a one-paragraph summary and get an explicit OK before writing. For an
-existing idea, write or append `{{ board_ideas_dir }}/<slug>/description.md`.
-For a fresh description, write nothing yet: hold it until the promotion
+existing idea, write or append `{{ board_propose_dir }}/<slug>/description.md`.
+For a fresh description, write nothing yet: hold it until the acceptance
 answer below. The content is:
 
 ```markdown
@@ -82,41 +82,32 @@ answer below. The content is:
 <anything still genuinely unknown — do not invent an answer>
 ```
 
-## Then move it
+## Then write the files
 
-Ask if the user wants this promoted.
+Ask if the user accepts this description.
 
-Existing idea: if yes, move the directory to
-`{{ board_propose_dir }}/<slug>/` with a single `mv` of the directory — never
-copy; nothing may remain in `{{ board_ideas_dir }}/<slug>/`. Then write the
-decided type into `{{ board_propose_dir }}/<slug>/type.md`: one of the type
-names above, nothing else, with a trailing newline. If no, leave it in
-`{{ board_ideas_dir }}/<slug>/` for later.
-
-Fresh description: if yes, write `description.md` directly to
-`{{ board_propose_dir }}/<slug>/description.md` and the decided type to
+If yes, write `description.md` and the decided type to
 `{{ board_propose_dir }}/<slug>/type.md` (one of the type names above, nothing
-else, with a trailing newline); nothing may be written under
-`{{ board_ideas_dir }}`. If no, write nothing and say the description
-was discarded.
+else, with a trailing newline). An existing idea keeps its `idea.md`. If no,
+an existing idea stays a raw idea (write no `description.md`); a fresh
+description is discarded: say so.
 
 Report the path you wrote, then print the final line and stop:
 
-- promoted: `next: telos backlog <slug>`
-- existing idea not promoted: where it stayed,
-  `{{ board_ideas_dir }}/<slug>/`
+- accepted: `next: telos backlog <slug>`
+- existing idea not accepted: where it stayed,
+  `{{ board_propose_dir }}/<slug>/`
 
 ## Arguments
 
 Anything passed after the skill name is the user's input.
 
-- If it exactly matches a directory name in `{{ board_ideas_dir }}/`, it is an
-  existing idea slug: propose that idea.
+- If it exactly matches a directory name in `{{ board_propose_dir }}/`, it is
+  an existing idea slug: propose that idea.
 - Otherwise it is a **fresh task description** (one word or more). Never guess
   a similar existing idea and never ask whether it means one. Pick a `<slug>` (lowercase, words
-  separated by `_`, 2-4 words) but do not create anything under
-  `{{ board_ideas_dir }}`: keep the description in the conversation and
-  propose it from there.
+  separated by `_`, 2-4 words) but create nothing until the user accepts:
+  keep the description in the conversation and propose it from there.
 - If empty, ask the user to describe the idea.
 
 ## Project-specific additions
