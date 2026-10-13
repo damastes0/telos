@@ -19,7 +19,7 @@ class TestCli(unittest.TestCase):
     def test_skill_prompt(self):
         assert telos.Telos.skill_prompt("telos-idea") == "/telos-idea"
         assert telos.Telos.skill_prompt("telos-idea", "a cache") == "/telos-idea a cache"
-        assert telos.Telos.skill_prompt("telos-prepare", "") == "/telos-prepare"
+        assert telos.Telos.skill_prompt("telos-propose", "") == "/telos-propose"
 
     def test_select_menu(self):
         assert _menu([""]) == "a"
@@ -41,16 +41,28 @@ class TestCli(unittest.TestCase):
             sys.argv = old
         out = buf.getvalue()
         assert "usage: telos" in out
-        for cmd in ("init", "update", "idea", "prepare", "backlog", "todo", "tree", "run"):
+        for cmd in ("init", "update", "idea", "propose", "backlog", "todo", "tree", "run"):
             assert cmd in out
 
+    def test_prepare_command_is_gone(self):
+        old = sys.argv
+        sys.argv = ["telos", "prepare"]
+        try:
+            with contextlib.redirect_stderr(io.StringIO()) as err:
+                with self.assertRaises(SystemExit) as exit_info:
+                    telos.main()
+        finally:
+            sys.argv = old
+        assert exit_info.exception.code == 2
+        assert "invalid choice" in err.getvalue()
 
-class TestPrepare(InTempDir):
+
+class TestPropose(InTempDir):
     def setUp(self):
         super().setUp()
         telos.Telos().update()
 
-    def prepare(self, words):
+    def propose(self, words):
         calls = []
 
         def fake_run_skill(self, name, *args, **kwargs):
@@ -59,24 +71,24 @@ class TestPrepare(InTempDir):
 
         out = io.StringIO()
         with mock.patch.object(telos.Telos, "run_skill", fake_run_skill), contextlib.redirect_stdout(out):
-            telos.cmd_prepare(SimpleNamespace(description=words))
+            telos.cmd_propose(SimpleNamespace(description=words))
         return calls, out.getvalue()
 
-    def test_prepare_fresh_one_word(self):
+    def test_propose_fresh_one_word(self):
         ideas = Path("board/ideas")
         before = sorted(ideas.iterdir()) if ideas.exists() else []
-        calls, out = self.prepare(["caching"])
-        assert calls == [("telos-prepare", "caching")]
+        calls, out = self.propose(["caching"])
+        assert calls == [("telos-propose", "caching")]
         assert "new task from description" in out
         assert (sorted(ideas.iterdir()) if ideas.exists() else []) == before
 
-    def test_prepare_existing_idea(self):
+    def test_propose_existing_idea(self):
         idea = Path("board/ideas/caching")
         idea.mkdir(parents=True)
         (idea / "idea.md").write_text("cache things")
-        calls, out = self.prepare(["caching"])
-        assert calls == [("telos-prepare", "caching")]
-        assert "preparing idea `caching`" in out
+        calls, out = self.propose(["caching"])
+        assert calls == [("telos-propose", "caching")]
+        assert "proposing idea `caching`" in out
 
 
 class TestBacklog(InTempDir):
@@ -99,40 +111,40 @@ class TestBacklog(InTempDir):
             code = telos.cmd_backlog(SimpleNamespace(slug=words))
         return code, calls, out.getvalue()
 
-    def test_description_chains_prepare_and_backlog(self):
+    def test_description_chains_propose_and_backlog(self):
         ideas = Path("board/ideas")
         before = sorted(ideas.iterdir()) if ideas.exists() else []
         code, calls, out = self.backlog(
             ["add", "caching"],
             {
-                "telos-prepare": "board/prepare/FEAT-x",
+                "telos-propose": "board/propose/FEAT-x",
                 "telos-backlog": "board/backlog/P2-src-FEAT-x",
             },
         )
         assert code == 0
         assert calls == [
-            ("telos-prepare", "add caching", "opus"),
+            ("telos-propose", "add caching", "opus"),
             ("telos-backlog", "FEAT-x", "opus"),
         ]
         assert (sorted(ideas.iterdir()) if ideas.exists() else []) == before
 
-    def test_stops_when_prepare_creates_nothing(self):
+    def test_stops_when_propose_creates_nothing(self):
         code, calls, out = self.backlog(["caching"], {})
         assert code == 1
-        assert [c[0] for c in calls] == ["telos-prepare"]
+        assert [c[0] for c in calls] == ["telos-propose"]
         assert "stopped: no task created" in out
-        assert 'next: telos prepare "caching"' in out
+        assert 'next: telos propose "caching"' in out
 
     def test_stops_when_backlog_creates_nothing(self):
         code, calls, out = self.backlog(
-            ["caching"], {"telos-prepare": "board/prepare/FEAT-x"}
+            ["caching"], {"telos-propose": "board/propose/FEAT-x"}
         )
         assert code == 1
-        assert "stopped: task left in board/prepare/FEAT-x" in out
+        assert "stopped: task left in board/propose/FEAT-x" in out
         assert "next: telos backlog FEAT-x" in out
 
     def test_known_slug_runs_backlog_only(self):
-        Path("board/prepare/FEAT-x").mkdir(parents=True)
+        Path("board/propose/FEAT-x").mkdir(parents=True)
         code, calls, out = self.backlog(["FEAT-x"], {})
         assert code == 0
         assert calls == [("telos-backlog", "FEAT-x", "opus")]
@@ -202,20 +214,20 @@ class TestTodo(InTempDir):
 
     def test_description_chains_to_todo(self):
         code, calls, out = self.chain({
-            "telos-prepare": ["board/prepare/FEAT-x"],
+            "telos-propose": ["board/propose/FEAT-x"],
             "telos-backlog": ["board/backlog/P2-src-FEAT-x"],
             "telos-todo": ["board/todo/P2-src-FEAT-x"],
         })
         assert code == 0
         assert calls == [
-            ("telos-prepare", "add caching", "opus"),
+            ("telos-propose", "add caching", "opus"),
             ("telos-backlog", "FEAT-x", "opus"),
             ("telos-todo", "P2-src-FEAT-x", "sonnet"),
         ]
 
     def test_description_split_runs_todo_per_task(self):
         code, calls, out = self.chain({
-            "telos-prepare": ["board/prepare/FEAT-x"],
+            "telos-propose": ["board/propose/FEAT-x"],
             "telos-backlog": ["board/backlog/P2-src-FEAT-x1", "board/backlog/P2-src-FEAT-x2"],
             "telos-todo": "each",
         })
@@ -228,18 +240,18 @@ class TestTodo(InTempDir):
     def test_stops_at_each_stage(self):
         code, calls, out = self.chain({})
         assert code == 1
-        assert [c[0] for c in calls] == ["telos-prepare"]
+        assert [c[0] for c in calls] == ["telos-propose"]
         assert "stopped: no task created" in out
 
     def test_stops_when_backlog_rejected(self):
-        code, calls, out = self.chain({"telos-prepare": ["board/prepare/FEAT-x"]})
+        code, calls, out = self.chain({"telos-propose": ["board/propose/FEAT-x"]})
         assert code == 1
-        assert [c[0] for c in calls] == ["telos-prepare", "telos-backlog"]
+        assert [c[0] for c in calls] == ["telos-propose", "telos-backlog"]
         assert "next: telos backlog FEAT-x" in out
 
     def test_stops_when_todo_rejected(self):
         code, calls, out = self.chain({
-            "telos-prepare": ["board/prepare/FEAT-x"],
+            "telos-propose": ["board/propose/FEAT-x"],
             "telos-backlog": ["board/backlog/P2-src-FEAT-x"],
         })
         assert code == 1

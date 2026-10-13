@@ -30,7 +30,7 @@ CONFIG_DEFAULT = {
     "sandbox": {"allow": []},
     "boards": {
         "ideas": {"model": "haiku"},
-        "prepare": {"model": "opus"},
+        "propose": {"model": "opus"},
         "backlog": {"model": "opus"},
         "todo": {"model": "sonnet"},
         "inprogress": {"model": "sonnet"},
@@ -43,7 +43,7 @@ MAX_TASK_RUNS = 6
 
 BOARD_DIR = "board"
 BOARD_ARCHIVE_DONE_DIR = os.path.join(BOARD_DIR, "archive", "done")
-STAGE_NAMES = ("ideas", "prepare", "backlog", "todo", "inprogress", "review", "done")
+STAGE_NAMES = ("ideas", "propose", "backlog", "todo", "inprogress", "review", "done")
 STAGES = {name: os.path.join(BOARD_DIR, name) for name in STAGE_NAMES}
 
 SPEC_DIR = "spec"
@@ -328,7 +328,47 @@ class Telos:
     def save(self):
         Path(CONFIG_PATH).write_text(yaml.safe_dump(self.config, indent=2))
 
+    def migrate_prepare(self) -> None:
+        """Move a project from the old `prepare` stage to `propose`.
+
+        `update` only renders templates and creates dirs, so without this the
+        old stage's tasks, config, skill and step hook would be stranded.
+        """
+        boards = self.config.get("boards", {})
+        if "prepare" in boards:
+            old = boards.pop("prepare")
+            boards.setdefault("propose", old)
+            self.save()
+
+        old_dir = Path(BOARD_DIR, "prepare")
+        new_dir = Path(STAGES["propose"])
+        if old_dir.is_dir():
+            new_dir.mkdir(parents=True, exist_ok=True)
+            for task_dir in sorted(old_dir.iterdir()):
+                if task_dir.name.startswith("."):
+                    continue
+                target = new_dir / task_dir.name
+                if target.exists():
+                    print(f"warning: {target} exists, left {task_dir} in place")
+                    continue
+                shutil.move(str(task_dir), str(target))
+            leftovers = [p.name for p in old_dir.iterdir() if p.name != ".gitkeep"]
+            if not leftovers:
+                Path(old_dir, ".gitkeep").unlink(missing_ok=True)
+                old_dir.rmdir()
+
+        shutil.rmtree(Path(SKILLS_DIR, "telos-prepare"), ignore_errors=True)
+
+        old_hook = Path(SPEC_DIR, "steps", "prepare.md")
+        new_hook = Path(SPEC_DIR, "steps", "propose.md")
+        if old_hook.exists():
+            if new_hook.exists():
+                print(f"warning: both {old_hook} and {new_hook} exist, kept both")
+            else:
+                old_hook.rename(new_hook)
+
     def update(self) -> int:
+        self.migrate_prepare()
         variables = {
             "src_dir": SRC_DIR,
             "spec_dir": SPEC_DIR,
@@ -595,26 +635,26 @@ def cmd_idea(args):
     )
 
 
-def cmd_prepare(args):
+def cmd_propose(args):
     telos = Telos()
     words = args.description or []
 
     if words:
         text = " ".join(words)
         if telos.board.ideas.task(text):
-            print(f"preparing idea `{text}`")
+            print(f"proposing idea `{text}`")
         else:
             print("new task from description")
-        return telos.run_skill("telos-prepare", text, model=telos.board.prepare.model)
+        return telos.run_skill("telos-propose", text, model=telos.board.propose.model)
 
     if slug := choose_task(telos.board.ideas, allow_none=True, default="None"):
-        return telos.run_skill("telos-prepare", slug, model=telos.board.prepare.model)
+        return telos.run_skill("telos-propose", slug, model=telos.board.propose.model)
 
-    description = input("Describe the idea to prepare (empty to cancel): ").strip()
+    description = input("Describe the idea to propose (empty to cancel): ").strip()
     if not description:
         return 0
     return telos.run_skill(
-        "telos-prepare", description, model=telos.board.prepare.model
+        "telos-propose", description, model=telos.board.propose.model
     )
 
 
@@ -628,26 +668,26 @@ def run_skill_for_new_tasks(
 
 
 def chain_to_backlog(telos: "Telos", description: str) -> list[str]:
-    """Prepare a task from `description`, then plan it into the backlog.
+    """Propose a task from `description`, then plan it into the backlog.
 
     Returns the new backlog task names; empty when a stage produced nothing.
     """
     board = telos.board
-    prepared = run_skill_for_new_tasks(
-        telos, board.prepare, "telos-prepare", description, model=board.prepare.model
+    proposed = run_skill_for_new_tasks(
+        telos, board.propose, "telos-propose", description, model=board.propose.model
     )
-    if not prepared:
+    if not proposed:
         print("stopped: no task created")
-        print(f'next: telos prepare "{description}"')
+        print(f'next: telos propose "{description}"')
         return []
 
     planned = []
-    for slug in prepared:
+    for slug in proposed:
         new = run_skill_for_new_tasks(
             telos, board.backlog, "telos-backlog", slug, model=board.backlog.model
         )
         if not new:
-            print(f"stopped: task left in board/prepare/{slug}")
+            print(f"stopped: task left in board/propose/{slug}")
             print(f"next: telos backlog {slug}")
             return planned
         planned.extend(new)
@@ -658,14 +698,14 @@ def cmd_backlog(args):
     telos = Telos()
 
     text = " ".join(args.slug or [])
-    if text and not telos.board.prepare.task(text):
+    if text and not telos.board.propose.task(text):
         return 0 if chain_to_backlog(telos, text) else 1
 
     slug = text
-    if not slug and (slug := choose_task(telos.board.prepare, allow_none=True)) is None:
+    if not slug and (slug := choose_task(telos.board.propose, allow_none=True)) is None:
         sys.exit("No task selected")
 
-    get_task(telos.board.prepare, slug)
+    get_task(telos.board.propose, slug)
     return telos.run_skill("telos-backlog", slug, model=telos.board.backlog.model)
 
 
@@ -738,7 +778,7 @@ def cmd_todo(args):
 
 
 def todo_from_description(telos: "Telos", description: str) -> int:
-    """Chain prepare, backlog and todo for a new task described in words."""
+    """Chain propose, backlog and todo for a new task described in words."""
     board = telos.board
     backlogged = chain_to_backlog(telos, description)
     if not backlogged:
@@ -759,7 +799,7 @@ def todo_from_description(telos: "Telos", description: str) -> int:
 
 def cmd_tree(args):
     b = Telos().board
-    boards = [b.done, b.review, b.inprogress, b.todo, b.backlog, b.prepare]
+    boards = [b.done, b.review, b.inprogress, b.todo, b.backlog, b.propose]
     return print_dependency_tree(dependencies_tree(*boards))
 
 
@@ -785,7 +825,7 @@ def cmd_status(args):
     active_details = ", ".join(f"{board.name} {count(board)}" for board in active)
 
     print(f"ideas        {count(b.ideas)}")
-    print(f"preparation  {count(b.prepare)}")
+    print(f"proposal     {count(b.propose)}")
     print(f"backlog      {count(b.backlog)}")
     print(f"active       {sum(map(count, active))} ({active_details})")
     print(f"done         {count(b.done)}")
@@ -964,7 +1004,7 @@ def next_step_hint(telos: "Telos") -> str | None:
         return None
     if telos.board.backlog.tasks():
         return "backlog has tasks: add them to todo with `telos todo`"
-    return "backlog is empty: define new tasks with `telos idea` / `telos prepare`"
+    return "backlog is empty: define new tasks with `telos idea` / `telos propose`"
 
 
 def cmd_run(args):
@@ -1247,7 +1287,7 @@ def send_back_to_todo(task: Task, reason: str) -> None:
 
 COMMAND_SECTIONS = {
     "setup": ["init", "update"],
-    "board": ["idea", "prepare", "backlog", "todo"],
+    "board": ["idea", "propose", "backlog", "todo"],
     "implementation": ["run", "unblock"],
     "status": ["tree", "plan", "next", "status", "blocked"],
     "finishing": ["done", "accept", "reject"],
@@ -1309,24 +1349,24 @@ def build_parser():
     )
     p_idea.set_defaults(func=cmd_idea)
 
-    p_prepare = sub.add_parser(
-        "prepare", help="prepare an idea into a description and promote it"
+    p_propose = sub.add_parser(
+        "propose", help="turn an idea into a description and promote it"
     )
-    p_prepare.add_argument(
+    p_propose.add_argument(
         "description",
         nargs="*",
         help="an existing idea slug, or a fresh idea description; omit to pick from a list",
     )
-    p_prepare.set_defaults(func=cmd_prepare)
+    p_propose.set_defaults(func=cmd_propose)
 
     p_backlog = sub.add_parser(
         "backlog",
-        help="create an execution plan for a prepared task and move it to backlog",
+        help="create an execution plan for a proposed task and move it to backlog",
     )
     p_backlog.add_argument(
         "slug",
         nargs="*",
-        help="a prepared task slug (<type>-<slug>), or a task description; "
+        help="a proposed task slug (<type>-<slug>), or a task description; "
         "omit to pick from a list",
     )
     p_backlog.set_defaults(func=cmd_backlog)

@@ -1,6 +1,6 @@
 ---
 name: telos-backlog
-description: Create an execution plan for a prepared task, split it into prioritized subtasks with dependencies, and promote it to {{ board_backlog_dir }}. Use when the user runs `telos backlog`, or asks to plan, split, or promote a task from {{ board_prepare_dir }}.
+description: Create an execution plan for a proposed task, split it into prioritized subtasks with dependencies, and promote it to {{ board_backlog_dir }}. Use when the user runs `telos backlog`, or asks to plan, split, or promote a task from {{ board_propose_dir }}.
 ---
 
 # Plan the task
@@ -11,10 +11,10 @@ each one prioritized.
 
 ## Goal
 
-Take a task from `{{ board_prepare_dir }}/<type>-<slug>/description.md` and write:
+Take a task from `{{ board_propose_dir }}/<type>-<slug>/description.md` and write:
 
 ```
-{{ board_prepare_dir }}/<type>-<slug>/plan.md
+{{ board_propose_dir }}/<type>-<slug>/plan.md
 ```
 
 ## Steps
@@ -67,7 +67,7 @@ For each subtask, create:
 ```
 
 - `description.md` — carried over from
-  `{{ board_prepare_dir }}/<type>-<slug>/description.md`, narrowed to that
+  `{{ board_propose_dir }}/<type>-<slug>/description.md`, narrowed to that
   subtask's scope.
 
 If the subtask has dependencies, also write:
@@ -81,8 +81,8 @@ If the subtask has dependencies, also write:
   subtask has no dependencies — do not write it with `none` or empty.
 
 Once every subtask directory is written, remove the original with
-`rm -r {{ board_prepare_dir }}/<type>-<slug>/` — nothing may remain in
-`{{ board_prepare_dir }}` for this task.
+`rm -r {{ board_propose_dir }}/<type>-<slug>/` — nothing may remain in
+`{{ board_propose_dir }}` for this task.
 
 If the user does not agree with the plan, leave `plan.md` in place for
 revision and do not move anything.
@@ -91,7 +91,7 @@ Report the paths you wrote and stop.
 
 ## Arguments
 
-Anything passed after the skill name is a task slug in `{{ board_prepare_dir }}`
+Anything passed after the skill name is a task slug in `{{ board_propose_dir }}`
 (`<type>-<slug>`). If empty, ask which task to plan.
 
 ## Project-specific additions

@@ -126,9 +126,9 @@ class TestRunHint(InTempDir):
         assert "no tasks available for execution" in out
         assert "`telos todo`" in out
 
-    def test_empty_board_hints_idea_and_prepare(self):
+    def test_empty_board_hints_idea_and_propose(self):
         out = self.run_output()
-        assert "`telos idea` / `telos prepare`" in out
+        assert "`telos idea` / `telos propose`" in out
 
     def test_active_task_gets_no_hint(self):
         # dependency validation keeps `cmd_run` from reaching an empty plan
