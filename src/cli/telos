@@ -100,13 +100,12 @@ def select_menu(
 
 
 class Repo:
-    """A git working copy at `path`: the main src/ checkout or a task's clone."""
-
     def __init__(self, path: str):
         self.path = path
 
     def exists(self) -> bool:
-        return os.path.isdir(self.path)
+        # a bare dir is not enough: git -C on it would act on the repo above
+        return os.path.exists(os.path.join(self.path, ".git"))
 
     def git(self, *args: str, **kwargs) -> subprocess.CompletedProcess:
         return subprocess.run(["git", "-C", self.path, *args], **kwargs)
@@ -200,7 +199,7 @@ class Repo:
         return result.stdout.strip() if result.returncode == 0 else None
 
     def remove(self) -> None:
-        if self.exists():
+        if os.path.isdir(self.path):
             shutil.rmtree(self.path)
 
 
@@ -665,7 +664,9 @@ def pop_task(telos: "Telos", task: Task) -> int:
     """Move a todo task and the todo tasks depending on it back to backlog."""
     found = dependents({task.name}, active_boards(telos))
 
-    past_todo = [(board, other) for board, other in found if board is not telos.board.todo]
+    past_todo = [
+        (board, other) for board, other in found if board is not telos.board.todo
+    ]
     if past_todo:
         print(f"cannot pop {task.name}: these tasks depend on it and are past todo")
         for board, other in past_todo:
@@ -674,7 +675,9 @@ def pop_task(telos: "Telos", task: Task) -> int:
 
     backlog = telos.board.backlog
     moves = [other for _, other in found] + [task]
-    taken = [t.name for t in moves if os.path.exists(os.path.join(backlog.path, t.name))]
+    taken = [
+        t.name for t in moves if os.path.exists(os.path.join(backlog.path, t.name))
+    ]
     if taken:
         print(f"cannot pop {task.name}: already in {backlog.name}:")
         for name in taken:

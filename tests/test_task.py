@@ -132,6 +132,11 @@ class TestTask(InTempDir):
         assert not task.rebasing()
         assert Path("task/base.txt").read_text() == "mine\n"
 
+    def test_dir_without_git_is_not_a_clone(self):
+        # e.g. only the agent sandbox's .claude/ left behind
+        os.makedirs("task/.claude")
+        assert not telos.Repo("task").exists()
+
 
 class TestTaskMetadata(InTempDir):
     def test_reads_metadata_files(self):
