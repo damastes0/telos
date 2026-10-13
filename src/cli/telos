@@ -372,17 +372,15 @@ class Telos:
         *args: str,
         allowed_dirs: list[str] = None,
         interactive: bool = True,
-        stage: str = None,
     ) -> int:
         """Run skill `name` in claude. Its model is configured under the skill
-        name without the `telos-` prefix, or under `stage` for telos-unblock,
-        which works a task on any board stage."""
+        name without the `telos-` prefix, falling back to the agent model."""
         prompt = " ".join([f"/{name}", *filter(None, args)])
         cmd = ["claude"]
         if not interactive or not sys.stdin.isatty():
             cmd += ["-p"]
         cmd += [prompt]
-        model = self.model(stage or name.removeprefix("telos-"))
+        model = self.model(name.removeprefix("telos-"))
         if model:
             cmd += ["--model", model]
         # Bash is auto-allowed by the sandbox in .claude/settings.json
@@ -1139,7 +1137,7 @@ def cmd_unblock(args):
     ]
     if not found:
         sys.exit(f"Task `{name}` is not in todo, inprogress or review")
-    board, task = found[0]
+    _, task = found[0]
     if not task.is_blocked:
         sys.exit(f"Task `{task.name}` is not blocked: it has no {BLOCKED_FILE}")
 
@@ -1151,7 +1149,6 @@ def cmd_unblock(args):
         "telos-unblock",
         task.name,
         allowed_dirs=[os.path.join(BOARD_DIR, "*", task.name)],
-        stage=board.name,
     )
     return 0
 

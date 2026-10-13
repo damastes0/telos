@@ -73,10 +73,9 @@ class TestUnblock(InTempDir):
         self.make_task("review", "a", blocked=True)
         assert self.unblock("a") == 0
 
-        (name, args, kwargs), = self.calls
+        (name, args, _), = self.calls
         assert name == "telos-unblock"
         assert args == ("a",)
-        assert kwargs["stage"] == "review"
         assert Path("board/review/a").is_dir()
 
     def test_no_argument_without_blocked_tasks(self):

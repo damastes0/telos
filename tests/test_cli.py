@@ -75,11 +75,10 @@ class TestRunSkillModel(InTempDir):
         cmd = run.call_args_list[-1].args[0]
         return cmd[cmd.index("--model") + 1]
 
-    def test_model_by_skill_name_stage_or_agent_default(self):
+    def test_model_by_skill_name_or_agent_default(self):
         assert self.model_for("telos-idea") == "haiku"
         assert self.model_for("telos-add") == "sonnet"
         assert self.model_for("telos-review") == "opus"
-        assert self.model_for("telos-unblock", stage="inprogress") == "sonnet"
         assert self.model_for("telos-init") == "opus"  # agent default
 
 
