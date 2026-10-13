@@ -3,6 +3,7 @@
 import importlib.machinery
 import importlib.util
 import os
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
@@ -25,17 +26,24 @@ class InTempDir(unittest.TestCase):
         os.chdir(tmp.name)
 
 
-def make_task(board, slug, type=None, priority=None, repo=None, dependencies=()):
+def make_task(board, slug, type=None, priority=None, dependencies=()):
     """Create board/<board>/<slug> with the metadata files given."""
     path = Path("board", board, slug)
     path.mkdir(parents=True)
     for filename, value in (
         (telos.TYPE_FILE, type),
         (telos.PRIORITY_FILE, priority),
-        (telos.REPOSITORY_FILE, repo),
     ):
         if value is not None:
             (path / filename).write_text(f"{value}\n")
     if dependencies:
         (path / telos.DEPENDENCIES_FILE).write_text("".join(f"{d}\n" for d in dependencies))
     return path
+
+
+def make_src():
+    """Create a `src` git repo with a `develop` branch for tasks to clone."""
+    env = dict(GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@t", GIT_COMMITTER_NAME="t", GIT_COMMITTER_EMAIL="t@t")
+    os.environ.update(env)
+    subprocess.run(["git", "init", "-q", "-b", "develop", "src"], check=True)
+    subprocess.run(["git", "-C", "src", "commit", "-q", "--allow-empty", "-m", "init"], check=True)

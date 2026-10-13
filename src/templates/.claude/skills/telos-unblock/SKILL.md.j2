@@ -20,16 +20,14 @@ The task lives at `{{ board_dir }}/<board>/<task>/` with `<board>` one of
 directory does not exist, say so and stop.
 
 Read `description.md`, `implementation.md`, `dependencies.md` (if present),
-`blocked.md` before doing anything. `repo` in the
-task name says where the work happens:
+`blocked.md` before doing anything.
 
-- `telos` — this repo, edit it in place.
-- `src` — `<task dir>/{{ src_dir }}`, a clone of the src repo checked out on
-  branch `<task>`. Make every code change and run every check there, never in
-  the top-level `{{ src_dir }}`. Do not commit or push. If a rebase is in
-  progress there, resolve the conflicted files and `git add` / `git rm` them
-  the way `telos-run`'s **rebase** section describes (the base branch wins);
-  do not run `git rebase --continue`, `--skip` or `--abort`.
+The work happens in `<task dir>/{{ src_dir }}`, a clone of the src repo
+checked out on branch `<task>`. Make every code change and run every check
+there, never in the top-level `{{ src_dir }}`. Do not commit or push. If a
+rebase is in progress there, resolve the conflicted files and `git add` /
+`git rm` them the way `telos-run`'s **rebase** section describes (the base
+branch wins); do not run `git rebase --continue`, `--skip` or `--abort`.
 
 Never move, copy or recreate the task directory — your sandbox pins protected
 files inside it, so `mv` fails halfway.

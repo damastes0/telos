@@ -18,7 +18,7 @@ class TestTask(InTempDir):
         t.config["src"] = {"repo": os.path.abspath("origin.git"), "branch": "develop"}
         t.update()
         name = "x"
-        make_task("todo", name, repo="src")
+        make_task("todo", name)
         task = t.board.todo.task(name)
         task.src.clone(t.config["src"]["repo"], t.config["src"]["branch"], name)
         work_dir = task.src.path
@@ -76,7 +76,7 @@ class TestTask(InTempDir):
         t.config["src"] = {"repo": "", "branch": "develop"}
         t.update()
         name = "x"
-        make_task("done", name, repo="src")
+        make_task("done", name)
         task = t.board.done.task(name)
         task.src.clone("src", "develop", name)
 
@@ -145,13 +145,13 @@ class TestTask(InTempDir):
 
 class TestTaskMetadata(InTempDir):
     def test_reads_metadata_files(self):
-        path = make_task("todo", "x", type="bug", priority=2, repo="src")
+        path = make_task("todo", "x", type="bug", priority=2)
         task = telos.Task(str(path))
-        assert (task.type, task.priority, task.repo) == ("bug", 2, "src")
+        assert (task.type, task.priority) == ("bug", 2)
 
     def test_missing_or_unknown_metadata_is_none(self):
         task = telos.Task(str(make_task("todo", "x")))
-        assert (task.type, task.priority, task.repo) == (None, None, None)
+        assert (task.type, task.priority) == (None, None)
         task = telos.Task(str(make_task("todo", "y", type="nope", priority=9)))
         assert (task.type, task.priority) == (None, None)
         task = telos.Task(str(make_task("todo", "z", priority="high")))
@@ -159,17 +159,16 @@ class TestTaskMetadata(InTempDir):
 
     def test_old_name_is_the_fallback_for_missing_files(self):
         task = telos.Task(str(make_task("todo", "P1-src-FEAT-x")))
-        assert (task.type, task.priority, task.repo) == ("feature", 1, "src")
-        task = telos.Task(str(make_task("todo", "P2-telos-BUG-y", repo="src")))
-        assert (task.type, task.priority, task.repo) == ("bug", 2, "src")
+        assert (task.type, task.priority) == ("feature", 1)
+        task = telos.Task(str(make_task("todo", "P2-telos-BUG-y")))
+        assert (task.type, task.priority) == ("bug", 2)
 
     def test_plan_order_reads_metadata(self):
-        make_task("todo", "late_src", type="bug", priority=0, repo="src")
-        make_task("todo", "low", type="bug", priority=3, repo="telos")
-        make_task("todo", "high_docs", type="docs", priority=0, repo="telos")
-        make_task("todo", "high_bug", type="bug", priority=0, repo="telos")
+        make_task("todo", "low", type="bug", priority=3)
+        make_task("todo", "high_docs", type="docs", priority=0)
+        make_task("todo", "high_bug", type="bug", priority=0)
         make_task("todo", "bare")
         plan = telos.build_plan(telos.Telos())
         assert [task.name for _, task in plan] == [
-            "high_bug", "high_docs", "low", "bare", "late_src",
+            "high_bug", "high_docs", "low", "bare",
         ]
