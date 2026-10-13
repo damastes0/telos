@@ -29,7 +29,6 @@ CONFIG_DEFAULT = {
     },
     "agent": {"model": "opus"},
     "sandbox": {"allow": []},
-    # model per skill; `inprogress` and `review` are the two stages of telos-run
     "skills": {
         "idea": {"model": "haiku"},
         "propose": {"model": "opus"},
@@ -749,9 +748,7 @@ def cmd_propose(args):
     description = input("Describe the idea to propose (empty to cancel): ").strip()
     if not description:
         return 0
-    return telos.run_skill(
-        "telos-propose", description, model=telos.model("propose")
-    )
+    return telos.run_skill("telos-propose", description, model=telos.model("propose"))
 
 
 def run_skill_for_new_tasks(
@@ -804,9 +801,11 @@ def cmd_plan(args):
         return 0 if chain_to_plan(telos, text) else 1
 
     slug = text
-    if not slug and (
-        slug := choose_task(propose, allow_none=True, tasks=proposals(propose))
-    ) is None:
+    if (
+        not slug
+        and (slug := choose_task(propose, allow_none=True, tasks=proposals(propose)))
+        is None
+    ):
         sys.exit("No task selected")
 
     if get_task(propose, slug).is_idea:
@@ -834,10 +833,7 @@ def pop_task(telos: "Telos", task: Task) -> int:
 
     past_todo = {n: b for n, (b, _) in dependents.items() if b != "todo"}
     if past_todo:
-        print(
-            f"cannot pop {task.name}: these tasks depend on it "
-            "and are past todo"
-        )
+        print(f"cannot pop {task.name}: these tasks depend on it " "and are past todo")
         for name, board_name in past_todo.items():
             print(f"  {name} ({board_name})")
         return 1
@@ -1447,8 +1443,8 @@ def send_back_to_todo(task: Task, reason: str) -> None:
 
 COMMAND_SECTIONS = {
     "setup": ["init", "update"],
-    "board": ["idea", "propose", "plan", "add", "pop"],
-    "implementation": ["run", "unblock"],
+    "create": ["idea", "propose", "plan"],
+    "implementation": ["add", "pop", "run", "unblock"],
     "status": ["tree", "next", "status", "blocked"],
     "finishing": ["done", "accept", "reject"],
 }
@@ -1526,8 +1522,7 @@ def build_parser():
     p_plan.add_argument(
         "slug",
         nargs="*",
-        help="a proposed task slug, or a task description; "
-        "omit to pick from a list",
+        help="a proposed task slug, or a task description; " "omit to pick from a list",
     )
     p_plan.set_defaults(func=cmd_plan)
 
