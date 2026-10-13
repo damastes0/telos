@@ -37,6 +37,13 @@ and write:
 
    Steps should be concrete enough to execute without re-deriving the plan:
    name the files, functions, or commands involved where known.
+
+   For a `src` task every file a step touches must be inside the task's clone
+   `<task dir>/{{ src_dir }}`: the top-level `{{ src_dir }}`, `{{ spec_dir }}`,
+   `AGENTS.md` and `.claude/` are read-only to the agent, and a step there
+   blocks the task. A file generated from `{{ src_dir }}` (e.g. by
+   `telos update`) is changed only through its source in the clone, never
+   as the generated copy.
 3. If `dependencies.md` exists and lists other tasks, repeat steps 1-2 for
    each one, writing its own `implementation.md` under
    `{{ board_backlog_dir }}/P<priority>-<repo>-<type>-<slug>/` in the same way.

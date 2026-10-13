@@ -30,6 +30,10 @@ before doing anything. `repo` in the task name says where the work happens:
   out on branch `<task>`. Make every code change and run every check there,
   never in the top-level `{{ src_dir }}`. Do not commit or push: telos commits
   and pushes the branch once the task lands in `{{ board_done_dir }}`.
+  Nothing outside the clone and the task dir is writable. If a step asks to
+  edit a file generated from `{{ src_dir }}` (e.g. `{{ spec_dir }}/telos.md`),
+  change only its source in the clone and treat the step as done; it is
+  regenerated after the merge.
 
 Never move, copy or recreate the task directory yourself — your sandbox
 pins protected files inside it, so `mv` fails halfway. To move the task,

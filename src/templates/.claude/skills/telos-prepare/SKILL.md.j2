@@ -36,6 +36,12 @@ on, then write `description.md`:
    force a choice: which one first, everything else is out.
 6. **Stop as soon as it's sharp.** The goal is clarity, not exhaustion. Once
    you can write the sections below without guessing, stop pressing.
+7. **Only the src clone is writable.** The agent doing a `src` task can
+   change nothing outside its clone `<task dir>/{{ src_dir }}`: the
+   top-level `{{ src_dir }}`, `{{ spec_dir }}`, `AGENTS.md` and `.claude/`
+   are read-only to it. A file outside the clone that is generated from
+   `{{ src_dir }}` changes through its source there; anything else outside
+   goes under **Out of scope** as a manual step for the user.
 
 ## What to press on
 
