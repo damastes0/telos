@@ -629,7 +629,7 @@ def cmd_plan(args):
     slug = text
     if (
         not slug
-        and (slug := choose_task(propose, allow_none=True, tasks=propose.proposals())))
+        and (slug := choose_task(propose, allow_none=True, tasks=propose.proposals()))
         is None
     ):
         sys.exit("No task selected")
