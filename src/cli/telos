@@ -1415,7 +1415,17 @@ def main():
         parser.print_help()
         return 2
     args = parser.parse_args()
-    return args.func(args)
+    try:
+        return args.func(args)
+    except KeyboardInterrupt:
+        print("interrupted", file=sys.stderr)
+        return 130
+    except subprocess.CalledProcessError as e:
+        cmd = e.cmd if isinstance(e.cmd, str) else " ".join(map(str, e.cmd))
+        print(f"error: {cmd} failed (exit {e.returncode})", file=sys.stderr)
+        if e.stderr:
+            print(e.stderr, end="", file=sys.stderr)
+        return e.returncode
 
 
 if __name__ == "__main__":
