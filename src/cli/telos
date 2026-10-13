@@ -1,6 +1,7 @@
 #!/usr/bin/env python
 
 import argparse
+import glob
 import graphlib
 import os
 import shutil
@@ -868,15 +869,22 @@ def sync_src(telos: "Telos", task: Task, base: str) -> bool:
     return task.src.refresh(base)
 
 
-def run_task(telos: "Telos", board: Board, task: Task, interactive: bool) -> bool:
+def run_task(
+    telos: "Telos", board: Board, task: Task, interactive: bool, force: bool = False
+) -> bool:
     """Advance the task one stage; False when it had to be skipped or the
-    agent left it where it was (blocked)."""
-    if os.path.isfile(os.path.join(task.path, BLOCKED_FILE)):
-        print(
-            f"skipping {task.name}: blocked, see {task.path}/{BLOCKED_FILE} "
-            f"(run telos unblock {task.name})"
-        )
-        return False
+    agent left it where it was (blocked). With force, a blocked.md is moved
+    aside to the next free blocked_<n>.md and the task runs."""
+    blocked_md = os.path.join(task.path, BLOCKED_FILE)
+    if os.path.isfile(blocked_md):
+        if not force:
+            print(
+                f"skipping {task.name}: blocked, see {blocked_md} "
+                f"(run telos unblock {task.name}, or telos run -f)"
+            )
+            return False
+        old = len(glob.glob(os.path.join(task.path, "blocked_*.md")))
+        os.rename(blocked_md, os.path.join(task.path, f"blocked_{old}.md"))
 
     branch = None
     if board.name == telos.board.todo.name:
@@ -982,7 +990,7 @@ def cmd_run(args):
                 continue
             progressed = True
             runs[task.name] += 1
-            if not run_task(telos, board, task, args.interactive):
+            if not run_task(telos, board, task, args.interactive, args.force):
                 stopped.add(task.name)
             elif runs[task.name] >= MAX_TASK_RUNS:
                 print(
@@ -1355,6 +1363,12 @@ def build_parser():
         "--interactive",
         action="store_true",
         help="run the agent in an interactive session",
+    )
+    p_run.add_argument(
+        "-f",
+        "--force",
+        action="store_true",
+        help="retry blocked tasks: move blocked.md aside and run them",
     )
     p_run.set_defaults(func=cmd_run)
 
