@@ -10,6 +10,7 @@ class TestUpdate(InTempDir):
         assert telos.Telos().update() == 0
         assert Path(telos.SKILLS_DIR, "telos-idea", "SKILL.md").exists()
         assert Path(telos.SKILLS_DIR, "telos-propose", "SKILL.md").exists()
+        assert Path(telos.SKILLS_DIR, "telos-run", "SKILL.md").exists()
 
     def test_update_renders_sandbox_allow(self):
         t = telos.Telos()
