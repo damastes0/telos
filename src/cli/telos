@@ -484,15 +484,21 @@ def menu_order(tasks: list[Task]) -> list[Task]:
     return sorted(tasks, key=key)
 
 
-def menu_label(task: Task) -> str:
-    """Readable pick-menu entry: `dict cli  [P1 feature]`; absent parts are left out."""
+def task_details(task: Task) -> str:
+    """Priority and type as `P1 feature`; absent parts are left out."""
     details = []
     if task.priority is not None:
         details.append(f"P{task.priority}")
     if task.type:
         details.append(task.type)
+    return " ".join(details)
+
+
+def menu_label(task: Task) -> str:
+    """Readable pick-menu entry: `dict cli  [P1 feature]`; absent parts are left out."""
     name = task.name.replace("_", " ")
-    return f"{name}  [{' '.join(details)}]" if details else name
+    details = task_details(task)
+    return f"{name}  [{details}]" if details else name
 
 
 def choose_task(
@@ -515,22 +521,32 @@ def choose_task(
 
 def print_dependency_tree(
     dependencies_tree: dict[str, dict[str, dict[str, str]]],
+    tasks: dict[str, Task],
 ) -> None:
-    def print_tree(board_name, task_name, shown_board, prefix):
-        suffix = f" [{board_name}]" if board_name != shown_board else ""
-        print(f"{prefix}{task_name}{suffix}")
-        deps = dependencies_tree.get(board_name, {}).get(task_name, {})
-        for dep, dep_board in deps.items():
-            print_tree(dep_board, dep, shown_board, prefix + "    ")
+    def sorted_slugs(slugs):
+        return [task.name for task in menu_order([tasks[slug] for slug in slugs])]
 
-    for board_name, tasks in dependencies_tree.items():
-        if not tasks:
+    def print_tree(board_name, task_name, shown_board, prefix):
+        details = task_details(tasks[task_name])
+        details = f"  [{details}]" if details else ""
+        board = f" [{board_name}]" if board_name != shown_board else ""
+        print(f"{prefix}{task_name}{details}{board}")
+        deps = dependencies_tree.get(board_name, {}).get(task_name, {})
+        for dep in sorted_slugs(deps):
+            print_tree(deps[dep], dep, shown_board, prefix + "    ")
+
+    first = True
+    for board_name, board_tasks in dependencies_tree.items():
+        if not board_tasks:
             continue
+        if not first:
+            print()
+        first = False
         print(board_name)
-        depended_on = {d for deps in tasks.values() for d in deps}
-        for task_name in tasks:
-            if task_name not in depended_on:
-                print_tree(board_name, task_name, board_name, "    ")
+        depended_on = {d for deps in board_tasks.values() for d in deps}
+        top_level = [name for name in board_tasks if name not in depended_on]
+        for task_name in sorted_slugs(top_level):
+            print_tree(board_name, task_name, board_name, "    ")
 
 
 def cmd_init(args):
@@ -824,7 +840,8 @@ def add_from_description(telos: "Telos", description: str) -> int:
 def cmd_tree(args):
     b = Telos().board
     boards = [b.done, b.review, b.inprogress, b.todo, b.backlog, b.propose]
-    print_dependency_tree(dependencies_tree(*boards))
+    tasks = {task.name: task for board in boards for task in board.tasks()}
+    print_dependency_tree(dependencies_tree(*boards), tasks)
     return 0
 
 

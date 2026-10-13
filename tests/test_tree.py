@@ -1,18 +1,63 @@
 import contextlib
 import io
-import unittest
 
-from telos_loader import telos
+from telos_loader import telos, InTempDir, make_task
 
 
-class TestTree(unittest.TestCase):
-    def test_tree_leaf_dependency(self):
-        for tree, expected in [
-            ({"backlog": {"A": {"B": "backlog"}}}, "backlog\n    A\n        B\n"),
-            ({"backlog": {"A": {"B": "done"}}}, "backlog\n    A\n        B [done]\n"),
-            ({"backlog": {"A": {"B": "backlog"}, "B": {}, "C": {}}}, "backlog\n    A\n        B\n    C\n"),
-        ]:
-            out = io.StringIO()
-            with contextlib.redirect_stdout(out):
-                telos.print_dependency_tree(tree)
-            assert out.getvalue() == expected, out.getvalue()
+def tree_output():
+    out = io.StringIO()
+    with contextlib.redirect_stdout(out):
+        assert telos.cmd_tree(None) == 0
+    return out.getvalue()
+
+
+class TestTree(InTempDir):
+    def test_details_and_sibling_order(self):
+        make_task("backlog", "plain")
+        make_task("backlog", "typed", type="bug")
+        make_task("backlog", "full", type="feature", priority=1)
+        make_task("backlog", "urgent", priority=0)
+
+        assert tree_output() == (
+            "backlog\n"
+            "    urgent  [P0]\n"
+            "    full  [P1 feature]\n"
+            "    typed  [bug]\n"
+            "    plain\n"
+        )
+
+    def test_dependencies_are_ordered_under_their_dependant(self):
+        make_task("backlog", "zeta", priority=2)
+        make_task("backlog", "alpha", priority=1)
+        make_task("backlog", "beta", priority=1)
+        make_task("backlog", "parent", dependencies=["zeta", "beta", "alpha"])
+
+        assert tree_output() == (
+            "backlog\n"
+            "    parent\n"
+            "        alpha  [P1]\n"
+            "        beta  [P1]\n"
+            "        zeta  [P2]\n"
+        )
+
+    def test_dependency_in_earlier_board_shows_details_and_board(self):
+        make_task("done", "base", type="feature", priority=1)
+        make_task("todo", "next_up", dependencies=["base"])
+
+        assert tree_output() == (
+            "done\n"
+            "    base  [P1 feature]\n"
+            "\n"
+            "todo\n"
+            "    next_up\n"
+            "        base  [P1 feature] [done]\n"
+        )
+
+    def test_empty_line_only_between_printed_boards(self):
+        make_task("done", "first")
+        make_task("todo", "second")
+        make_task("propose", "third")
+
+        assert tree_output() == (
+            "done\n    first\n\ntodo\n    second\n\npropose\n    third\n"
+        )
