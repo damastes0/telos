@@ -58,10 +58,8 @@ on, then write `description.md`:
 
 ## Then write
 
-Show a one-paragraph summary and get an explicit OK before writing. For an
-existing idea, write or append `{{ board_propose_dir }}/<slug>/description.md`.
-For a fresh description, write nothing yet: hold it until the acceptance
-answer below. The content is:
+Show a one-paragraph summary and the content below, and write nothing yet:
+hold it until the acceptance answer in the next section. The content is:
 
 ```markdown
 # <short title>
@@ -89,8 +87,8 @@ Ask if the user accepts this description.
 If yes, write `description.md` and the decided type to
 `{{ board_propose_dir }}/<slug>/type.md` (one of the type names above, nothing
 else, with a trailing newline). An existing idea keeps its `idea.md`. If no,
-an existing idea stays a raw idea (write no `description.md`); a fresh
-description is discarded: say so.
+write nothing: an existing idea stays a raw idea, a fresh description is
+discarded: say so.
 
 Report the path you wrote, then print the final line and stop:
 

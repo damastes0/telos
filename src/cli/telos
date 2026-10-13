@@ -29,8 +29,9 @@ CONFIG_DEFAULT = {
     },
     "agent": {"model": "opus"},
     "sandbox": {"allow": []},
-    "skills": {"idea": {"model": "haiku"}},
-    "boards": {
+    # model per skill; `inprogress` and `review` are the two stages of telos-run
+    "skills": {
+        "idea": {"model": "haiku"},
         "propose": {"model": "opus"},
         "backlog": {"model": "opus"},
         "todo": {"model": "sonnet"},
@@ -327,10 +328,9 @@ class Task:
 
 
 class Board:
-    def __init__(self, name: str, path: str, model: str | None = None):
+    def __init__(self, name: str, path: str):
         self.name = name
         self.path = path
-        self.model = model
 
     def tasks(self) -> list[Task]:
         if not os.path.isdir(self.path):
@@ -355,22 +355,15 @@ class Telos:
             if path.exists()
             else deepcopy(CONFIG_DEFAULT)
         )
-        agent_model = self.config["agent"].get("model")
-        self.idea_model = (
-            self.config.get("skills", {}).get("idea", {}).get("model") or agent_model
-        )
-        boards = self.config.get("boards", {})
         self.board = SimpleNamespace(
-            **{
-                name: Board(
-                    name,
-                    path,
-                    model=boards.get(name, {}).get("model") or agent_model,
-                )
-                for name, path in STAGES.items()
-            }
+            **{name: Board(name, path) for name, path in STAGES.items()}
         )
         self.src = Repo(SRC_DIR)
+
+    def model(self, skill: str) -> str | None:
+        """Model configured for `skill`, falling back to the agent model."""
+        configured = self.config.get("skills", {}).get(skill, {}).get("model")
+        return configured or self.config["agent"].get("model")
 
     def save(self):
         Path(CONFIG_PATH).write_text(yaml.safe_dump(self.config, indent=2))
@@ -441,9 +434,11 @@ class Telos:
             else:
                 print(f"warning: {legacy} still holds ideas that could not move")
 
-        legacy_model = self.config.get("boards", {}).pop("ideas", None)
-        if legacy_model is not None:
-            self.config.setdefault("skills", {}).setdefault("idea", legacy_model)
+        legacy_boards = self.config.pop("boards", None)
+        if legacy_boards:
+            skills = self.config.setdefault("skills", {})
+            for name, legacy in legacy_boards.items():
+                skills.setdefault("idea" if name == "ideas" else name, legacy)
             self.save()
 
     def update(self) -> int:
@@ -719,14 +714,14 @@ def cmd_idea(args):
         return 0
 
     if not words:
-        return telos.run_skill("telos-idea", model=telos.idea_model)
+        return telos.run_skill("telos-idea", model=telos.model("idea"))
 
     return telos.run_skill(
         "telos-idea",
         " ".join(words),
         allowed_dirs=[propose.path],
         interactive=False,
-        model=telos.idea_model,
+        model=telos.model("idea"),
     )
 
 
@@ -743,19 +738,19 @@ def cmd_propose(args):
             print(f"proposing idea `{text}`")
         else:
             print("new task from description")
-        return telos.run_skill("telos-propose", text, model=telos.board.propose.model)
+        return telos.run_skill("telos-propose", text, model=telos.model("propose"))
 
     propose = telos.board.propose
     if slug := choose_task(
         propose, allow_none=True, default="None", tasks=raw_ideas(propose)
     ):
-        return telos.run_skill("telos-propose", slug, model=telos.board.propose.model)
+        return telos.run_skill("telos-propose", slug, model=telos.model("propose"))
 
     description = input("Describe the idea to propose (empty to cancel): ").strip()
     if not description:
         return 0
     return telos.run_skill(
-        "telos-propose", description, model=telos.board.propose.model
+        "telos-propose", description, model=telos.model("propose")
     )
 
 
@@ -779,7 +774,7 @@ def chain_to_backlog(telos: "Telos", description: str) -> list[str]:
         board.propose,
         "telos-propose",
         description,
-        model=board.propose.model,
+        model=telos.model("propose"),
         listing=proposals,
     )
     if not proposed:
@@ -790,7 +785,7 @@ def chain_to_backlog(telos: "Telos", description: str) -> list[str]:
     planned = []
     for slug in proposed:
         new = run_skill_for_new_tasks(
-            telos, board.backlog, "telos-backlog", slug, model=board.backlog.model
+            telos, board.backlog, "telos-backlog", slug, model=telos.model("backlog")
         )
         if not new:
             print(f"stopped: task left in board/propose/{slug}")
@@ -818,7 +813,7 @@ def cmd_backlog(args):
         print(f"`{slug}` is a raw idea, not a proposal")
         print(f"next: telos propose {slug}")
         sys.exit(1)
-    return telos.run_skill("telos-backlog", slug, model=telos.board.backlog.model)
+    return telos.run_skill("telos-backlog", slug, model=telos.model("backlog"))
 
 
 def pop_task(telos: "Telos", task: Task) -> int:
@@ -923,7 +918,7 @@ def cmd_todo(args):
         return 1
 
     def run_todo(slug):
-        return telos.run_skill("telos-todo", slug, model=telos.board.todo.model)
+        return telos.run_skill("telos-todo", slug, model=telos.model("todo"))
 
     text = " ".join(args.slug or [])
     if text and not telos.board.backlog.task(text):
@@ -953,7 +948,7 @@ def todo_from_description(telos: "Telos", description: str) -> int:
         if not board.backlog.task(slug):
             continue  # already moved as a dependency of an earlier task
         planned = run_skill_for_new_tasks(
-            telos, board.todo, "telos-todo", slug, model=board.todo.model
+            telos, board.todo, "telos-todo", slug, model=telos.model("todo")
         )
         if not planned:
             print(f"stopped: task left in board/backlog/{slug}")
@@ -1036,7 +1031,7 @@ def rebase_task(
             base,
             interactive=interactive,
             allowed_dirs=[task_dir],
-            model=telos.board.inprogress.model,
+            model=telos.model("inprogress"),
         )
         if not src.rebasing():
             return
@@ -1126,7 +1121,7 @@ def run_task(
         task.name,
         interactive=interactive,
         allowed_dirs=[task_dir],
-        model=board.model,
+        model=telos.model(board.name),
     )
     started = board
     board, task = move_task(telos, task)
@@ -1316,7 +1311,7 @@ def cmd_unblock(args):
         "telos-unblock",
         task.name,
         allowed_dirs=[os.path.join(BOARD_DIR, "*", task.name)],
-        model=board.model,
+        model=telos.model(board.name),
     )
     return 0
 
