@@ -33,7 +33,7 @@ telos pop [<slug>]                 # move a todo task and the todo tasks dependi
 telos tree                        # show task dependencies across done/review/inprogress/todo/backlog/propose
 telos next                        # show the next task `telos run` will pick
 telos status                      # count tasks per stage and check the src repository
-telos run [-i]                    # advance active tasks until all are done; -i runs the agent interactively; with nothing active, hints at the next step
+telos run [-i] [-f] [task]        # advance active tasks until all are done; -i runs the agent interactively; -f retries blocked tasks; task runs only that task until it is done; with nothing active, hints at the next step
 telos blocked                     # list active tasks with a blocked.md and how to unblock them
 telos unblock [task]              # run an interactive agent session on one blocked task (picked from a list if omitted) to diagnose and fix it, so you can step in; the stage stays
 telos done [<task>]               # start merging a done task's branch into src (archive it if it has none)

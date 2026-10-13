@@ -13,7 +13,7 @@ class TestRun(InTempDir):
         make_src()
         telos.Telos().update()
         Path("board/todo/example").mkdir(parents=True)
-        self.args = SimpleNamespace(interactive=False, force=False)
+        self.args = SimpleNamespace(interactive=False, force=False, task=None)
 
     def run_with_agent(self, agent):
         calls = []
@@ -52,6 +52,27 @@ class TestRun(InTempDir):
         (task_dir,) = Path("board").glob("*/blocked")
         assert (task_dir / "blocked_0.md").exists()
         assert not (task_dir / "blocked.md").exists()
+
+    def test_task_argument_runs_only_that_task(self):
+        Path("board/todo/other").mkdir()
+        self.args.task = "example"
+        result, calls = self.run_with_agent(lambda board, task: None)
+        assert [task for _, task in calls] == ["example"]
+        assert Path("board/todo/other").exists()
+
+    def test_task_argument_unknown_task(self):
+        self.args.task = "missing"
+        result, calls = self.run_with_agent(lambda board, task: None)
+        assert result == 1
+        assert calls == []
+
+    def test_task_argument_with_unfinished_dependency(self):
+        Path("board/todo/dep").mkdir()
+        Path("board/todo/example/dependencies.md").write_text("- dep\n")
+        self.args.task = "example"
+        result, calls = self.run_with_agent(lambda board, task: None)
+        assert result == 1
+        assert calls == []
 
     def test_blocked_task_is_skipped(self):
         blocked = Path("board/todo/blocked")
@@ -153,7 +174,7 @@ class TestRunHint(InTempDir):
     def setUp(self):
         super().setUp()
         telos.Telos().update()
-        self.args = SimpleNamespace(interactive=False, force=False)
+        self.args = SimpleNamespace(interactive=False, force=False, task=None)
 
     def run_output(self):
         out = io.StringIO()
