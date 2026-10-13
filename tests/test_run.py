@@ -12,7 +12,7 @@ class TestRun(InTempDir):
         super().setUp()
         telos.Telos().update()
         Path("board/todo/P0-telos-DOC-example").mkdir(parents=True)
-        self.args = SimpleNamespace(interactive=False)
+        self.args = SimpleNamespace(interactive=False, force=False)
 
     def run_with_agent(self, agent):
         calls = []
@@ -39,6 +39,17 @@ class TestRun(InTempDir):
         result, calls = self.run_with_agent(bounce)
         assert result == 1
         assert len(calls) == telos.MAX_TASK_RUNS
+
+    def test_force_retries_blocked_task(self):
+        blocked = Path("board/todo/P0-telos-DOC-blocked")
+        blocked.mkdir(parents=True)
+        (blocked / "blocked.md").write_text("# Blocked: stuck\n")
+        self.args.force = True
+        result, calls = self.run_with_agent(lambda board, task: None)
+        assert any(task == "P0-telos-DOC-blocked" for _, task in calls), calls
+        (task_dir,) = Path("board").glob("*/P0-telos-DOC-blocked")
+        assert (task_dir / "blocked_0.md").exists()
+        assert not (task_dir / "blocked.md").exists()
 
     def test_blocked_task_is_skipped(self):
         blocked = Path("board/todo/P0-telos-DOC-blocked")
@@ -101,7 +112,7 @@ class TestRunHint(InTempDir):
     def setUp(self):
         super().setUp()
         telos.Telos().update()
-        self.args = SimpleNamespace(interactive=False)
+        self.args = SimpleNamespace(interactive=False, force=False)
 
     def run_output(self):
         out = io.StringIO()

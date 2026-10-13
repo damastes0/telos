@@ -61,7 +61,7 @@ If user accepts the implementation plan, the task is moved to the todo stage to 
 
 ### Inprogress -> Review -> Done
 Tasks in this phase are actively worked on by the agent. Task are chosen automatically based on priority and dependencies and based on the phase they are in.
-`telos run` is used to move tasks through the stages from todo to inprogress, and eventually to review and done. It keeps going until every active task is done, or until all remaining tasks are skipped.
+`telos run` is used to move tasks through the stages from todo to inprogress, and eventually to review and done. It keeps going until every active task is done, or until all remaining tasks are skipped. `telos run -f/--force` retries blocked tasks instead of skipping them: their `blocked.md` is renamed to the next `blocked_<n>.md` and the task runs; a task that blocks again sits out the rest of the run. `-i` and `-f` are independent and can be combined (`-if`).
 Tasks are selected for execution as follows:
 - pick the next task from the review based on priority and dependencies, if any
 - pick the next task from the inprogress based on priority and dependencies, if any
@@ -80,7 +80,7 @@ Stuck tasks:
 - `telos unblock [task]` runs an interactive agent session on that one blocked task so you can step in, picked from a menu of the blocked tasks when omitted (it must be in todo, inprogress or review, and have a `blocked.md`). The agent finds the cause, fixes it and runs the checks; on success `blocked.md` is renamed to `blocked_<n>.md`, otherwise it is overwritten with what was found. The task never changes stage: the next `telos run` continues from there.
 
 `implementation.md` is never modified once the task is in todo. Agent notes live in separate files in the task directory:
-- `blocked.md` - written by the agent when it has to stop without finishing (stage, what failed, why, what was tried, how to unblock). It is overwritten on a new block and renamed to the next free `blocked_<n>.md` once the problem is resolved (by `telos unblock`; `telos run` skips tasks that have a `blocked.md`, printing where to look). `ls {{ board_dir }}/*/*/blocked.md` lists the tasks that are stuck right now.
+- `blocked.md` - written by the agent when it has to stop without finishing (stage, what failed, why, what was tried, how to unblock). It is overwritten on a new block and renamed to the next free `blocked_<n>.md` once the problem is resolved (by `telos unblock`, or by `telos run -f`, which moves it aside and runs the task; plain `telos run` skips tasks that have a `blocked.md`, printing where to look). `ls {{ board_dir }}/*/*/blocked.md` lists the tasks that are stuck right now.
 - `restarted.md` - written when a rebase is given up and the branch is rebuilt from the base. It means every step must be redone, and is renamed to the next free `restarted_<n>.md` when the work is done. A restart is not a block.
 
 ### Task workspace
