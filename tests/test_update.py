@@ -54,3 +54,22 @@ class TestUpdate(InTempDir):
         assert Path("board/backlog/P1-src-BUG-fix").is_dir()
         assert not Path("board/backlog/fix").exists()
         assert not Path(telos.SKILLS_DIR, "telos-idea", "SKILL.md").exists()
+
+    def test_update_merges_ideas_into_propose(self):
+        Path(".telos.yaml").write_text("agent: {model: opus}\nboards:\n  ideas: {model: haiku}\n  review: {model: sonnet}\n")
+        for slug in ("a", "clash"):
+            Path("board/ideas", slug).mkdir(parents=True)
+            Path("board/ideas", slug, "idea.md").write_text(slug)
+        Path("board/propose/clash").mkdir(parents=True)
+
+        assert telos.Telos().update() == 0
+
+        assert Path("board/propose/a/idea.md").read_text() == "a"
+        assert not Path("board/ideas/a").exists()
+        assert Path("board/ideas/clash/idea.md").exists()
+        config = telos.Telos().config
+        assert config["skills"]["idea"]["model"] == "haiku"
+        assert config["skills"]["review"]["model"] == "sonnet"
+        assert "boards" not in config
+
+        assert telos.Telos().update() == 0
