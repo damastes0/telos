@@ -10,11 +10,11 @@ implementation steps an agent can follow while doing the actual work.
 
 ## Goal
 
-Take a task from `{{ board_backlog_dir }}/P<priority>-<repo>-<type>-<slug>/description.md`
+Take a task from `{{ board_backlog_dir }}/<slug>/description.md`
 and write:
 
 ```
-{{ board_backlog_dir }}/P<priority>-<repo>-<type>-<slug>/implementation.md
+{{ board_backlog_dir }}/<slug>/implementation.md
 ```
 
 ## Steps
@@ -46,7 +46,7 @@ and write:
    as the generated copy.
 3. If `dependencies.md` exists and lists other tasks, repeat steps 1-2 for
    each one, writing its own `implementation.md` under
-   `{{ board_backlog_dir }}/P<priority>-<repo>-<type>-<slug>/` in the same way.
+   `{{ board_backlog_dir }}/<slug>/` in the same way.
 4. Show the implementation plan(s) and get an explicit OK before moving
    anything.
 
@@ -56,7 +56,7 @@ Once accepted, move the task directory (and any dependency directories
 processed above) to:
 
 ```
-{{ board_todo_dir }}/P<priority>-<repo>-<type>-<slug>/
+{{ board_todo_dir }}/<slug>/
 ```
 
 Move = one `mv <from>/<task> <to>/` shell command. Never copy files or
@@ -71,9 +71,9 @@ Report the paths you wrote and stop.
 ## Arguments
 
 Anything passed after the skill name is a task slug in `{{ board_backlog_dir }}`
-(`P<priority>-<repo>-<type>-<slug>`). If empty, ask which task to prepare.
+(`<slug>`). If empty, ask which task to prepare.
 
-The argument `all` (never a real slug: slugs start with `P<n>-`) means
+The argument `all` (a reserved slug, never a task name) means
 **All mode**, see below.
 
 ## All mode
@@ -82,7 +82,7 @@ Plan every task in `{{ board_backlog_dir }}` in this one session, with a
 single approval at the end:
 
 1. List `{{ board_backlog_dir }}` and walk the tasks sequentially, in priority
-   order (P1 first). Skip a task already planned earlier in this run (e.g. as
+   order (`priority.md`, `0` first). Skip a task already planned earlier in this run (e.g. as
    a dependency of another one).
 2. For each task spawn one subagent (Agent tool, one at a time) that does
    steps 1-3 of **Steps** above: write `implementation.md` for the task and

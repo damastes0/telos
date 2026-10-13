@@ -23,3 +23,19 @@ class InTempDir(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.addCleanup(os.chdir, os.getcwd())
         os.chdir(tmp.name)
+
+
+def make_task(board, slug, type=None, priority=None, repo=None, dependencies=()):
+    """Create board/<board>/<slug> with the metadata files given."""
+    path = Path("board", board, slug)
+    path.mkdir(parents=True)
+    for filename, value in (
+        (telos.TYPE_FILE, type),
+        (telos.PRIORITY_FILE, priority),
+        (telos.REPOSITORY_FILE, repo),
+    ):
+        if value is not None:
+            (path / filename).write_text(f"{value}\n")
+    if dependencies:
+        (path / telos.DEPENDENCIES_FILE).write_text("".join(f"{d}\n" for d in dependencies))
+    return path

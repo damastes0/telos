@@ -3,7 +3,7 @@ import subprocess
 from pathlib import Path
 from types import SimpleNamespace
 
-from telos_loader import telos, InTempDir
+from telos_loader import telos, InTempDir, make_task
 
 
 class TestTask(InTempDir):
@@ -17,8 +17,8 @@ class TestTask(InTempDir):
         t = telos.Telos()
         t.config["src"] = {"repo": os.path.abspath("origin.git"), "branch": "develop"}
         t.update()
-        name = "P0-src-FEAT-x"
-        Path("board/todo", name).mkdir()
+        name = "x"
+        make_task("todo", name, repo="src")
         task = t.board.todo.task(name)
         task.src.clone(t.config["src"]["repo"], t.config["src"]["branch"], name)
         work_dir = task.src.path
@@ -31,10 +31,10 @@ class TestTask(InTempDir):
         files = subprocess.run(["git", "-C", "origin.git", "ls-tree", "--name-only", name], capture_output=True, text=True)
         assert files.stdout.split() == ["feature.txt"], files.stdout
 
-        Path("board/todo/P1-src-FEAT-y").mkdir()
-        Path("board/todo/P1-src-FEAT-y/dependencies.md").write_text(f"{name}\n")
-        Path("board/todo/P1-src-FEAT-z").mkdir()
-        Path("board/todo/P1-src-FEAT-z/dependencies.md").write_text(f"{name}\nP1-src-FEAT-y\n")
+        Path("board/todo/y").mkdir()
+        Path("board/todo/y/dependencies.md").write_text(f"{name}\n")
+        Path("board/todo/z").mkdir()
+        Path("board/todo/z/dependencies.md").write_text(f"{name}\ny\n")
         t.save()
         subprocess.run(["git", "clone", "-q", "-b", "develop", "origin.git", "src"], check=True)
         assert telos.cmd_done(SimpleNamespace(task=name)) == 0
@@ -45,7 +45,7 @@ class TestTask(InTempDir):
         # not archived while its branch is being merged
         assert Path("board/done", name).is_dir()
 
-        dependent = "P2-src-FEAT-w"
+        dependent = "w"
         Path("board/done", dependent).mkdir()
         Path("board/done", dependent, "dependencies.md").write_text(f"{name}\n")
         assert telos.cmd_reject(SimpleNamespace(reason="rename feature.txt")) == 0
@@ -65,8 +65,8 @@ class TestTask(InTempDir):
         archived = Path(telos.BOARD_ARCHIVE_DONE_DIR, name)
         assert archived.is_dir() and not Path(archived, "src").exists()
         assert not Path("board/done", name).exists()
-        assert not Path("board/todo/P1-src-FEAT-y/dependencies.md").exists()
-        assert Path("board/todo/P1-src-FEAT-z/dependencies.md").read_text() == "P1-src-FEAT-y\n"
+        assert not Path("board/todo/y/dependencies.md").exists()
+        assert Path("board/todo/z/dependencies.md").read_text() == "y\n"
 
     def test_src_task_done_without_changes(self):
         os.environ.update(GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@t", GIT_COMMITTER_NAME="t", GIT_COMMITTER_EMAIL="t@t")
@@ -75,8 +75,8 @@ class TestTask(InTempDir):
         t = telos.Telos()
         t.config["src"] = {"repo": "", "branch": "develop"}
         t.update()
-        name = "P0-src-FEAT-x"
-        Path("board/done", name).mkdir()
+        name = "x"
+        make_task("done", name, repo="src")
         task = t.board.done.task(name)
         task.src.clone("src", "develop", name)
 
@@ -105,14 +105,14 @@ class TestTask(InTempDir):
 
         Path("src/dirty.txt").write_text("x\n")
         assert telos.Telos().src.attention("develop") == ["1 uncommitted change(s)"]
-        subprocess.run([*git, "checkout", "-q", "-b", "P0-src-FEAT-x"], check=True)
+        subprocess.run([*git, "checkout", "-q", "-b", "x"], check=True)
         subprocess.run([*git, "add", "."], check=True)
         subprocess.run([*git, "commit", "-q", "-m", "x"], check=True)
         subprocess.run([*git, "checkout", "-q", "develop"], check=True)
         # unmerged task branch
-        assert telos.Telos().src.attention("develop") == ["branch P0-src-FEAT-x not merged into develop"]
+        assert telos.Telos().src.attention("develop") == ["branch x not merged into develop"]
 
-        subprocess.run([*git, "merge", "-q", "P0-src-FEAT-x"], check=True)
+        subprocess.run([*git, "merge", "-q", "x"], check=True)
         assert telos.Telos().src.attention("develop") == []
 
     def test_task_src_refresh(self):
@@ -121,7 +121,7 @@ class TestTask(InTempDir):
         subprocess.run(["git", "init", "-q", "-b", "develop", "src"], check=True)
         subprocess.run([*git, "commit", "-q", "--allow-empty", "-m", "init"], check=True)
         task = telos.Repo("task")
-        task.clone("src", "develop", "P0-src-FEAT-x")
+        task.clone("src", "develop", "x")
         Path("task/work.txt").write_text("wip\n")  # uncommitted work survives
 
         Path("src/base.txt").write_text("new\n")
@@ -141,3 +141,35 @@ class TestTask(InTempDir):
         subprocess.run(["git", "-C", "task", "rebase", "--abort"], check=True)
         assert not task.rebasing()
         assert Path("task/base.txt").read_text() == "mine\n"
+
+
+class TestTaskMetadata(InTempDir):
+    def test_reads_metadata_files(self):
+        path = make_task("todo", "x", type="bug", priority=2, repo="src")
+        task = telos.Task(str(path))
+        assert (task.type, task.priority, task.repo) == ("bug", 2, "src")
+
+    def test_missing_or_unknown_metadata_is_none(self):
+        task = telos.Task(str(make_task("todo", "x")))
+        assert (task.type, task.priority, task.repo) == (None, None, None)
+        task = telos.Task(str(make_task("todo", "y", type="nope", priority=9)))
+        assert (task.type, task.priority) == (None, None)
+        task = telos.Task(str(make_task("todo", "z", priority="high")))
+        assert task.priority is None
+
+    def test_old_name_is_the_fallback_for_missing_files(self):
+        task = telos.Task(str(make_task("todo", "P1-src-FEAT-x")))
+        assert (task.type, task.priority, task.repo) == ("feature", 1, "src")
+        task = telos.Task(str(make_task("todo", "P2-telos-BUG-y", repo="src")))
+        assert (task.type, task.priority, task.repo) == ("bug", 2, "src")
+
+    def test_plan_order_reads_metadata(self):
+        make_task("todo", "late_src", type="bug", priority=0, repo="src")
+        make_task("todo", "low", type="bug", priority=3, repo="telos")
+        make_task("todo", "high_docs", type="docs", priority=0, repo="telos")
+        make_task("todo", "high_bug", type="bug", priority=0, repo="telos")
+        make_task("todo", "bare")
+        plan = telos.build_plan(telos.Telos())
+        assert [task.name for _, task in plan] == [
+            "high_bug", "high_docs", "low", "bare", "late_src",
+        ]

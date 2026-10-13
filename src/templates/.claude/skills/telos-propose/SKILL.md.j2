@@ -16,7 +16,7 @@ description given as the argument, and press it until it is sharp enough to act
 on, then write `description.md`:
 
 - existing idea: `{{ board_ideas_dir }}/<slug>/description.md`
-- fresh description: straight into `{{ board_propose_dir }}/<TYPE>-<slug>/`
+- fresh description: straight into `{{ board_propose_dir }}/<slug>/`
   once the user accepts promotion. A fresh description never touches
   `{{ board_ideas_dir }}`.
 
@@ -51,8 +51,8 @@ on, then write `description.md`:
 - **The smallest version** — what's the cut-down version that still tests the
   claim?
 - **The type** — which of these it really is once the fat is cut:
-{% for code, desc in types.items() %}
-  - `{{ code }}` — {{ desc }}
+{% for name, desc in types.items() %}
+  - `{{ name }}` — {{ desc }}
 {%- endfor %}
 - **What it is not** — scope explicitly excluded.
 
@@ -65,8 +65,6 @@ answer below. The content is:
 
 ```markdown
 # <short title>
-
-**Type:** <TYPE>
 
 ## Problem
 <who hits it, how often, what they do today instead>
@@ -89,19 +87,22 @@ answer below. The content is:
 Ask if the user wants this promoted.
 
 Existing idea: if yes, move the directory to
-`{{ board_propose_dir }}/<TYPE>-<slug>/description.md` (the `<TYPE>` decided
-above) with a single `mv` of the directory — never copy; nothing may remain in
-`{{ board_ideas_dir }}/<slug>/`. If no, leave it in
+`{{ board_propose_dir }}/<slug>/` with a single `mv` of the directory — never
+copy; nothing may remain in `{{ board_ideas_dir }}/<slug>/`. Then write the
+decided type into `{{ board_propose_dir }}/<slug>/type.md`: one of the type
+names above, nothing else, with a trailing newline. If no, leave it in
 `{{ board_ideas_dir }}/<slug>/` for later.
 
 Fresh description: if yes, write `description.md` directly to
-`{{ board_propose_dir }}/<TYPE>-<slug>/description.md`; nothing may be written
-under `{{ board_ideas_dir }}`. If no, write nothing and say the description
+`{{ board_propose_dir }}/<slug>/description.md` and the decided type to
+`{{ board_propose_dir }}/<slug>/type.md` (one of the type names above, nothing
+else, with a trailing newline); nothing may be written under
+`{{ board_ideas_dir }}`. If no, write nothing and say the description
 was discarded.
 
 Report the path you wrote, then print the final line and stop:
 
-- promoted: `next: telos backlog <TYPE>-<slug>`
+- promoted: `next: telos backlog <slug>`
 - existing idea not promoted: where it stayed,
   `{{ board_ideas_dir }}/<slug>/`
 
