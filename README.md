@@ -1,7 +1,7 @@
 # Telos
 
 A board-driven workflow for projects run with an AI coding agent (Claude Code).
-Tasks move through `board/` stages: ideas → prepare → backlog → todo →
+Tasks move through `board/` stages: ideas → propose → backlog → todo →
 inprogress → review → done.
 
 ## Install
@@ -24,12 +24,12 @@ telos idea [<text>]               # capture an idea; no arg: interactive, <text>
 telos idea ls                     # list ideas
 telos idea show [<slug>]          # print an idea; no slug: pick from a menu
 telos idea suggest                # let the agent propose its own telos_* ideas
-telos prepare                     # pick an idea from a menu and sharpen it into board/prepare
-telos prepare <slug>              # prepare an existing idea
-telos prepare <text...>           # two or more words: prepare a new idea from that description
-telos backlog [<type>-<slug>|<text...>]  # plan a prepared task into board/backlog; text: prepare it first; no arg: pick from a menu
-telos todo [<slug>|<text...>]      # write implementation steps into board/todo; text: prepare and backlog it first; no arg: pick from a menu, "All" promotes every backlog task one by one
-telos tree                        # show task dependencies across done/review/inprogress/todo/backlog/prepare
+telos propose                     # pick an idea from a menu and sharpen it into board/propose
+telos propose <slug>              # propose an existing idea
+telos propose <text...>           # two or more words: propose a new idea from that description
+telos backlog [<type>-<slug>|<text...>]  # plan a proposed task into board/backlog; text: propose it first; no arg: pick from a menu
+telos todo [<slug>|<text...>]      # write implementation steps into board/todo; text: propose and backlog it first; no arg: pick from a menu, "All" promotes every backlog task one by one
+telos tree                        # show task dependencies across done/review/inprogress/todo/backlog/propose
 telos plan                        # show the execution order of active tasks
 telos next                        # show the next task `telos run` will pick
 telos status                      # count tasks per stage and check the src repository
@@ -52,7 +52,7 @@ them, never replaces or skips them.
 | File                            | Applies to                                   |
 |---------------------------------|----------------------------------------------|
 | `spec/steps/idea.md`            | `telos idea`                                 |
-| `spec/steps/prepare.md`         | `telos prepare`                              |
+| `spec/steps/propose.md`         | `telos propose`                              |
 | `spec/steps/backlog.md`         | `telos backlog`                              |
 | `spec/steps/todo.md`            | `telos todo`                                 |
 | `spec/steps/run.md`             | every `telos run` stage                      |
