@@ -328,7 +328,14 @@ class Telos:
     def save(self):
         Path(CONFIG_PATH).write_text(yaml.safe_dump(self.config, indent=2))
 
+    def remove_skills(self):
+        """Delete telos-* skills; update re-renders the current ones."""
+        for skill_dir in Path(SKILLS_DIR).glob("telos-*"):
+            if skill_dir.is_dir():
+                shutil.rmtree(skill_dir)
+
     def update(self) -> int:
+        self.remove_skills()
         variables = {
             "src_dir": SRC_DIR,
             "spec_dir": SPEC_DIR,
