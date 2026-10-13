@@ -89,6 +89,45 @@ class TestRun(InTempDir):
         assert "  stopped:  stopped" in lines
         assert "  waiting:  waiting" in lines
 
+    def run_captured(self, agent):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.run_with_agent(agent)
+        return out.getvalue()
+
+    def test_headers_and_result_lines(self):
+        def agent(board, task):
+            target = "review" if board == "inprogress" else "done"
+            Path("board", board, task, "next").write_text(target)
+
+        text = self.run_captured(agent)
+
+        header_1 = text.index("implementing example (inprogress, run 1/6)")
+        forward = text.index("example: inprogress -> review")
+        header_2 = text.index("reviewing example (review, run 2/6)")
+        assert header_1 < forward < header_2
+        assert "\033[" not in text
+
+    def test_send_back_prints_back_line(self):
+        def agent(board, task):
+            target = "review" if board == "inprogress" else "inprogress"
+            Path("board", board, task, "next").write_text(target)
+
+        text = self.run_captured(agent)
+
+        assert "example: sent back to inprogress, see " in text
+
+    def test_say_colors_only_on_a_terminal(self):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            with mock.patch.object(out, "isatty", return_value=True):
+                with mock.patch.dict("os.environ", {"NO_COLOR": ""}):
+                    telos.say("stop", "boom")
+                with mock.patch.dict("os.environ", {"NO_COLOR": "1"}):
+                    telos.say("stop", "plain")
+        lines = out.getvalue().splitlines()
+        assert lines == ["\033[31mboom\033[0m", "plain"]
+
     def test_dependent_waits_for_dependency_in_same_run(self):
         dependent = Path("board/todo/dependent")
         dependent.mkdir(parents=True)
