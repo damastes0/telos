@@ -23,17 +23,16 @@ and stop. Never pick a different task yourself — `telos run` already chose it
 by priority and dependencies.
 
 Read `description.md`, `implementation.md` and `dependencies.md` (if present)
-before doing anything. `repo` in the task name says where the work happens:
+before doing anything.
 
-- `telos` — this repo, edit it in place.
-- `src` — `<task dir>/{{ src_dir }}`, a clone of the src repo already checked
-  out on branch `<task>`. Make every code change and run every check there,
-  never in the top-level `{{ src_dir }}`. Do not commit or push: telos commits
-  and pushes the branch once the task lands in `{{ board_done_dir }}`.
-  Nothing outside the clone and the task dir is writable. If a step asks to
-  edit a file generated from `{{ src_dir }}` (e.g. `{{ spec_dir }}/telos.md`),
-  change only its source in the clone and treat the step as done; it is
-  regenerated after the merge.
+The work happens in `<task dir>/{{ src_dir }}`, a clone of the src repo
+already checked out on branch `<task>`. Make every code change and run every
+check there, never in the top-level `{{ src_dir }}`. Do not commit or push:
+telos commits and pushes the branch once the task lands in
+`{{ board_done_dir }}`. Nothing outside the clone and the task dir is
+writable. If a step asks to edit a file generated from `{{ src_dir }}` (e.g.
+`{{ spec_dir }}/telos.md`), change only its source in the clone and treat the
+step as done; it is regenerated after the merge.
 
 Never move, copy or recreate the task directory yourself — your sandbox
 pins protected files inside it, so `mv` fails halfway. To move the task,

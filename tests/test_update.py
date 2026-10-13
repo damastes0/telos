@@ -35,8 +35,6 @@ class TestUpdate(InTempDir):
         assert read("board/propose/idea/type.md") == "feature\n"
         assert read("board/backlog/fix/type.md") == "bug\n"
         assert read("board/backlog/fix/priority.md") == "1\n"
-        assert read("board/backlog/fix/repository.md") == "src\n"
-        assert read("board/backlog/first/repository.md") == "telos\n"
         assert read("board/backlog/fix/dependencies.md") == "first\n"
         # two old names with the same slug: both stay as they are
         assert Path("board/backlog/P2-src-REF-clash").is_dir()

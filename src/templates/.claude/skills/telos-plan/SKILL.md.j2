@@ -37,23 +37,24 @@ and print `next: telos propose <slug>`)
 3. For each unit, decide:
    - **priority** ({% for p in priorities %}`{{ p }}`{% if not loop.last %}, {% endif %}{% endfor %}, 0 highest) —
      ask if it isn't obvious from the description.
-   - **repo** — `telos` or `src`. A `src` task can change nothing outside
-     its clone `<task dir>/{{ src_dir }}`: the top-level `{{ src_dir }}`,
-     `{{ spec_dir }}`, `AGENTS.md` and `.claude/` are read-only to its
-     agent. A file generated from `{{ src_dir }}` changes through its
-     source there; never put work outside the clone into a `src` unit.
    - **slug** — lowercase, words separated by `_`, 2-4 words. Unique across
      every board in `board/` and `board/archive/done` (check with `ls`), and
      never `all`: `telos add all` means every backlog task.
    - **dependencies** — which other units (in this plan or already on the
      board) must land first, if any.
+
+   A task can change nothing outside its clone `<task dir>/{{ src_dir }}`:
+   the top-level `{{ src_dir }}`, `{{ spec_dir }}`, `AGENTS.md` and
+   `.claude/` are read-only to its agent. A file generated from
+   `{{ src_dir }}` changes through its source there; never put work outside
+   the clone into a unit.
 4. Write `plan.md`:
 
    ```markdown
    # Plan: <short title>
 
    ## Subtasks
-   1. <slug> — <one line> (priority, repo, type)
+   1. <slug> — <one line> (priority, type)
       depends on: <none, or list>
    2. ...
 
@@ -71,7 +72,6 @@ For each subtask, create:
 {{ board_backlog_dir }}/<slug>/description.md
 {{ board_backlog_dir }}/<slug>/type.md
 {{ board_backlog_dir }}/<slug>/priority.md
-{{ board_backlog_dir }}/<slug>/repository.md
 ```
 
 - `description.md` — carried over from
@@ -80,7 +80,6 @@ For each subtask, create:
 - `type.md` — one of {% for name in types %}`{{ name }}`{% if not loop.last %}, {% endif %}{% endfor %}; carried over from
   `{{ board_propose_dir }}/<slug>/type.md` unless the subtask differs.
 - `priority.md` — the priority number.
-- `repository.md` — `telos` or `src`.
 
 Each metadata file holds that one value and a trailing newline.
 

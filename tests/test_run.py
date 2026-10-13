@@ -4,12 +4,13 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
 
-from telos_loader import telos, InTempDir
+from telos_loader import telos, InTempDir, make_src
 
 
 class TestRun(InTempDir):
     def setUp(self):
         super().setUp()
+        make_src()
         telos.Telos().update()
         Path("board/todo/example").mkdir(parents=True)
         self.args = SimpleNamespace(interactive=False, force=False)

@@ -4,7 +4,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
 
-from telos_loader import telos, InTempDir
+from telos_loader import telos, InTempDir, make_src
 
 BLOCKED = """# Blocked: tests fail
 
@@ -18,6 +18,7 @@ BLOCKED = """# Blocked: tests fail
 class TestUnblock(InTempDir):
     def setUp(self):
         super().setUp()
+        make_src()
         telos.Telos().update()
         self.calls = []
 

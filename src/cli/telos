@@ -57,7 +57,6 @@ DESCRIPTION_FILE = "description.md"
 DEPENDENCIES_FILE = "dependencies.md"
 TYPE_FILE = "type.md"
 PRIORITY_FILE = "priority.md"
-REPOSITORY_FILE = "repository.md"
 REJECT_FILE = "reject.md"
 BLOCKED_FILE = "blocked.md"
 
@@ -92,8 +91,8 @@ OLD_PROPOSE_NAME = re.compile(r"^([A-Z]+)-(.+)$")
 def parse_old_name(name: str) -> tuple[str, dict[str, str]] | None:
     """Slug and metadata files of an old-style name, None for a plain slug."""
     if m := OLD_BACKLOG_NAME.match(name):
-        priority, repo, code, slug = m.groups()
-        files = {PRIORITY_FILE: priority, REPOSITORY_FILE: repo}
+        priority, _repo, code, slug = m.groups()
+        files = {PRIORITY_FILE: priority}
     elif m := OLD_PROPOSE_NAME.match(name):
         code, slug = m.groups()
         files = {}
@@ -258,10 +257,6 @@ class Task:
         return value if value in TYPES else None
 
     @cached_property
-    def repo(self) -> str | None:
-        return self._metadata(REPOSITORY_FILE) or None
-
-    @cached_property
     def priority(self) -> int | None:
         value = self._metadata(PRIORITY_FILE)
         return int(value) if value.isdigit() and int(value) in PRIORITIES else None
@@ -368,7 +363,7 @@ class Telos:
         Path(CONFIG_PATH).write_text(yaml.safe_dump(self.config, indent=2))
 
     def migrate_task_names(self) -> int:
-        """Move type, priority and repo from propose/backlog task names to files."""
+        """Move type and priority from propose/backlog task names to files."""
         board = self.board
         late = [board.todo, board.inprogress, board.review, board.done]
         unfinished = [
@@ -588,17 +583,15 @@ def build_plan(telos: "Telos") -> list[tuple[Board, Task]]:
     def order(item):
         """Sort key for ready tasks, each part more important than the next:
         1. board: review, inprogress, todo
-        2. repo: telos, other repos, src
-        3. priority: 0 first
-        4. type: order of TYPES
+        2. priority: 0 first
+        3. type: order of TYPES
         Tasks with a missing or unknown part go last within that part.
         """
         board, task = item
         board_rank = active_boards.index(board)
-        repo_rank = {"telos": 0, SRC_DIR: 2}.get(task.repo, 1)
         priority_rank = len(PRIORITIES) if task.priority is None else task.priority
         type_rank = list(TYPES).index(task.type) if task.type in TYPES else len(TYPES)
-        return board_rank, repo_rank, priority_rank, type_rank
+        return board_rank, priority_rank, type_rank
 
     # Build the plan by simulating execution: pick the best task whose
     # dependencies are done, pretend it is done too, and repeat.
@@ -1090,18 +1083,17 @@ def run_task(
     # the task dir (with its src/ clone) in whichever board it moves to
     task_dir = os.path.join(BOARD_DIR, "*", task.name)
 
-    if task.repo == SRC_DIR:
-        base = branch or start_branch(telos, task) or telos.config["src"]["branch"]
-        if not sync_src(telos, task, base):
-            rebase_task(telos, task, base, interactive, task_dir)
-            # a restart may send the task back to inprogress
-            board, task = move_task(telos, task)
-            if not task.src.contains(f"origin/{base}"):
-                print(
-                    f"skipping {task.name}: rebasing onto {base} failed, "
-                    f"see {task.path}/{BLOCKED_FILE}"
-                )
-                return False
+    base = branch or start_branch(telos, task) or telos.config["src"]["branch"]
+    if not sync_src(telos, task, base):
+        rebase_task(telos, task, base, interactive, task_dir)
+        # a restart may send the task back to inprogress
+        board, task = move_task(telos, task)
+        if not task.src.contains(f"origin/{base}"):
+            print(
+                f"skipping {task.name}: rebasing onto {base} failed, "
+                f"see {task.path}/{BLOCKED_FILE}"
+            )
+            return False
 
     if board.name == telos.board.todo.name:
         os.makedirs(telos.board.inprogress.path, exist_ok=True)
@@ -1125,7 +1117,7 @@ def run_task(
             f"see {task.path}/{BLOCKED_FILE}"
         )
         return False
-    if task.repo == SRC_DIR and board.name == telos.board.done.name:
+    if board.name == telos.board.done.name:
         task.src_land()
     return True
 
@@ -1296,10 +1288,9 @@ def cmd_unblock(args):
     if not os.path.isfile(os.path.join(task.path, BLOCKED_FILE)):
         sys.exit(f"Task `{task.name}` is not blocked: it has no {BLOCKED_FILE}")
 
-    if task.repo == SRC_DIR:
-        base = start_branch(telos, task) or telos.config["src"]["branch"]
-        # a rebase left in progress is the agent's to diagnose
-        sync_src(telos, task, base)
+    base = start_branch(telos, task) or telos.config["src"]["branch"]
+    # a rebase left in progress is the agent's to diagnose
+    sync_src(telos, task, base)
 
     telos.run_skill(
         "telos-unblock",
@@ -1318,7 +1309,7 @@ def cmd_done(args):
     task = get_task(telos.board.done, name)
 
     src = telos.config["src"]
-    merge = task.repo == SRC_DIR and telos.src.exists()
+    merge = telos.src.exists()
     if merge and not telos.src.is_clean():
         print(
             f"{SRC_DIR} has uncommitted changes or a merge in progress: finish it first"
