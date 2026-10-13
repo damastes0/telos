@@ -42,6 +42,9 @@ CONFIG_DEFAULT = {
 # agent sessions one task may use per `telos run`: ~3 inprogress/review rounds
 MAX_TASK_RUNS = 6
 
+# ANSI codes for telos run's own status lines, by kind
+COLORS = {"start": "1;36", "forward": "32", "back": "33", "stop": "31"}
+
 BOARD_DIR = "board"
 BOARD_ARCHIVE_DONE_DIR = os.path.join(BOARD_DIR, "archive", "done")
 STAGE_NAMES = ("propose", "backlog", "todo", "inprogress", "review", "done")
@@ -878,6 +881,14 @@ def start_branch(telos: "Telos", task: Task) -> str | None:
     return telos.config["src"]["branch"]
 
 
+def say(kind: str, text: str) -> None:
+    """Print a telos status line, colored by `kind` on a terminal. Flushed:
+    the agent writes to the same terminal from a subprocess."""
+    if sys.stdout.isatty() and not os.environ.get("NO_COLOR"):
+        text = f"\033[{COLORS[kind]}m{text}\033[0m"
+    print(text, flush=True)
+
+
 def rebase_task(
     telos: "Telos", task: Task, base: str, interactive: bool, task_dir: str
 ) -> None:
@@ -887,6 +898,7 @@ def rebase_task(
     left unresolved mean it gave up: the task starts over on the base."""
     src = task.src
     while src.rebasing():
+        say("start", f"rebasing {task.name} onto {base}")
         telos.run_skill(
             "telos-rebase",
             task.name,
@@ -897,7 +909,7 @@ def rebase_task(
         if not src.rebasing():
             return
         if src.conflicted():
-            print(f"restarting {task.name}: its changes conflict with {base}")
+            say("stop", f"restarting {task.name}: its changes conflict with {base}")
             src.git("rebase", "--abort", check=True)
             # --force: the abort re-applies refresh()'s autostash, and the
             # restart discards that uncommitted work anyway
@@ -931,16 +943,22 @@ def sync_src(telos: "Telos", task: Task, base: str) -> bool:
 
 
 def run_task(
-    telos: "Telos", board: Board, task: Task, interactive: bool, force: bool = False
+    telos: "Telos",
+    board: Board,
+    task: Task,
+    interactive: bool,
+    force: bool = False,
+    run: int = 1,
 ) -> bool:
     """Advance the task one stage; False when it had to be skipped or the
     agent left it where it was (blocked). With force, a blocked.md is moved
     aside to the next free blocked_<n>.md and the task runs."""
     if task.is_blocked:
         if not force:
-            print(
+            say(
+                "stop",
                 f"skipping {task.name}: blocked, see {task.blocked_md} "
-                f"(run telos unblock {task.name}, or telos run -f)"
+                f"(run telos unblock {task.name}, or telos run -f)",
             )
             return False
         old = len(glob.glob(os.path.join(task.path, "blocked_*.md")))
@@ -950,7 +968,7 @@ def run_task(
     if board.name == telos.board.todo.name:
         branch = start_branch(telos, task)
         if branch is None:
-            print(f"skipping {task.name}: waiting for its dependencies")
+            say("stop", f"skipping {task.name}: waiting for its dependencies")
             return False
 
     # the task dir (with its src/ clone) in whichever board it moves to
@@ -962,9 +980,10 @@ def run_task(
         # a restart may send the task back to inprogress
         board, task = move_task(telos, task)
         if not task.src.contains(f"origin/{base}"):
-            print(
+            say(
+                "stop",
                 f"skipping {task.name}: rebasing onto {base} failed, "
-                f"see {task.blocked_md}"
+                f"see {task.blocked_md}",
             )
             return False
 
@@ -974,6 +993,11 @@ def run_task(
         board = telos.board.inprogress
         task = board.task(task.name)
 
+    action = {"inprogress": "implementing", "review": "reviewing"}[board.name]
+    say(
+        "start",
+        f"{action} {task.name} ({board.name}, run {run}/{MAX_TASK_RUNS})",
+    )
     telos.run_skill(
         f"telos-{board.name}",
         task.name,
@@ -983,9 +1007,10 @@ def run_task(
     started = board
     board, task = move_task(telos, task)
     if board is started:
-        print(
+        say(
+            "stop",
             f"stopping {task.name}: it stayed in {board.name}, "
-            f"see {task.blocked_md}"
+            f"see {task.blocked_md}",
         )
         return False
     if board.name == telos.board.done.name:
@@ -1005,13 +1030,17 @@ def move_task(telos: "Telos", task: Task) -> tuple[Board, Task]:
     target_name = Path(next_path).read_text().strip()
     os.remove(next_path)
     if target_name not in ("inprogress", "review", "done"):
-        print(f"{task.name}: ignoring unknown next board {target_name!r}")
+        say("stop", f"{task.name}: ignoring unknown next board {target_name!r}")
         return board, task
     target = getattr(telos.board, target_name)
     if target is not board:
-        print(f"{task.name}: {board.name} -> {target.name}")
         os.makedirs(target.path, exist_ok=True)
         shutil.move(task.path, target.path)
+        if board.name == "review" and target.name == "inprogress":
+            review_md = os.path.join(target.path, task.name, "review.md")
+            say("back", f"{task.name}: sent back to inprogress, see {review_md}")
+        else:
+            say("forward", f"{task.name}: {board.name} -> {target.name}")
     return target, target.task(task.name)
 
 
@@ -1047,12 +1076,15 @@ def cmd_run(args):
                 continue
             progressed = True
             runs[task.name] += 1
-            if not run_task(telos, board, task, args.interactive, args.force):
+            if not run_task(
+                telos, board, task, args.interactive, args.force, runs[task.name]
+            ):
                 stopped.add(task.name)
             elif runs[task.name] >= MAX_TASK_RUNS:
-                print(
+                say(
+                    "stop",
                     f"stopping {task.name}: {MAX_TASK_RUNS} agent runs without "
-                    "reaching done, check its review_*.md"
+                    "reaching done, check its review_*.md",
                 )
                 stopped.add(task.name)
 
