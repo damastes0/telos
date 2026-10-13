@@ -669,6 +669,59 @@ def cmd_backlog(args):
     return telos.run_skill("telos-backlog", slug, model=telos.board.backlog.model)
 
 
+def pop_task(telos: "Telos", task: Task) -> int:
+    """Move a todo task and the todo tasks depending on it back to backlog."""
+    # name -> (board name, task directory)
+    dependents: dict[str, tuple[str, str]] = {}
+    grew = True
+    while grew:
+        grew = False
+        for board in active_boards(telos):
+            for other in board.tasks():
+                if other.name in dependents:
+                    continue
+                wanted = {task.name, *dependents}
+                if wanted.intersection(other.dependencies):
+                    dependents[other.name] = (board.name, other.path)
+                    grew = True
+
+    past_todo = {n: b for n, (b, _) in dependents.items() if b != "todo"}
+    if past_todo:
+        print(
+            f"cannot pop {task.name}: these tasks depend on it "
+            "and are past todo"
+        )
+        for name, board_name in past_todo.items():
+            print(f"  {name} ({board_name})")
+        return 1
+
+    backlog = telos.board.backlog
+    moves = [(n, path) for n, (_, path) in dependents.items()]
+    moves.append((task.name, task.path))
+    taken = [n for n, _ in moves if os.path.exists(os.path.join(backlog.path, n))]
+    if taken:
+        print(f"cannot pop {task.name}: already in {backlog.name}:")
+        for name in taken:
+            print(f"  {name}")
+        return 1
+
+    os.makedirs(backlog.path, exist_ok=True)
+    for name, path in moves:
+        shutil.move(path, backlog.path)
+        print(f"{name}: todo -> {backlog.name}")
+    return 0
+
+
+def cmd_pop(args):
+    telos = Telos()
+
+    slug = args.slug or ""
+    if not slug and (slug := choose_task(telos.board.todo, allow_none=True)) is None:
+        sys.exit("No task selected")
+
+    return pop_task(telos, get_task(telos.board.todo, slug))
+
+
 def settle_steps(telos: "Telos") -> list[str]:
     """What the user has to do before src/ is settled, one hint per issue."""
     base = telos.config["src"]["branch"]
@@ -1249,7 +1302,7 @@ def send_back_to_todo(task: Task, reason: str) -> None:
 
 COMMAND_SECTIONS = {
     "setup": ["init", "update"],
-    "board": ["idea", "propose", "backlog", "todo"],
+    "board": ["idea", "propose", "backlog", "todo", "pop"],
     "implementation": ["run", "unblock"],
     "status": ["tree", "plan", "next", "status", "blocked"],
     "finishing": ["done", "accept", "reject"],
@@ -1342,6 +1395,15 @@ def build_parser():
         help="a backlog task slug, or a task description; omit to pick from a list",
     )
     p_todo.set_defaults(func=cmd_todo)
+
+    p_pop = sub.add_parser(
+        "pop",
+        help="move a todo task and the todo tasks depending on it back to backlog",
+    )
+    p_pop.add_argument(
+        "slug", nargs="?", help="a todo task slug; omit to pick from a list"
+    )
+    p_pop.set_defaults(func=cmd_pop)
 
     p_tree = sub.add_parser("tree", help="view the tree structure of the boards")
     p_tree.set_defaults(func=cmd_tree)

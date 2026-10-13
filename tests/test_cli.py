@@ -267,3 +267,58 @@ class TestTodo(InTempDir):
         calls = []
         assert self.todo(self.recorder(calls), words=["P1-src-FEAT-a"]) == 0
         assert calls == [("telos-todo", "P1-src-FEAT-a")]
+
+
+class TestPop(InTempDir):
+    def setUp(self):
+        super().setUp()
+        telos.Telos().update()
+
+    def task(self, board, name, depends_on=None):
+        path = Path("board", board, name)
+        path.mkdir(parents=True)
+        (path / "description.md").write_text("d\n")
+        (path / "implementation.md").write_text("steps\n")
+        if depends_on:
+            (path / "dependencies.md").write_text(f"{depends_on}\n")
+
+    def pop(self, slug):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            code = telos.cmd_pop(SimpleNamespace(slug=slug))
+        return code, out.getvalue()
+
+    def test_moves_transitive_dependents(self):
+        self.task("todo", "A")
+        self.task("todo", "B", depends_on="A")
+        self.task("todo", "C", depends_on="B")
+        code, _ = self.pop("A")
+        assert code == 0
+        for name in "ABC":
+            assert Path("board/backlog", name, "implementation.md").exists()
+            assert not Path("board/todo", name).exists()
+
+    def test_refused_with_active_dependent(self):
+        self.task("todo", "A")
+        self.task("inprogress", "B", depends_on="A")
+        self.task("todo", "C", depends_on="A")
+        code, out = self.pop("A")
+        assert code == 1
+        assert "B (inprogress)" in out
+        assert Path("board/todo/A").is_dir() and Path("board/todo/C").is_dir()
+        for name in "AC":
+            assert not Path("board/backlog", name).exists()
+
+    def test_refused_when_backlog_has_same_name(self):
+        self.task("todo", "A")
+        self.task("todo", "B", depends_on="A")
+        self.task("backlog", "B")
+        code, out = self.pop("A")
+        assert code == 1
+        assert "B" in out
+        assert Path("board/todo/A").is_dir() and Path("board/todo/B").is_dir()
+        assert not Path("board/backlog/A").exists()
+
+    def test_unknown_task_exits(self):
+        with self.assertRaises(SystemExit):
+            self.pop("nope")
