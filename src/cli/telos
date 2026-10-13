@@ -293,6 +293,12 @@ class Board:
         task = Task(os.path.join(self.path, slug))
         return task if task.exists() else None
 
+    def ideas(self) -> list[Task]:
+        return [task for task in self.tasks() if task.is_idea]
+
+    def proposals(self) -> list[Task]:
+        return [task for task in self.tasks() if task.is_proposal]
+
 
 class Telos:
     def __init__(self):
@@ -454,14 +460,6 @@ def build_plan(telos: "Telos") -> list[tuple[Board, Task]]:
     return plan
 
 
-def raw_ideas(board: Board) -> list[Task]:
-    return [task for task in board.tasks() if task.is_idea]
-
-
-def proposals(board: Board) -> list[Task]:
-    return [task for task in board.tasks() if task.is_proposal]
-
-
 def get_task(board: Board, slug: str) -> Task:
     if (task := board.task(slug)) is None:
         sys.exit(f"Task `{slug}` does not exist")
@@ -524,8 +522,9 @@ def cmd_idea(args):
     cmd, rest = (words[0], words[1:]) if words else (None, [])
 
     if cmd == "ls":
-        for task in raw_ideas(propose):
-            print(task.name)
+        for task in propose.tasks:
+            if task.is_idea:
+                print(task.name)
         return 0
 
     if cmd == "show":
@@ -534,7 +533,7 @@ def cmd_idea(args):
         slug = (
             rest[0]
             if rest
-            else choose_task(propose, tasks=raw_ideas(propose))
+            else choose_task(propose, tasks=propose.ideas())
             or sys.exit("No task selected")
         )
         task = get_task(propose, slug)
@@ -571,7 +570,7 @@ def cmd_propose(args):
 
     propose = telos.board.propose
     if slug := choose_task(
-        propose, allow_none=True, default="None", tasks=raw_ideas(propose)
+        propose, allow_none=True, default="None", tasks=propose.ideas()
     ):
         return telos.run_skill("telos-propose", slug)
 
@@ -601,7 +600,7 @@ def chain_to_plan(telos: "Telos", description: str) -> list[str]:
         board.propose,
         "telos-propose",
         description,
-        listing=proposals,
+        listing=telos.board.propose.ideas,
     )
     if not proposed:
         print("stopped: no task created")
@@ -630,7 +629,7 @@ def cmd_plan(args):
     slug = text
     if (
         not slug
-        and (slug := choose_task(propose, allow_none=True, tasks=proposals(propose)))
+        and (slug := choose_task(propose, allow_none=True, tasks=propose.proposals())))
         is None
     ):
         sys.exit("No task selected")
@@ -810,8 +809,8 @@ def cmd_status(args):
     active = active_boards(telos)
     active_details = ", ".join(f"{board.name} {count(board)}" for board in active)
 
-    print(f"ideas        {len(raw_ideas(b.propose))}")
-    print(f"proposal     {len(proposals(b.propose))}")
+    print(f"ideas        {len(b.propose.ideas())}")
+    print(f"proposal     {len(b.propose.proposals())}")
     print(f"backlog      {count(b.backlog)}")
     print(f"active       {sum(map(count, active))} ({active_details})")
     print(f"done         {count(b.done)}")
