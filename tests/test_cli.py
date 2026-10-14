@@ -325,12 +325,16 @@ class TestAdd(InTempDir):
         assert self.todo(self.recorder(calls), answer="3") == 0
         assert calls == [("telos-add", "b")]
 
-    def test_single_task_no_menu(self):
+    def test_single_task_shows_menu(self):
         Path("board/backlog/b").rmdir()
         calls = []
-        # answer=None: the menu would crash on input().strip()
-        assert self.todo(self.recorder(calls)) == 0
-        assert calls == [("telos-add", "a")]
+        assert self.todo(self.recorder(calls), answer="") == 0
+        assert calls == [("telos-add", "all")]
+
+    def test_none_runs_nothing(self):
+        calls = []
+        assert self.todo(self.recorder(calls), answer="4") == 0
+        assert calls == []
 
     def chain(self, creates, **kwargs):
         """Run `telos add "add caching"`; `creates` maps skill -> dirs to make."""
