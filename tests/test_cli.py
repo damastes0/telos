@@ -357,6 +357,65 @@ class TestAdd(InTempDir):
         assert calls == [("telos-add", "a")]
 
 
+class TestDrop(InTempDir):
+    def setUp(self):
+        super().setUp()
+        telos.Telos().update()
+        make_task("todo", "A")
+        make_task("review", "B", dependencies=["A"])
+        make_task("backlog", "C", dependencies=["B"])
+        make_task("done", "U")
+        Path("board/todo/A", telos.DEPENDENCIES_FILE).write_text("U\n")
+        Path("board/review/B/src").mkdir()
+
+    def drop(self, slug, answer="y"):
+        out = io.StringIO()
+        with (
+            mock.patch("builtins.input", side_effect=answer) as ask,
+            contextlib.redirect_stdout(out),
+        ):
+            code = telos.cmd_drop(SimpleNamespace(slug=slug))
+        return code, out.getvalue(), ask
+
+    def assert_nothing_moved(self):
+        for board, name in (("todo", "A"), ("review", "B"), ("backlog", "C")):
+            assert Path("board", board, name).is_dir()
+        assert not Path("board/dropped").exists()
+
+    def test_drops_transitive_dependents(self):
+        code, _, _ = self.drop("A")
+        assert code == 0
+        for name in "ABC":
+            assert Path("board/dropped", name).is_dir()
+        assert Path("board/done/U").is_dir()
+        assert not Path("board/dropped/B/src").exists()
+
+    def test_declined(self):
+        code, _, _ = self.drop("A", answer="n")
+        assert code == 1
+        self.assert_nothing_moved()
+
+    def test_eof_counts_as_no(self):
+        code, _, _ = self.drop("A", answer=EOFError)
+        assert code == 1
+        self.assert_nothing_moved()
+
+    def test_no_dependents_no_prompt(self):
+        code, _, ask = self.drop("C")
+        assert code == 0
+        ask.assert_not_called()
+        assert Path("board/dropped/C").is_dir()
+
+    def test_refused_mid_merge(self):
+        with mock.patch.object(
+            telos, "merging_task", return_value=telos.Task("board/review/B")
+        ):
+            code, out, _ = self.drop("A")
+        assert code == 1
+        assert "telos reject" in out
+        self.assert_nothing_moved()
+
+
 class TestPop(InTempDir):
     def setUp(self):
         super().setUp()

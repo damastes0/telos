@@ -21,6 +21,7 @@ propose -> backlog -> todo -> inprogress -> review -> done -> archive
 ```
 User can skip the propose and backlog stages if appropriate.
 todo -> inprogress -> review -> done are the main stages for active tasks.
+`telos drop` moves a task from any stage to `{{ board_dir }}/dropped/`, a side exit, not a stage.
 
 ## Stages
 Every board command is backed by a skill in `{{ skills_dir }}/`, so the same flow
@@ -45,6 +46,9 @@ Create an execution plan for the task. Split into subtasks, determine dependenci
 creates `{{ board_propose_dir }}/<slug>/plan.md` with the execution plan for the task.
 `telos plan <description...>` (an argument that is not a task in `{{ board_propose_dir }}`) first runs `telos propose` on the description, then plans the new task; each stage is a separate skill run with its own approval, and the chain stops with a `next:` hint if a stage creates no task.
 `telos pop [<task>]` for a task in `{{ board_todo_dir }}` moves it and every todo task depending on it (transitively, via `dependencies.md`) back to `{{ board_backlog_dir }}` unchanged (`implementation.md`, `blocked*.md`, `reject*.md` and the `src/` clone are kept). If a dependent is in inprogress or review, it moves nothing, lists them and exits non-zero. It runs no agent and asks no confirmation.
+
+`telos drop [<task>]` moves a task from any board, plus every task depending on it (transitively), to `{{ board_dir }}/dropped/`, which is a side exit, not a stage: `tree`, `plan`, `run` and `status` ignore it. When there are dependents it lists them and asks `y/N` first (no answer counts as no). It deletes their `src/` clones and is refused while one of them is being merged (`telos reject` first). It runs no agent.
+
 If user agrees with the plan, the task is moved to the backlog stage to `{{ board_backlog_dir }}/<slug>/`
 or split into multiple subtasks, each with its own directory under `{{ board_backlog_dir }}/<slug>/`
 Each directory contains the following files:
