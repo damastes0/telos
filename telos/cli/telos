@@ -381,6 +381,12 @@ class Projects(dict):
             branch = Repo(name).git("rev-parse", "--abbrev-ref", "HEAD").stdout.strip()
         self[name] = {"repo": url, "branch": branch, "mode": "ro" if ro else "rw"}
 
+    def has_extra_rw(self) -> bool:
+        """True when a writable project besides `src` exists."""
+        return any(
+            project["mode"] == "rw" for name, project in self.items() if name != "src"
+        )
+
     def check_removable(self, name: str) -> None:
         """Raise ValueError unless `name` is a project nothing targets."""
         if name == "src" or name not in self:
@@ -708,7 +714,7 @@ def cmd_project(args):
         name = telos.projects.default_name(args.url)
         while telos.projects.taken(name):
             name = input(f"Project name `{name}` is taken, enter another: ").strip()
-        first_extra_rw = not args.ro and not has_extra_rw_project(telos)
+        first_extra_rw = not args.ro and not telos.projects.has_extra_rw()
         telos.projects.add(name, args.url, args.branch, ro=args.ro)
         telos.save()
         if first_extra_rw:
@@ -732,15 +738,9 @@ def cmd_project(args):
     return 0
 
 
-def has_extra_rw_project(telos: "Telos") -> bool:
-    return any(
-        project["mode"] == "rw" for name, project in telos.projects.items() if name != "src"
-    )
-
-
 def features_dir(telos: "Telos", project: str) -> str:
     """spec/<project>/features once a second rw project exists, else spec/features."""
-    if has_extra_rw_project(telos):
+    if telos.projects.has_extra_rw():
         return os.path.join(SPEC_DIR, project, "features")
     return os.path.join(SPEC_DIR, "features")
 
