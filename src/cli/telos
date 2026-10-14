@@ -64,6 +64,9 @@ PRIORITY_FILE = "priority.md"
 REJECT_FILE = "reject.md"
 BLOCKED_FILE = "blocked.md"
 ARCHIVED_FILE = "archived.md"
+PLAN_FILE = "plan.md"
+# A task in propose with anything else beside these files has been revisited.
+PROPOSAL_FILES = (IDEA_FILE, DESCRIPTION_FILE, TYPE_FILE, PLAN_FILE)
 ORIGIN_DIR = "origin"
 
 PRIORITIES = [0, 1, 2, 3]
@@ -265,6 +268,15 @@ class Task:
     @property
     def is_idea(self) -> bool:
         return Path(self.path, IDEA_FILE).is_file() and not self.is_proposal
+
+    @property
+    def proposal_state(self) -> str:
+        """`idea`, `proposed` or `revisited`, for a task in propose."""
+        if not self.is_proposal:
+            return "idea"
+        if any(p.name not in PROPOSAL_FILES for p in Path(self.path).iterdir()):
+            return "revisited"
+        return "proposed"
 
     @cached_property
     def origin(self) -> str | None:
@@ -654,8 +666,16 @@ def cmd_propose(args):
         return telos.run_skill("telos-propose", text)
 
     propose = telos.board.propose
-    if slug := choose_task(
-        propose, allow_none=True, default="None", tasks=propose.ideas()
+    states = ["idea", "proposed", "revisited"]
+    ordered = sorted(
+        menu_order(propose.tasks()), key=lambda t: states.index(t.proposal_state)
+    )
+    if slug := select_menu(
+        [t.name for t in ordered],
+        "Choose a task",
+        allow_none=True,
+        default="None",
+        labels=[f"{menu_label(t)}  ({t.proposal_state})" for t in ordered],
     ):
         return telos.run_skill("telos-propose", slug)
 
@@ -1018,9 +1038,12 @@ def cmd_revisit(args):
 
     slug = args.slug
     if not slug:
-        entries = [(propose, t) for t in menu_order(propose.proposals())]
+        entries = []
         for board in boards:
             entries += [(board, t) for t in menu_order(board.tasks())]
+        if not entries:
+            print("nothing to revisit")
+            return 0
         slug = select_menu(
             [t.name for _, t in entries],
             "Choose a task to revisit",

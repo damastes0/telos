@@ -167,6 +167,50 @@ class TestPropose(InTempDir):
         assert calls == [("telos-propose", "caching")]
         assert "revisiting proposal `caching`" in out
 
+    def test_menu_lists_every_task_by_state(self):
+        for name, files in {
+            "z_idea": ["idea.md"],
+            "m_proposed": ["description.md", "type.md"],
+            "a_revisited": ["description.md", "implementation.md"],
+        }.items():
+            task = Path("board/propose", name)
+            task.mkdir()
+            for filename in files:
+                (task / filename).write_text("x")
+        menus = []
+
+        def fake_menu(names, prompt, **kwargs):
+            menus.append(kwargs["labels"])
+            return names[1]
+
+        calls = []
+
+        def fake_run_skill(self, name, *args, **kwargs):
+            calls.append((name, *args))
+            return 0
+
+        with mock.patch.object(telos, "select_menu", fake_menu), mock.patch.object(
+            telos.Telos, "run_skill", fake_run_skill
+        ):
+            telos.cmd_propose(SimpleNamespace(description=[]))
+        assert [label.split("  ")[-1] for label in menus[0]] == [
+            "(idea)",
+            "(proposed)",
+            "(revisited)",
+        ]
+        assert calls == [("telos-propose", "m_proposed")]
+
+    def test_proposal_state(self):
+        task = Path("board/propose/t")
+        (task / "subtasks").mkdir(parents=True)
+        (task / "idea.md").write_text("x")
+        assert telos.Task(str(task)).proposal_state == "idea"
+        (task / "description.md").write_text("x")
+        (task / "plan.md").write_text("x")
+        assert telos.Task(str(task)).proposal_state == "revisited"
+        (task / "subtasks").rmdir()
+        assert telos.Task(str(task)).proposal_state == "proposed"
+
 
 class TestIdeaLs(InTempDir):
     def test_ls_lists_only_raw_ideas(self):
@@ -535,6 +579,27 @@ class TestRevisit(InTempDir):
             capture_output=True, text=True, check=True,
         ).stdout
         assert branches.strip() == ""
+
+    def test_menu_skips_propose_tasks(self):
+        make_task("propose", "P")
+        make_task("todo", "T")
+        offered = []
+
+        def fake_menu(names, prompt, **kwargs):
+            offered.extend(names)
+            return None
+
+        with mock.patch.object(telos, "select_menu", fake_menu):
+            code = telos.cmd_revisit(SimpleNamespace(slug=None))
+        assert code == 0
+        assert offered == ["T"]
+
+    def test_menu_with_only_propose_tasks_has_nothing_to_revisit(self):
+        make_task("propose", "P")
+        code, out = self.revisit(None)
+        assert code == 0
+        assert "nothing to revisit" in out
+        assert not self.asked.called
 
     def test_already_in_propose(self):
         make_task("propose", "A")
