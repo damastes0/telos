@@ -315,11 +315,6 @@ class Task:
         del self.dependencies
 
     @cached_property
-    def project(self) -> str:
-        """The project the task targets; `src` when project.md is absent."""
-        return self._read("project.md").strip() or "src"
-
-    @cached_property
     def src(self) -> "Repo":
         return Repo(os.path.join(self.path, SRC_DIR))
 
@@ -1285,6 +1280,11 @@ def add_from_description(telos: "Telos", description: str) -> int:
     for slug in backlogged:
         if not board.backlog.task(slug):
             continue  # already moved as a dependency of an earlier task
+        if problem := check_target(telos, board.backlog.task(slug), "add"):
+            print(problem)
+            print(f"stopped: task left in board/backlog/{slug}")
+            print(f"next: telos add {slug}")
+            return 1
         planned = run_skill_for_new_tasks(telos, board.todo, "telos-add", slug)
         if not planned:
             print(f"stopped: task left in board/backlog/{slug}")

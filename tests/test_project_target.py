@@ -91,6 +91,17 @@ class TestProjectTarget(InTempDir):
         self.assertIn("read-only", out.getvalue())
         skill.assert_not_called()
 
+    def test_add_description_refuses_ro_target(self):
+        self.make_task("backlog", "a", "docs")
+        out = StringIO()
+        with redirect_stdout(out), mock.patch.object(
+            telos, "chain_to_plan", return_value=["a"]
+        ), mock.patch.object(telos.Telos, "run_skill") as skill:
+            code = telos.add_from_description(telos.Telos(), "words")
+        self.assertEqual(code, 1)
+        self.assertIn("read-only", out.getvalue())
+        skill.assert_not_called()
+
     def test_done_refuses_ro_target(self):
         self.make_task("done", "a", "docs")
         out = StringIO()
