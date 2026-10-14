@@ -553,10 +553,15 @@ def build_plan(telos: "Telos") -> list[tuple[Board, Task]]:
     active_boards = [telos.board.review, telos.board.inprogress, telos.board.todo]
     dependencies_tree(telos.board.done, *active_boards)
 
-    done_tasks = {task.name for task in telos.board.done.tasks()}
+    # task name -> project of the tasks the simulation pretends are done
+    simulated = {}
 
     def is_ready(task):
-        return all(dependency in done_tasks for dependency in task.dependencies)
+        return all(
+            dependency_met(telos, task, dependency)
+            or simulated.get(dependency) == task.project
+            for dependency in task.dependencies
+        )
 
     def order(item):
         """Sort key for ready tasks, each part more important than the next:
@@ -579,7 +584,7 @@ def build_plan(telos: "Telos") -> list[tuple[Board, Task]]:
         best = min(ready, key=order)
         plan.append(best)
         pending.remove(best)
-        done_tasks.add(best[1].name)
+        simulated[best[1].name] = best[1].project
 
     return plan
 
@@ -1349,12 +1354,18 @@ def check_target(telos: "Telos", task: Task, verb: str) -> str | None:
     return None
 
 
+def dependency_met(telos: "Telos", task: Task, dependency: str) -> bool:
+    """Whether `dependency` is done and in `task`'s project. A dependency in
+    another project stays listed until archived (merged), so it still blocks."""
+    done = telos.board.done.task(dependency)
+    return bool(done) and done.project == task.project
+
+
 def start_branch(telos: "Telos", task: Task) -> str | None:
     """The src branch a todo task starts from, or None while it must wait.
     Every dependency has to be done, and at most one of them may have left
     an unmerged branch in src/ - the task then builds on top of it."""
-    done = telos.board.done
-    if not all(done.task(dependency) for dependency in task.dependencies):
+    if not all(dependency_met(telos, task, d) for d in task.dependencies):
         return None
 
     repo = telos.repo(task.project)
@@ -1471,6 +1482,15 @@ def run_task(
                     "merge all but one with `telos done <task>`",
                 )
             else:
+                for dependency in task.dependencies:
+                    other = telos.board.done.task(dependency)
+                    if other and other.project != task.project:
+                        say(
+                            "stop",
+                            f"skipping {task.name}: waiting for {dependency} "
+                            f"(project {other.project}) to be archived",
+                        )
+                        return False
                 say("stop", f"skipping {task.name}: waiting for its dependencies")
             return False
 
@@ -1595,7 +1615,7 @@ def cmd_run(args):
             print(f"{only} is not in todo, inprogress or review")
             return 1
         _, task = found
-        waiting = [d for d in task.dependencies if not telos.board.done.task(d)]
+        waiting = [d for d in task.dependencies if not dependency_met(telos, task, d)]
         if waiting:
             print(f"{only} is waiting for: {', '.join(waiting)}")
             return 1
@@ -1616,8 +1636,7 @@ def cmd_run(args):
     while plan:
         progressed = False
         for board, task in plan:
-            done = telos.board.done
-            if not all(done.task(dependency) for dependency in task.dependencies):
+            if not all(dependency_met(telos, task, d) for d in task.dependencies):
                 continue
             progressed = True
             runs[task.name] += 1
@@ -1675,7 +1694,9 @@ def run_summary(
         for task in board.tasks():
             if task.is_blocked:
                 buckets["blocked"].append(task.name)
-            elif task.name in stopped and set(task.dependencies) <= done_names:
+            elif task.name in stopped and all(
+                dependency_met(telos, task, d) for d in task.dependencies
+            ):
                 buckets["stopped"].append(task.name)
             else:
                 buckets["waiting"].append(task.name)
