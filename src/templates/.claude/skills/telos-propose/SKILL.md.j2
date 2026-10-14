@@ -29,6 +29,9 @@ scratch:
 1. Read `description.md` and every other file in the task dir
    (`implementation.md`, `review*.md`, `reject*.md`, `blocked*.md`,
    `restarted*.md`, `plan.md`, `dependencies.md`, `priority.md`).
+   `subtasks/*/` holds the former subtasks of this proposal, each with its
+   own files, and `archived.md` lists subtasks already shipped (one slug
+   per line): read both as hints, and do not redo what was shipped.
 2. Check the description and the implementation steps against the current
    `{{ src_dir }}`; show what is stale or already done.
 3. Ask the user what should change.
@@ -103,7 +106,7 @@ If yes, write `description.md` and the decided type to
 `{{ board_propose_dir }}/<slug>/type.md` (one of the type names above, nothing
 else, with a trailing newline). An existing idea keeps its `idea.md`. For a
 revisited task, overwrite `description.md` and `type.md` and delete every other
-file in the task dir except `idea.md`. If no, write nothing: an existing idea
+file in the task dir (including `subtasks/` and `archived.md`) except `idea.md`. If no, write nothing: an existing idea
 stays a raw idea, a revisited task stays as it was, a fresh description is
 discarded: say so.
 
