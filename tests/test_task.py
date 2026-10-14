@@ -10,7 +10,18 @@ from unittest import mock
 from telos_loader import telos, InTempDir, git, make_src, make_task
 
 
+def write_feature(self, name, *args, **kwargs):
+    """Stand-in for run_skill("telos-compact", ...): writes a feature file."""
+    Path(telos.SPEC_DIR, "features", "f.md").write_text(f"# f\n\n- from {args[0]}\n")
+
+
 class TestTask(InTempDir):
+    def setUp(self):
+        super().setUp()
+        patcher = mock.patch.object(telos.Telos, "run_skill", write_feature)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
     def test_src_task_clone_and_land(self):
         os.environ.update(GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@t", GIT_COMMITTER_NAME="t", GIT_COMMITTER_EMAIL="t@t")
         subprocess.run(["git", "init", "-q", "--bare", "-b", "develop", "origin.git"], check=True)
@@ -205,6 +216,63 @@ class TestPop(InTempDir):
                     assert telos.cmd_accept(SimpleNamespace()) == 1
         assert "commit failed" in out.getvalue()
         assert "fatal: unresolved conflicts" in out.getvalue()
+
+
+class TestCompact(InTempDir):
+    def run_done(self, archive=None, skill=write_feature):
+        make_task("done", "x")
+        t = telos.Telos()
+        t.config["archive"].update(archive or {})
+        calls = []
+
+        def run_skill(self, *args, **kwargs):
+            calls.append(args)
+            return skill(self, *args, **kwargs)
+
+        with mock.patch.object(telos.Telos, "run_skill", run_skill):
+            with mock.patch.object(telos, "Telos", return_value=t):
+                with contextlib.redirect_stdout(io.StringIO()):
+                    return telos.cmd_done(SimpleNamespace(task="x")), calls
+
+    def test_compact_writes_feature_and_archives(self):
+        code, calls = self.run_done()
+        assert code == 0 and calls == [("telos-compact", "x")]
+        assert "from x" in Path("spec/features/f.md").read_text()
+        assert Path(telos.BOARD_ARCHIVE_DONE_DIR, "x").is_dir()
+
+    def test_keep_false_deletes(self):
+        code, _ = self.run_done({"keep": False})
+        assert code == 0
+        assert not Path("board/done/x").exists()
+        assert not Path(telos.BOARD_ARCHIVE_DONE_DIR, "x").exists()
+
+    def test_compact_false_skips_skill(self):
+        code, calls = self.run_done({"compact": False})
+        assert code == 0 and calls == []
+        assert Path(telos.BOARD_ARCHIVE_DONE_DIR, "x").is_dir()
+
+    def test_skill_failure_keeps_task_in_done(self):
+        def failing(self, *args, **kwargs):
+            raise subprocess.CalledProcessError(1, "claude")
+
+        code, _ = self.run_done(skill=failing)
+        assert code == 1
+        assert Path("board/done/x").is_dir()
+
+    def test_unchanged_features_count_as_failure(self):
+        code, _ = self.run_done(skill=lambda *a, **k: None)
+        assert code == 1 and Path("board/done/x").is_dir()
+
+    def test_done_retries_archive_after_failed_accept(self):
+        make_task("done", "x")
+        Path("board/done/x", telos.MERGED_MARKER).touch()
+        make_src()
+        t = telos.Telos()
+        with mock.patch.object(telos.Telos, "run_skill", write_feature):
+            with contextlib.redirect_stdout(io.StringIO()):
+                assert telos.cmd_done(SimpleNamespace(task="x")) == 0
+        assert Path(telos.BOARD_ARCHIVE_DONE_DIR, "x").is_dir()
+        assert not Path("board/todo/x").exists()
 
 
 class TestRevisit(InTempDir):

@@ -36,7 +36,9 @@ CONFIG_DEFAULT = {
         "inprogress": {"model": "sonnet"},
         "review": {"model": "opus"},
         "rebase": {"model": "sonnet"},
+        "compact": {"model": "sonnet"},
     },
+    "archive": {"compact": True, "keep": True},
 }
 
 # agent sessions one task may use per `telos run`: ~3 inprogress/review rounds
@@ -54,6 +56,8 @@ STAGES = {name: os.path.join(BOARD_DIR, name) for name in STAGE_NAMES}
 
 SPEC_DIR = "spec"
 SRC_DIR = "src"
+# written by `telos accept` once the branch is merged: `telos done` then only archives
+MERGED_MARKER = "merged"
 SKILLS_DIR = os.path.join(".claude", "skills")
 
 IDEA_FILE = "idea.md"
@@ -1606,6 +1610,10 @@ def cmd_done(args):
         return 0
     task = get_task(telos.board.done, name)
 
+    # `telos accept` already merged it and its archiving failed: retry that
+    if os.path.exists(os.path.join(task.path, MERGED_MARKER)):
+        return 0 if archive_task(telos, task) else 1
+
     src = telos.config["src"]
     merge = telos.src.exists()
     if merge and not telos.src.is_clean():
@@ -1628,8 +1636,7 @@ def cmd_done(args):
 
     # only a task without its branch in src/ may be archived straight away
     if not merge:
-        archive_task(telos, task)
-        return 0
+        return 0 if archive_task(telos, task) else 1
 
     # stop before the merge commit, so the result can be reviewed and then
     # accepted or rejected
@@ -1638,8 +1645,7 @@ def cmd_done(args):
     if not telos.src.rev("MERGE_HEAD"):
         # nothing to merge, the branch is already in the base branch
         telos.src.git("branch", "-d", task.name, check=True)
-        archive_task(telos, task)
-        return 0
+        return 0 if archive_task(telos, task) else 1
 
     print(
         f"merging {task.name} into {src['branch']} in {SRC_DIR}/ - review it "
@@ -1650,16 +1656,51 @@ def cmd_done(args):
     return 0
 
 
-def archive_task(telos: "Telos", task: Task) -> None:
+def compact_task(telos: "Telos", task: Task) -> bool:
+    """Fold the task's requirements into spec/features/. False on failure."""
+    features_dir = os.path.join(SPEC_DIR, "features")
+    os.makedirs(features_dir, exist_ok=True)
+
+    def snapshot() -> dict[str, int]:
+        return {
+            f.name: f.stat().st_mtime_ns
+            for f in Path(features_dir).iterdir()
+            if f.is_file()
+        }
+
+    before = snapshot()
+    try:
+        telos.run_skill(
+            "telos-compact", task.name, allowed_dirs=[features_dir], interactive=False
+        )
+    except subprocess.CalledProcessError:
+        pass
+    if snapshot() != before:
+        return True
+    print(f"compaction of {task.name} failed: rerun telos done {task.name}")
+    return False
+
+
+def archive_task(telos: "Telos", task: Task) -> bool:
+    """Compact, then archive (or delete) a finished task. False when the
+    compaction failed: the task stays in done."""
+    archive = telos.config["archive"]
+    if archive.get("compact") and not compact_task(telos, task):
+        return False
+
     task.src.remove()
-    os.makedirs(BOARD_ARCHIVE_DONE_DIR, exist_ok=True)
-    shutil.move(task.path, BOARD_ARCHIVE_DONE_DIR)
+    if archive.get("keep", True):
+        os.makedirs(BOARD_ARCHIVE_DONE_DIR, exist_ok=True)
+        shutil.move(task.path, BOARD_ARCHIVE_DONE_DIR)
+        print(f"archived {task.name} to {BOARD_ARCHIVE_DONE_DIR}")
+    else:
+        shutil.rmtree(task.path)
+        print(f"removed {task.name}")
 
     for board in all_boards(telos):
         for other in board.tasks():
             other.remove_dependency(task.name)
-
-    print(f"archived {task.name} to {BOARD_ARCHIVE_DONE_DIR}")
+    return True
 
 
 def merging_task(telos: "Telos") -> Task | None:
@@ -1685,8 +1726,8 @@ def cmd_accept(args):
         print(telos.src.failure)
         return 1
     telos.src.git("branch", "-d", task.name, check=True)
-    archive_task(telos, task)
-    return 0
+    Path(task.path, MERGED_MARKER).touch()
+    return 0 if archive_task(telos, task) else 1
 
 
 def cmd_reject(args):

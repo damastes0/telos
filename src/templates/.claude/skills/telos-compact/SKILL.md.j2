@@ -1,0 +1,40 @@
+---
+name: telos-compact
+description: Fold one finished task's requirements into {{ spec_dir }}/features/<feature>.md. Use when telos archives a task from {{ board_done_dir }}.
+---
+
+# Compact one finished task into a feature file
+
+telos is archiving a finished task and asks you to record what it
+established in `{{ spec_dir }}/features/`, so the spec holds the current
+requirements of each component.
+
+## Arguments
+
+`task` — the slug of a task on `{{ board_done_dir }}`
+(`{{ board_done_dir }}/<task>/`). If it is missing or the directory does not
+exist, say so and stop.
+
+## Steps
+
+1. Read the task's `description.md` and `implementation.md`, and the current
+   `{{ src_dir }}` (the top-level one, read-only) to see what is really there.
+2. Pick the feature name: a lowercase `_` slug of the user-facing capability.
+   Reuse an existing `{{ spec_dir }}/features/*.md` file when one fits.
+3. Write `{{ spec_dir }}/features/<feature>.md`:
+   - `# <feature>`
+   - a 2-3 sentence summary of the component and where it lives in `{{ src_dir }}`
+   - `## Requirements`: one checkable behavior per bullet
+   - `## Sources`: the folded task slugs (add `<task>`)
+4. When updating an existing file: add new requirements, rewrite changed ones,
+   and drop bullets the current `{{ src_dir }}` no longer satisfies. The file
+   states only what is true now.
+
+Write only that one file. Do not commit, do not move the task, do not write
+`next`.
+
+## Project-specific additions
+
+After the steps above, read and follow `spec/steps/run.md` if it exists
+(applied to every task run). It follows the built-in instructions and never
+replaces or skips them.
