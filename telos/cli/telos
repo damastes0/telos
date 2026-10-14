@@ -62,6 +62,7 @@ DESCRIPTION_FILE = "description.md"
 DEPENDENCIES_FILE = "dependencies.md"
 TYPE_FILE = "type.md"
 PRIORITY_FILE = "priority.md"
+PROJECT_FILE = "project.md"
 REJECT_FILE = "reject.md"
 BLOCKED_FILE = "blocked.md"
 ARCHIVED_FILE = "archived.md"
@@ -242,6 +243,11 @@ class Task:
     def priority(self) -> int | None:
         value = self._read(PRIORITY_FILE).strip()
         return int(value) if value.isdigit() and int(value) in PRIORITIES else None
+
+    @cached_property
+    def project(self) -> str:
+        """The project this task changes; `src` when project.md is missing."""
+        return self._read(PROJECT_FILE).strip() or "src"
 
     def exists(self) -> bool:
         return os.path.isdir(self.path)
@@ -426,7 +432,14 @@ class Telos:
         self.board = SimpleNamespace(
             **{name: Board(name, path) for name, path in STAGES.items()}
         )
-        self.src = Repo(SRC_DIR)
+        self.src = self.repo("src")
+
+    def repo(self, name: str) -> "Repo":
+        """The checkout of project `name`: `src/` or `<name>/`."""
+        return Repo(name)
+
+    def base_branch(self, project: str) -> str:
+        return self.projects[project]["branch"]
 
     def model(self, skill: str) -> str | None:
         """Model configured for `skill`, falling back to the agent model."""
@@ -849,7 +862,16 @@ def cmd_plan(args):
         print(f"`{slug}` is a raw idea, not a proposal")
         print(f"next: telos propose {slug}")
         sys.exit(1)
-    return telos.run_skill("telos-plan", slug)
+    code = telos.run_skill("telos-plan", slug)
+    # the planner writes project.md per subtask: refuse unplannable targets
+    bad = [
+        problem
+        for task in telos.board.backlog.tasks()
+        if (problem := check_target(telos, task, "plan"))
+    ]
+    for problem in bad:
+        print(problem)
+    return code or int(bool(bad))
 
 
 def dependents(names: set[str], boards: list[Board]) -> list[tuple[Board, Task]]:
@@ -932,7 +954,8 @@ def plan_move(
     merging = merging_task(telos)
     if merging and merging.name in names:
         print(
-            f"cannot {verb} {task.name}: {merging.name} is being merged in {SRC_DIR}/, "
+            f"cannot {verb} {task.name}: {merging.name} is being merged in "
+            f"{merging.project}/, "
             'run `telos reject "<reason>"` first'
         )
         return None
@@ -962,8 +985,9 @@ def move_tasks(
     os.makedirs(target, exist_ok=True)
     for from_board, moved in moves:
         moved.src.remove()
-        if delete_branches and telos.src.exists() and telos.src.has_branch(moved.name):
-            telos.src.git("branch", "-D", moved.name, check=True)
+        repo = telos.repo(moved.project)
+        if delete_branches and repo.exists() and repo.has_branch(moved.name):
+            repo.git("branch", "-D", moved.name, check=True)
         shutil.move(moved.path, target)
         print(f"{moved.name}: {from_board.name} -> {label}")
 
@@ -1033,8 +1057,10 @@ def confirm_revisit(
     moves = [move for group in groups.values() for move in group]
     clones = [task.src.path for _, task in moves if os.path.isdir(task.src.path)]
     branches = []
-    if telos.src.exists():
-        branches = [task.name for _, task in moves if telos.src.has_branch(task.name)]
+    for _, task in moves:
+        repo = telos.repo(task.project)
+        if repo.exists() and repo.has_branch(task.name):
+            branches.append((repo.path, task.name))
     if not always_ask and len(moves) == 1 and not clones and not branches:
         return True
 
@@ -1048,9 +1074,9 @@ def confirm_revisit(
         for clone in clones:
             print(f"  {clone}")
     if branches:
-        print(f"branches to delete in {telos.src.path}:")
-        for name in branches:
-            print(f"  {name}")
+        print("branches to delete:")
+        for path, name in branches:
+            print(f"  {name} (in {path})")
     print("their code changes are lost")
     if ask_yes("revisit? [y/N]: "):
         return True
@@ -1083,7 +1109,7 @@ def revisit_origin(telos: "Telos", task: Task) -> int:
     if merging and merging.name in [t.name for _, t in found]:
         print(
             f"cannot revisit {task.name}: {merging.name} is being merged in "
-            f'{SRC_DIR}/, run `telos reject "<reason>"` first'
+            f'{merging.project}/, run `telos reject "<reason>"` first'
         )
         return 1
 
@@ -1175,8 +1201,8 @@ def cmd_revisit(args):
 def settle_steps(telos: "Telos", project: str = "src") -> list[str]:
     """What the user has to do before a project's clone is settled, one hint
     per issue."""
-    base = telos.projects[project]["branch"]
-    repo = telos.src if project == "src" else Repo(project)
+    base = telos.base_branch(project)
+    repo = telos.repo(project)
     if not repo.exists():
         return []
 
@@ -1223,6 +1249,12 @@ def cmd_add(args):
         return 1
 
     def run_add(slug):
+        backlog = telos.board.backlog
+        named = backlog.tasks() if slug == "all" else [get_task(backlog, slug)]
+        for task in named:
+            if problem := check_target(telos, task, "add"):
+                print(problem)
+                return 1
         return telos.run_skill("telos-add", slug)
 
     text = " ".join(args.slug or [])
@@ -1306,6 +1338,17 @@ def cmd_status(args):
     return 0
 
 
+def check_target(telos: "Telos", task: Task, verb: str) -> str | None:
+    """Why `task` cannot `verb` - its project is unknown or read-only - or
+    None when it targets a writable project."""
+    project = telos.projects.get(task.project)
+    if project is None:
+        return f"cannot {verb} {task.name}: project {task.project} is unknown"
+    if project["mode"] != "rw":
+        return f"cannot {verb} {task.name}: project {task.project} is read-only"
+    return None
+
+
 def start_branch(telos: "Telos", task: Task) -> str | None:
     """The src branch a todo task starts from, or None while it must wait.
     Every dependency has to be done, and at most one of them may have left
@@ -1314,12 +1357,13 @@ def start_branch(telos: "Telos", task: Task) -> str | None:
     if not all(done.task(dependency) for dependency in task.dependencies):
         return None
 
-    branches = [d for d in task.dependencies if telos.src.has_branch(d)]
+    repo = telos.repo(task.project)
+    branches = [d for d in task.dependencies if repo.has_branch(d)]
     if len(branches) > 1:
         return None
     if branches:
         return branches[0]
-    return telos.config["src"]["branch"]
+    return telos.base_branch(task.project)
 
 
 def say(kind: str, text: str) -> None:
@@ -1374,11 +1418,12 @@ def rebase_task(
 def sync_src(telos: "Telos", task: Task, base: str) -> bool:
     """Bring the task's src/ clone up to date with `base`; False when the
     rebase hit conflicts and is left in progress."""
-    if telos.config["src"]["repo"] and telos.src.is_clean():
-        # bring src/ up to date with the remote before branching off it
-        telos.src.git("pull", "--ff-only")
-    # no remote configured: branch off the local src/ checkout
-    task.src.clone(SRC_DIR, base, task.name)
+    repo = telos.repo(task.project)
+    if telos.projects[task.project]["repo"] and repo.is_clean():
+        # bring the project up to date with the remote before branching off it
+        repo.git("pull", "--ff-only")
+    # no remote configured: branch off the local checkout
+    task.src.clone(repo.path, base, task.name)
     # an existing clone may be behind: a dependency was reworked or merged
     return task.src.refresh(base)
 
@@ -1408,11 +1453,16 @@ def run_task(
             old += 1
         os.rename(task.blocked_md, os.path.join(task.path, f"blocked_{old}.md"))
 
+    if problem := check_target(telos, task, "run"):
+        say("stop", problem)
+        return False
+
     branch = None
     if board.name == telos.board.todo.name:
         branch = start_branch(telos, task)
         if branch is None:
-            unmerged = [d for d in task.dependencies if telos.src.has_branch(d)]
+            repo = telos.repo(task.project)
+            unmerged = [d for d in task.dependencies if repo.has_branch(d)]
             if len(unmerged) > 1:
                 say(
                     "stop",
@@ -1427,7 +1477,7 @@ def run_task(
     # the task dir (with its src/ clone) in whichever board it moves to
     task_dir = os.path.join(BOARD_DIR, "*", task.name)
 
-    base = branch or start_branch(telos, task) or telos.config["src"]["branch"]
+    base = branch or start_branch(telos, task) or telos.base_branch(task.project)
     if not sync_src(telos, task, base):
         rebase_task(telos, task, base, interactive, task_dir)
         # a restart may send the task back to inprogress
@@ -1694,7 +1744,7 @@ def cmd_unblock(args):
     if not task.is_blocked:
         sys.exit(f"Task `{task.name}` is not blocked: it has no {BLOCKED_FILE}")
 
-    base = start_branch(telos, task) or telos.config["src"]["branch"]
+    base = start_branch(telos, task) or telos.base_branch(task.project)
     # a rebase left in progress is the agent's to diagnose
     sync_src(telos, task, base)
 
@@ -1717,18 +1767,24 @@ def cmd_done(args):
     if os.path.exists(os.path.join(task.path, MERGED_MARKER)):
         return 0 if archive_task(telos, task) else 1
 
-    src = telos.config["src"]
-    merge = telos.src.exists()
-    if merge and not telos.src.is_clean():
+    if problem := check_target(telos, task, "finish"):
+        print(problem)
+        return 1
+
+    repo = telos.repo(task.project)
+    base = telos.base_branch(task.project)
+    merge = repo.exists()
+    if merge and not repo.is_clean():
         print(
-            f"{SRC_DIR} has uncommitted changes or a merge in progress: finish it first"
+            f"{repo.path} has uncommitted changes or a merge in progress: "
+            "finish it first"
         )
         return 1
 
-    # the task clone's origin is src/: this pushes the task branch into it
+    # the task clone's origin is the project: this pushes the task branch into it
     task.src_land()
 
-    if merge and not telos.src.has_branch(task.name):
+    if merge and not repo.has_branch(task.name):
         # the agent reported the work done but changed nothing in its clone
         send_back_to_todo(
             task,
@@ -1743,15 +1799,15 @@ def cmd_done(args):
 
     # stop before the merge commit, so the result can be reviewed and then
     # accepted or rejected
-    telos.src.git("checkout", src["branch"], check=True)
-    telos.src.git("merge", "--no-commit", "--no-ff", task.name)
-    if not telos.src.rev("MERGE_HEAD"):
+    repo.git("checkout", base, check=True)
+    repo.git("merge", "--no-commit", "--no-ff", task.name)
+    if not repo.rev("MERGE_HEAD"):
         # nothing to merge, the branch is already in the base branch
-        telos.src.git("branch", "-d", task.name, check=True)
+        repo.git("branch", "-d", task.name, check=True)
         return 0 if archive_task(telos, task) else 1
 
     print(
-        f"merging {task.name} into {src['branch']} in {SRC_DIR}/ - review it "
+        f"merging {task.name} into {base} in {repo.path}/ - review it "
         "(e.g. VS Code Source Control), then\n"
         "  telos accept              to commit the merge and archive the task\n"
         '  telos reject "<reason>"   to abort the merge and send the task back to todo'
@@ -1807,11 +1863,12 @@ def archive_task(telos: "Telos", task: Task) -> bool:
 
 
 def merging_task(telos: "Telos") -> Task | None:
-    """The done task whose branch `telos done` is merging in src/."""
-    if not telos.src.exists() or not (head := telos.src.rev("MERGE_HEAD")):
-        return None
+    """The done task whose branch `telos done` is merging in its project."""
     for task in telos.board.done.tasks():
-        if telos.src.rev(f"refs/heads/{task.name}") == head:
+        repo = telos.repo(task.project)
+        if not repo.exists() or not (head := repo.rev("MERGE_HEAD")):
+            continue
+        if repo.rev(f"refs/heads/{task.name}") == head:
             return task
     return None
 
@@ -1819,16 +1876,18 @@ def merging_task(telos: "Telos") -> Task | None:
 def cmd_accept(args):
     telos = Telos()
     if not (task := merging_task(telos)):
-        print("no task is being merged in src: run `telos done` first")
+        print("no task is being merged: run `telos done` first")
         return 1
 
-    if telos.src.git("commit", "--no-edit").returncode:
+    repo = telos.repo(task.project)
+    if repo.git("commit", "--no-edit").returncode:
         print(
-            f"commit failed: resolve and stage the conflicts in {SRC_DIR}/, then rerun"
+            f"commit failed: resolve and stage the conflicts in {repo.path}/, "
+            "then rerun"
         )
-        print(telos.src.failure)
+        print(repo.failure)
         return 1
-    telos.src.git("branch", "-d", task.name, check=True)
+    repo.git("branch", "-d", task.name, check=True)
     Path(task.path, MERGED_MARKER).touch()
     return 0 if archive_task(telos, task) else 1
 
@@ -1836,10 +1895,10 @@ def cmd_accept(args):
 def cmd_reject(args):
     telos = Telos()
     if not (task := merging_task(telos)):
-        print("no task is being merged in src: run `telos done` first")
+        print("no task is being merged: run `telos done` first")
         return 1
 
-    telos.src.git("merge", "--abort", check=True)
+    telos.repo(task.project).git("merge", "--abort", check=True)
     send_back_to_todo(task, args.reason)
 
     # tasks past todo that build on a rejected task would block the board
