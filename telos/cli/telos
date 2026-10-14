@@ -462,6 +462,10 @@ class Telos:
         self.remove_skills()
         variables = {
             "src_dir": SRC_DIR,
+            "projects": [
+                {"name": name, "mode": project["mode"]}
+                for name, project in self.projects.items()
+            ],
             "spec_dir": SPEC_DIR,
             "skills_dir": SKILLS_DIR,
             **{f"board_{name}_dir": path for name, path in STAGES.items()},
