@@ -1,12 +1,13 @@
 import contextlib
 import io
+import subprocess
 import sys
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
 
-from telos_loader import telos, InTempDir, make_task
+from telos_loader import telos, InTempDir, make_src, make_task
 
 
 def _menu(answers, **kw):
@@ -464,3 +465,83 @@ class TestPop(InTempDir):
     def test_unknown_task_exits(self):
         with self.assertRaises(SystemExit):
             self.pop("nope")
+
+
+class TestRevisit(InTempDir):
+    def setUp(self):
+        super().setUp()
+        telos.Telos().update()
+
+    def revisit(self, slug, answer="y"):
+        out = io.StringIO()
+        with mock.patch("builtins.input", return_value=answer) as asked:
+            with contextlib.redirect_stdout(out):
+                code = telos.cmd_revisit(SimpleNamespace(slug=slug))
+        self.asked = asked
+        return code, out.getvalue()
+
+    def test_lone_task_moves_without_confirmation(self):
+        make_task("todo", "A")
+        code, out = self.revisit("A")
+        assert code == 0
+        assert not self.asked.called
+        assert "A: todo -> propose" in out
+        assert "next: telos propose A" in out
+        assert Path("board/propose/A").is_dir()
+
+    def test_closed_stdin_counts_as_no(self):
+        make_task("todo", "A")
+        make_task("review", "B", dependencies=["A"])
+        out = io.StringIO()
+        with mock.patch("builtins.input", side_effect=EOFError):
+            with contextlib.redirect_stdout(out):
+                code = telos.cmd_revisit(SimpleNamespace(slug="A"))
+        assert code == 0
+        assert "nothing moved" in out.getvalue()
+        assert Path("board/todo/A").is_dir()
+
+    def test_declined_moves_nothing(self):
+        make_task("todo", "A")
+        make_task("review", "B", dependencies=["A"])
+        code, out = self.revisit("A", answer="n")
+        assert code == 0
+        assert "nothing moved" in out
+        assert Path("board/todo/A").is_dir() and Path("board/review/B").is_dir()
+        assert not Path("board/propose/A").exists()
+
+    def test_clone_and_branch_removed(self):
+        make_src()
+        subprocess.run(["git", "-C", "src", "branch", "A"], check=True)
+        make_task("inprogress", "A")
+        Path("board/inprogress/A/src").mkdir()
+        code, out = self.revisit("A")
+        assert code == 0
+        assert self.asked.called
+        assert not Path("board/propose/A/src").exists()
+        branches = subprocess.run(
+            ["git", "-C", "src", "branch", "--list", "A"],
+            capture_output=True, text=True, check=True,
+        ).stdout
+        assert branches.strip() == ""
+
+    def test_already_in_propose(self):
+        make_task("propose", "A")
+        code, out = self.revisit("A")
+        assert code == 0
+        assert "next: telos propose A" in out
+
+    def test_archived_and_unknown_exit(self):
+        Path("board/archive/done/A").mkdir(parents=True)
+        for slug in ("A", "nope"):
+            with self.assertRaises(SystemExit):
+                self.revisit(slug)
+
+    def test_refused_while_merging(self):
+        make_task("done", "A")
+        make_task("todo", "B", dependencies=["A"])
+        t = telos.Telos()
+        with mock.patch.object(telos, "merging_task", return_value=t.board.done.task("A")):
+            code, out = self.revisit("A")
+        assert code == 1
+        assert "is being merged" in out
+        assert Path("board/done/A").is_dir() and Path("board/todo/B").is_dir()

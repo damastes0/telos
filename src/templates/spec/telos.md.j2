@@ -49,6 +49,8 @@ creates `{{ board_propose_dir }}/<slug>/plan.md` with the execution plan for the
 
 `telos drop [<task>]` moves a task from any board, plus every task depending on it (transitively), to `{{ board_dir }}/dropped/`, which is a side exit, not a stage: `tree`, `plan`, `run` and `status` ignore it. When there are dependents it lists them and asks `y/N` first (no answer counts as no). It deletes their `src/` clones and is refused while one of them is being merged (`telos reject` first). It runs no agent.
 
+`telos revisit [<task>]` moves a task from backlog, todo, inprogress, review or done back to `{{ board_propose_dir }}`, together with every task depending on it (transitively, via `dependencies.md`). The task's `src/` clone and its `<slug>` branch in `src/` are deleted (their code changes are lost); everything else in the task directory is kept. It refuses (non-zero, nothing moved) when the task or a dependent is the one `telos done` is merging (`telos reject` it first) or when a moved name already exists in propose, and rejects archived and unknown tasks; a task already in propose just prints `next: telos propose <slug>`. When dependents move or a clone or branch is deleted it lists them and asks one y/N confirmation; `n` changes nothing. Without a slug it shows a menu of every task on propose, backlog, todo, inprogress, review and done with its board. It ends with `next: telos propose <slug>`.
+
 If user agrees with the plan, the task is moved to the backlog stage to `{{ board_backlog_dir }}/<slug>/`
 or split into multiple subtasks, each with its own directory under `{{ board_backlog_dir }}/<slug>/`
 Each directory contains the following files:
