@@ -109,38 +109,50 @@ def select_menu(
         print(f"Invalid choice, enter a number between 1 and {len(names)}.")
 
 
-# git call kwargs: raise on failure, keep the output out of the terminal
-QUIET = {"check": True, "capture_output": True, "text": True}
-
-
 class Repo:
     def __init__(self, path: str):
         self.path = path
+        # output of the last failed git command, the reason a task is blocked
+        self.failure = ""
 
     def exists(self) -> bool:
         # a bare dir is not enough: git -C on it would act on the repo above
         return os.path.exists(os.path.join(self.path, ".git"))
 
-    def git(self, *args: str, **kwargs) -> subprocess.CompletedProcess:
-        return subprocess.run(["git", "-C", self.path, *args], **kwargs)
+    def git(
+        self, *args: str, check: bool = False, **kwargs
+    ) -> subprocess.CompletedProcess:
+        """Run git here with its output captured, never printed. A failure is
+        kept in `self.failure`, and raised when `check` is set."""
+        kwargs.setdefault("capture_output", True)
+        kwargs.setdefault("text", True)
+        result = subprocess.run(["git", "-C", self.path, *args], **kwargs)
+        if result.returncode:
+            self.failure = f"{result.stderr or ''}{result.stdout or ''}".strip()
+            if check:
+                raise subprocess.CalledProcessError(
+                    result.returncode, result.args, result.stdout, result.stderr
+                )
+        return result
 
     def config(self, key: str) -> str:
         """Value of git config `key`, or "" when it is unset."""
-        return self.git("config", key, capture_output=True, text=True).stdout.strip()
+        return self.git("config", key).stdout.strip()
 
     def clone(self, repo: str, branch: str, new_branch: str) -> None:
         """Clone `branch` of `repo` here and start `new_branch` from it."""
         if not self.exists():
-            subprocess.run(
-                ["git", "clone", "-b", branch, repo, self.path], **QUIET
-            )
-            self.git("checkout", "-b", new_branch, **QUIET)
+            # cloning into an existing empty directory is fine
+            os.makedirs(self.path, exist_ok=True)
+            # -C changes directory first: a relative `repo` must be made absolute
+            self.git("clone", "-b", branch, os.path.abspath(repo), ".", check=True)
+            self.git("checkout", "-b", new_branch, check=True)
 
     def commit(self, message: str) -> bool:
         if self.exists():
-            self.git("add", ".", **QUIET)
+            self.git("add", ".", check=True)
             if self.git("diff", "--cached", "--quiet").returncode:
-                self.git("commit", "-m", message, **QUIET)
+                self.git("commit", "-m", message, check=True)
                 return True
         return False
 
@@ -152,25 +164,20 @@ class Repo:
             "HEAD",
             "--not",
             "--remotes",
-            capture_output=True,
-            text=True,
             check=True,
         )
         return bool(out.stdout.strip())
 
     def push(self, branch: str) -> None:
         # the agent may have rebuilt the task branch from the base
-        self.git("push", "--force-with-lease", "-u", "origin", branch, **QUIET)
+        self.git("push", "--force-with-lease", "-u", "origin", branch, check=True)
 
     def refresh(self, branch: str) -> bool:
         """Fetch origin and rebase the current branch onto the latest
         `branch`; on a conflict the rebase is left in progress for the agent
         to resolve and False returned."""
-        self.git("fetch", "--prune", "origin", **QUIET)
-        rebase = self.git(
-            "rebase", "--autostash", f"origin/{branch}", capture_output=True
-        )
-        return rebase.returncode == 0
+        self.git("fetch", "--prune", "origin", check=True)
+        return self.git("rebase", "--autostash", f"origin/{branch}").returncode == 0
 
     def rebasing(self) -> bool:
         git_dir = os.path.join(self.path, ".git")
@@ -181,9 +188,7 @@ class Repo:
 
     def conflicted(self) -> bool:
         """Whether files with unresolved merge conflicts are left."""
-        result = self.git(
-            "diff", "--name-only", "--diff-filter=U", capture_output=True, text=True
-        )
+        result = self.git("diff", "--name-only", "--diff-filter=U")
         return bool(result.stdout.strip())
 
     def contains(self, ref: str) -> bool:
@@ -199,22 +204,16 @@ class Repo:
             "--no-merged",
             base,
             "--format=%(refname:short)",
-            capture_output=True,
-            text=True,
             check=True,
         )
         return unmerged.stdout.split()
 
     def is_clean(self) -> bool:
-        status = self.git(
-            "status", "--porcelain", capture_output=True, text=True, check=True
-        )
+        status = self.git("status", "--porcelain", check=True)
         return not status.stdout
 
     def rev(self, ref: str) -> str | None:
-        result = self.git(
-            "rev-parse", "-q", "--verify", ref, capture_output=True, text=True
-        )
+        result = self.git("rev-parse", "-q", "--verify", ref)
         return result.stdout.strip() if result.returncode == 0 else None
 
     def remove(self) -> None:
@@ -943,7 +942,7 @@ def rebase_task(
             return
         if src.conflicted():
             say("stop", f"restarting {task.name}: its changes conflict with {base}")
-            src.git("rebase", "--abort", **QUIET)
+            src.git("rebase", "--abort", check=True)
             # --force: the abort re-applies refresh()'s autostash, and the
             # restart discards that uncommitted work anyway
             src.git(
@@ -953,15 +952,13 @@ def rebase_task(
                 "-B",
                 task.name,
                 f"origin/{base}",
-                **QUIET,
+                check=True,
             )
             return
-        src.git(
-            "-c", "core.editor=true", "rebase", "--continue", capture_output=True
-        )
+        src.git("-c", "core.editor=true", "rebase", "--continue")
         if src.rebasing() and not src.conflicted():
             # stuck without conflicts (e.g. an empty commit): give up cleanly
-            src.git("rebase", "--abort", capture_output=True)
+            src.git("rebase", "--abort")
             return
 
 
@@ -970,7 +967,7 @@ def sync_src(telos: "Telos", task: Task, base: str) -> bool:
     rebase hit conflicts and is left in progress."""
     if telos.config["src"]["repo"] and telos.src.is_clean():
         # bring src/ up to date with the remote before branching off it
-        telos.src.git("pull", "--ff-only", capture_output=True)
+        telos.src.git("pull", "--ff-only")
     # no remote configured: branch off the local src/ checkout
     task.src.clone(SRC_DIR, base, task.name)
     # an existing clone may be behind: a dependency was reworked or merged
@@ -1299,12 +1296,7 @@ def cmd_done(args):
         )
         return 1
 
-    try:
-        task.src_land()
-    except subprocess.CalledProcessError as error:
-        print(f"{' '.join(map(str, error.cmd))} failed:")
-        print(f"{error.stderr or ''}{error.stdout or ''}".strip())
-        return 1
+    task.src_land()
     if merge and src["repo"]:
         # the task branch was pushed to the remote, bring it into src/
         telos.src.git("fetch", "origin", f"{task.name}:{task.name}")
@@ -1374,6 +1366,7 @@ def cmd_accept(args):
         print(
             f"commit failed: resolve and stage the conflicts in {SRC_DIR}/, then rerun"
         )
+        print(telos.src.failure)
         return 1
     telos.src.git("branch", "-d", task.name, check=True)
     archive_task(telos, task)

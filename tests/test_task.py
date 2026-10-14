@@ -185,14 +185,15 @@ class TestPop(InTempDir):
         assert telos.pop_task(t, t.board.todo.task("base")) == 1
         assert [task.name for task in t.board.todo.tasks()] == ["base", "mid"]
 
-    def test_done_prints_git_error_on_land_failure(self):
-        make_task("done", "x")
-        error = subprocess.CalledProcessError(
-            1, ["git", "push"], "", "fatal: rejected"
-        )
+    def test_accept_prints_git_error_on_commit_failure(self):
+        def failing_git(repo, *args, **kwargs):
+            repo.failure = "fatal: unresolved conflicts"
+            return SimpleNamespace(returncode=1)
+
         out = io.StringIO()
-        with mock.patch.object(telos.Task, "src_land", side_effect=error):
-            with contextlib.redirect_stdout(out):
-                assert telos.cmd_done(SimpleNamespace(task="x")) == 1
-        assert "git push failed" in out.getvalue()
-        assert "fatal: rejected" in out.getvalue()
+        with mock.patch.object(telos, "merging_task", return_value=SimpleNamespace()):
+            with mock.patch.object(telos.Repo, "git", autospec=True, side_effect=failing_git):
+                with contextlib.redirect_stdout(out):
+                    assert telos.cmd_accept(SimpleNamespace()) == 1
+        assert "commit failed" in out.getvalue()
+        assert "fatal: unresolved conflicts" in out.getvalue()
