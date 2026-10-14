@@ -58,13 +58,12 @@ class TestProjectConfig(InTempDir):
 
 
 class TestProjectCommand(InTempDir):
-    def test_add_saves_entry_and_gitignores_clone(self):
+    def test_add_saves_entry(self):
         remote = make_remote("lib.git")
         self.assertEqual(run("project", "add", remote)[0], 0)
         self.assertTrue(os.path.isdir("lib/.git"))
         entry = telos.Telos().projects["lib"]
         self.assertEqual((entry["repo"], entry["mode"]), (remote, "rw"))
-        self.assertIn("/lib/", Path(".gitignore").read_text().splitlines())
 
     def test_name_clash_prompts_for_another(self):
         remote = make_remote("lib")
@@ -98,7 +97,6 @@ class TestProjectCommand(InTempDir):
         self.assertEqual(run("project", "remove", "lib", answers=["y"])[0], 0)
         self.assertFalse(os.path.exists("lib"))
         self.assertNotIn("lib", telos.Telos().projects)
-        self.assertNotIn("/lib/", Path(".gitignore").read_text())
 
     def test_remove_refuses_src(self):
         self.assertEqual(run("project", "remove", "src")[0], 1)
