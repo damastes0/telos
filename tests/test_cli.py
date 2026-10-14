@@ -245,6 +245,38 @@ class TestPlan(InTempDir):
             code = telos.cmd_plan(SimpleNamespace(slug=words))
         return code, calls, out.getvalue()
 
+    def test_menu_tags_proposal_state(self):
+        for name, files in {
+            "a_revisited": ["description.md", "implementation.md"],
+            "z_proposed": ["description.md", "type.md"],
+            "m_idea": ["idea.md"],
+        }.items():
+            task = Path("board/propose", name)
+            task.mkdir()
+            for filename in files:
+                (task / filename).write_text("x")
+        menus = []
+
+        def fake_menu(names, prompt, **kwargs):
+            menus.append(kwargs["labels"])
+            return names[0]
+
+        calls = []
+
+        def fake_run_skill(self, name, *args, **kwargs):
+            calls.append((name, *args))
+            return 0
+
+        with mock.patch.object(telos, "select_menu", fake_menu), mock.patch.object(
+            telos.Telos, "run_skill", fake_run_skill
+        ):
+            telos.cmd_plan(SimpleNamespace(slug=[]))
+        assert [label.split("  ")[-1] for label in menus[0]] == [
+            "(proposed)",
+            "(revisited)",
+        ]
+        assert calls == [("telos-plan", "z_proposed")]
+
     def test_description_chains_propose_and_backlog(self):
         code, calls, out = self.backlog(
             ["add", "caching"],
