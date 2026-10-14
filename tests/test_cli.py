@@ -545,3 +545,64 @@ class TestRevisit(InTempDir):
         assert code == 1
         assert "is being merged" in out
         assert Path("board/done/A").is_dir() and Path("board/todo/B").is_dir()
+
+    def make_origin_task(self, board, name, origin="O", **kwargs):
+        path = make_task(board, name, **kwargs)
+        origin_dir = path / "origin" / origin
+        origin_dir.mkdir(parents=True)
+        (origin_dir / "description.md").write_text("the idea\n")
+        (origin_dir / "type.md").write_text("feature\n")
+        return path
+
+    def test_siblings_merge_into_origin(self):
+        self.make_origin_task("backlog", "A")
+        self.make_origin_task("inprogress", "B", dependencies=["A"])
+        Path("board/inprogress/B/src").mkdir()
+        make_task("todo", "C", dependencies=["B"])
+        code, out = self.revisit("A")
+        assert code == 0
+        assert out.rstrip().endswith("next: telos propose O")
+        origin = Path("board/propose/O")
+        assert (origin / "description.md").read_text() == "the idea\n"
+        assert (origin / "type.md").is_file()
+        for name in ("A", "B"):
+            assert (origin / "subtasks" / name).is_dir()
+            assert not (origin / "subtasks" / name / "src").exists()
+            assert not (origin / "subtasks" / name / "origin").exists()
+        assert not (origin / "archived.md").exists()
+        assert Path("board/propose/C").is_dir()
+        for board in ("backlog", "todo", "inprogress", "review", "done"):
+            assert not list(Path("board", board).glob("[A-Z]"))
+
+    def test_done_sibling_refuses(self):
+        self.make_origin_task("backlog", "A")
+        self.make_origin_task("done", "B")
+        code, out = self.revisit("A")
+        assert code == 1
+        assert "B (done)" in out
+        assert Path("board/backlog/A").is_dir() and Path("board/done/B").is_dir()
+        assert not Path("board/propose/O").exists()
+
+    def test_archived_sibling_listed(self):
+        self.make_origin_task("backlog", "A")
+        archived = self.make_origin_task("backlog", "Z")
+        Path("board/archive/done").mkdir(parents=True)
+        archived.rename("board/archive/done/Z")
+        code, _ = self.revisit("A")
+        assert code == 0
+        assert Path("board/propose/O/archived.md").read_text() == "Z\n"
+
+    def test_origin_already_in_propose(self):
+        self.make_origin_task("backlog", "A")
+        make_task("propose", "O")
+        code, out = self.revisit("A")
+        assert code == 1
+        assert Path("board/backlog/A").is_dir()
+
+    def test_origin_declined(self):
+        self.make_origin_task("backlog", "A")
+        code, out = self.revisit("A", answer="n")
+        assert code == 0
+        assert "nothing moved" in out
+        assert Path("board/backlog/A/origin").is_dir()
+        assert not Path("board/propose/O").exists()
