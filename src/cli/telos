@@ -771,46 +771,74 @@ def cmd_pop(args):
     return pop_task(telos, get_task(telos.board.todo, slug))
 
 
-def drop_task(telos: "Telos", task: Task, board: Board) -> int:
-    """Move a task and every task depending on it, from any board, to board/dropped."""
-    found = dependents({task.name}, list(vars(telos.board).values()))
-    moves = [(board, task)] + found
+def plan_move(
+    telos: "Telos", verb: str, task: Task, board: Board, boards: list[Board], target: str
+) -> list[tuple[Board, Task]] | None:
+    """The task and its dependents to move to `target`, or None (after printing
+    why) when one is being merged or already lives in `target`."""
+    moves = [(board, task)] + dependents({task.name}, boards)
     names = [moved.name for _, moved in moves]
 
     merging = merging_task(telos)
     if merging and merging.name in names:
         print(
-            f"cannot drop {task.name}: {merging.name} is being merged in {SRC_DIR}/, "
-            "run `telos reject` first"
+            f"cannot {verb} {task.name}: {merging.name} is being merged in {SRC_DIR}/, "
+            'run `telos reject "<reason>"` first'
         )
-        return 1
+        return None
 
-    taken = [
-        name for name in names if os.path.exists(os.path.join(BOARD_DROPPED_DIR, name))
-    ]
+    taken = [name for name in names if os.path.exists(os.path.join(target, name))]
     if taken:
-        print(f"cannot drop {task.name}: already in {BOARD_DROPPED_DIR}:")
+        print(f"cannot {verb} {task.name}: already in {target}:")
         for name in taken:
             print(f"  {name}")
+        return None
+    return moves
+
+
+def ask_yes(prompt: str) -> bool:
+    """A y/N question; closed stdin counts as no."""
+    try:
+        answer = input(prompt)
+    except EOFError:
+        answer = ""
+    return answer.strip().lower() in ("y", "yes")
+
+
+def move_tasks(
+    telos: "Telos",
+    moves: list[tuple[Board, Task]],
+    target: str,
+    label: str,
+    delete_branches: bool = False,
+) -> None:
+    """Remove each task's src clone (and branch), then move it to `target`."""
+    os.makedirs(target, exist_ok=True)
+    for from_board, moved in moves:
+        moved.src.remove()
+        if delete_branches and telos.src.exists() and telos.src.has_branch(moved.name):
+            telos.src.git("branch", "-D", moved.name, check=True)
+        shutil.move(moved.path, target)
+        print(f"{moved.name}: {from_board.name} -> {label}")
+
+
+def drop_task(telos: "Telos", task: Task, board: Board) -> int:
+    """Move a task and every task depending on it, from any board, to board/dropped."""
+    moves = plan_move(
+        telos, "drop", task, board, list(vars(telos.board).values()), BOARD_DROPPED_DIR
+    )
+    if moves is None:
         return 1
 
-    if found:
+    if len(moves) > 1:
         print(f"{task.name} has dependents that will be dropped too:")
-        for dependent_board, dependent in found:
+        for dependent_board, dependent in moves[1:]:
             print(f"  {dependent.name} ({dependent_board.name})")
-        try:
-            answer = input("drop them all? [y/N] ")
-        except EOFError:
-            answer = ""
-        if answer.strip().lower() not in ("y", "yes"):
+        if not ask_yes("drop them all? [y/N] "):
             print("nothing dropped")
             return 1
 
-    os.makedirs(BOARD_DROPPED_DIR, exist_ok=True)
-    for moved_board, moved in moves:
-        moved.src.remove()
-        shutil.move(moved.path, BOARD_DROPPED_DIR)
-        print(f"{moved.name}: {moved_board.name} -> dropped")
+    move_tasks(telos, moves, BOARD_DROPPED_DIR, "dropped")
     return 0
 
 
@@ -839,27 +867,11 @@ def revisit_boards(telos: "Telos") -> list[Board]:
 def revisit_task(telos: "Telos", task: Task, board: Board) -> int:
     """Move a task and every task depending on it back to propose, deleting
     their src clones and branches."""
-    found = dependents({task.name}, revisit_boards(telos))
-    moves = [(board, task)] + found
-
-    merging = merging_task(telos)
-    if merging and merging.name in {moved.name for _, moved in moves}:
-        print(
-            f"cannot revisit {task.name}: {merging.name} is being merged, "
-            'run telos reject "<reason>" first'
-        )
-        return 1
-
     propose = telos.board.propose
-    taken = [
-        moved.name
-        for _, moved in moves
-        if os.path.exists(os.path.join(propose.path, moved.name))
-    ]
-    if taken:
-        print(f"cannot revisit {task.name}: already in {propose.name}:")
-        for name in taken:
-            print(f"  {name}")
+    moves = plan_move(
+        telos, "revisit", task, board, revisit_boards(telos), propose.path
+    )
+    if moves is None:
         return 1
 
     clones = [moved.src.path for _, moved in moves if os.path.isdir(moved.src.path)]
@@ -867,7 +879,7 @@ def revisit_task(telos: "Telos", task: Task, board: Board) -> int:
     if telos.src.exists():
         branches = [moved.name for _, moved in moves if telos.src.has_branch(moved.name)]
 
-    if found or clones or branches:
+    if len(moves) > 1 or clones or branches:
         print("tasks to move to propose:")
         for from_board, moved in moves:
             print(f"  {moved.name} ({from_board.name})")
@@ -880,17 +892,11 @@ def revisit_task(telos: "Telos", task: Task, board: Board) -> int:
             for name in branches:
                 print(f"  {name}")
         print("their code changes are lost")
-        if input("revisit? [y/N]: ").strip().lower() not in ("y", "yes"):
+        if not ask_yes("revisit? [y/N]: "):
             print("nothing moved")
             return 0
 
-    os.makedirs(propose.path, exist_ok=True)
-    for from_board, moved in moves:
-        moved.src.remove()
-        if moved.name in branches:
-            telos.src.git("branch", "-D", moved.name, check=True)
-        shutil.move(moved.path, propose.path)
-        print(f"{moved.name}: {from_board.name} -> {propose.name}")
+    move_tasks(telos, moves, propose.path, propose.name, delete_branches=True)
     print(f"next: telos propose {task.name}")
     return 0
 

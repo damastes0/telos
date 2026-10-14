@@ -489,6 +489,17 @@ class TestRevisit(InTempDir):
         assert "next: telos propose A" in out
         assert Path("board/propose/A").is_dir()
 
+    def test_closed_stdin_counts_as_no(self):
+        make_task("todo", "A")
+        make_task("review", "B", dependencies=["A"])
+        out = io.StringIO()
+        with mock.patch("builtins.input", side_effect=EOFError):
+            with contextlib.redirect_stdout(out):
+                code = telos.cmd_revisit(SimpleNamespace(slug="A"))
+        assert code == 0
+        assert "nothing moved" in out.getvalue()
+        assert Path("board/todo/A").is_dir()
+
     def test_declined_moves_nothing(self):
         make_task("todo", "A")
         make_task("review", "B", dependencies=["A"])
