@@ -21,11 +21,8 @@ TEMPLATES_DIR = os.path.join(SCRIPT_LOCATION, "..", "templates")
 TEMPLATES = jinja2.Environment(loader=jinja2.FileSystemLoader(TEMPLATES_DIR))
 
 CONFIG_PATH = ".telos.yaml"
+PROJECT_DEFAULT = {"repo": "", "branch": "develop", "mode": "rw"}
 CONFIG_DEFAULT = {
-    "src": {
-        "repo": "",
-        "branch": "develop",
-    },
     "agent": {"model": "opus"},
     "sandbox": {"allow": []},
     "skills": {
@@ -312,6 +309,11 @@ class Task:
         del self.dependencies
 
     @cached_property
+    def project(self) -> str:
+        """The project the task targets; `src` when project.md is absent."""
+        return self._read("project.md").strip() or "src"
+
+    @cached_property
     def src(self) -> "Repo":
         return Repo(os.path.join(self.path, SRC_DIR))
 
@@ -352,6 +354,51 @@ class Board:
         return [task for task in self.tasks() if task.is_proposal]
 
 
+class Projects(dict):
+    """The configured projects, `name -> {repo, branch, mode}`, and the
+    operations that change them and their clones."""
+
+    def __init__(self, telos: "Telos", projects: dict):
+        super().__init__(projects)
+        self.telos = telos
+
+    @staticmethod
+    def default_name(url: str) -> str:
+        return os.path.basename(url.rstrip("/")).removesuffix(".git")
+
+    def taken(self, name: str) -> bool:
+        return not name or name in self or os.path.exists(name)
+
+    def add(self, name: str, url: str, branch: str | None, ro: bool = False) -> None:
+        if self.taken(name):
+            raise ValueError(f"Project name `{name}` is taken")
+        # an ro project without a branch keeps the remote HEAD
+        branch = branch or (None if ro else PROJECT_DEFAULT["branch"])
+        clone = ["git", "clone", *(["-b", branch] if branch else []), url, name]
+        subprocess.run(clone, check=True)
+        if branch is None:
+            branch = Repo(name).git("rev-parse", "--abbrev-ref", "HEAD").stdout.strip()
+        self[name] = {"repo": url, "branch": branch, "mode": "ro" if ro else "rw"}
+
+    def check_removable(self, name: str) -> None:
+        """Raise ValueError unless `name` is a project nothing targets."""
+        if name == "src" or name not in self:
+            raise ValueError(f"`{name}` is not a removable project")
+        targeting = [
+            task.name
+            for board in all_boards(self.telos)
+            for task in board.tasks()
+            if task.project == name
+        ]
+        if targeting:
+            raise ValueError(f"{name} is targeted by: {', '.join(targeting)}")
+
+    def remove(self, name: str) -> None:
+        self.check_removable(name)
+        del self[name]
+        shutil.rmtree(name, ignore_errors=True)
+
+
 class Telos:
     def __init__(self):
         path = Path(CONFIG_PATH)
@@ -360,6 +407,22 @@ class Telos:
         self.config = deepcopy(CONFIG_DEFAULT)
         for section, values in (loaded or {}).items():
             self.config[section] = {**self.config.get(section, {}), **(values or {})}
+        # the legacy top-level `src:` is the `src` project
+        legacy = self.config.pop("src", {})
+        projects = self.config.setdefault("project", {})
+        projects.setdefault("src", legacy)
+        self.projects = Projects(
+            self,
+            {
+                name: {**PROJECT_DEFAULT, **(values or {})}
+                for name, values in projects.items()
+            }
+        )
+        for name, project in self.projects.items():
+            if project["mode"] not in ("rw", "ro"):
+                sys.exit(f"Project `{name}`: mode must be rw or ro")
+        # existing callers read the src project through config["src"]
+        self.config["src"] = self.projects["src"]
         self.board = SimpleNamespace(
             **{name: Board(name, path) for name, path in STAGES.items()}
         )
@@ -371,7 +434,9 @@ class Telos:
         return configured or self.config["agent"].get("model")
 
     def save(self):
-        Path(CONFIG_PATH).write_text(yaml.safe_dump(self.config, indent=2))
+        config = {key: value for key, value in self.config.items() if key != "src"}
+        config["project"] = dict(self.projects)
+        Path(CONFIG_PATH).write_text(yaml.safe_dump(config, indent=2))
 
     def remove_skills(self):
         """Delete telos-* skills; update re-renders the current ones."""
@@ -613,7 +678,7 @@ def print_dependency_tree(
 
 def cmd_init(args):
     telos = Telos()
-    telos.config["src"] = {"repo": args.repo, "branch": args.branch}
+    telos.projects["src"].update(repo=args.repo, branch=args.branch)
     if args.repo:
         subprocess.run(
             ["git", "clone", "-b", args.branch, args.repo, SRC_DIR], check=True
@@ -622,6 +687,33 @@ def cmd_init(args):
     telos.save()
 
     telos.run_skill("telos-init")
+
+
+def cmd_project(args):
+    telos = Telos()
+    if args.action == "add":
+        name = telos.projects.default_name(args.url)
+        while telos.projects.taken(name):
+            name = input(f"Project name `{name}` is taken, enter another: ").strip()
+        telos.projects.add(name, args.url, args.branch, ro=args.ro)
+        telos.save()
+        print(f"added project {name} ({telos.projects[name]['mode']})")
+    elif args.action == "remove":
+        try:
+            telos.projects.check_removable(args.name)
+        except ValueError as error:
+            print(error, file=sys.stderr)
+            return 1
+        if not ask_yes(f"Remove project {args.name} and delete ./{args.name}/? [y/N] "):
+            print("nothing removed")
+            return 1
+        telos.projects.remove(args.name)
+        telos.save()
+    else:
+        for name, project in telos.projects.items():
+            repo, branch, mode = project["repo"], project["branch"], project["mode"]
+            print(f"{name}  {repo}  {branch}  {mode}")
+    return 0
 
 
 def cmd_update(args):
@@ -1080,24 +1172,27 @@ def cmd_revisit(args):
     sys.exit(f"Task `{slug}` does not exist")
 
 
-def settle_steps(telos: "Telos") -> list[str]:
-    """What the user has to do before src/ is settled, one hint per issue."""
-    base = telos.config["src"]["branch"]
-    if not telos.src.exists():
+def settle_steps(telos: "Telos", project: str = "src") -> list[str]:
+    """What the user has to do before a project's clone is settled, one hint
+    per issue."""
+    base = telos.projects[project]["branch"]
+    repo = telos.src if project == "src" else Repo(project)
+    if not repo.exists():
         return []
 
     steps = []
-    merging = merging_task(telos)
+    # merges only happen in src, so another project is never mid-merge
+    merging = merging_task(telos) if project == "src" else None
     if merging:
         steps.append(
-            f"{merging.name} is being merged in {SRC_DIR}/: run `telos accept` "
+            f"{merging.name} is being merged in {repo.path}/: run `telos accept` "
             'or `telos reject "<reason>"`'
         )
-    elif not telos.src.is_clean():
-        steps.append(f"commit or discard the uncommitted changes in {SRC_DIR}/")
+    elif not repo.is_clean():
+        steps.append(f"commit or discard the uncommitted changes in {repo.path}/")
 
     active = active_boards(telos)
-    for branch in telos.src.unmerged_branches(base):
+    for branch in repo.unmerged_branches(base):
         if merging and merging.name == branch:
             continue
         if telos.board.done.task(branch):
@@ -1110,7 +1205,7 @@ def settle_steps(telos: "Telos") -> list[str]:
         else:
             steps.append(
                 f"branch {branch}: no task on the board, merge it or delete it "
-                f"in {SRC_DIR}/ (git branch -D {branch})"
+                f"in {repo.path}/ (git branch -D {branch})"
             )
     return steps
 
@@ -1199,12 +1294,15 @@ def cmd_status(args):
     print(f"active       {sum(map(count, active))} ({active_details})")
     print(f"done         {count(b.done)}")
 
-    if steps := settle_steps(telos):
-        print("src          needs attention:")
-        for step in steps:
-            print(f"               - {step}")
-    else:
-        print("src          clean")
+    for name, project in telos.projects.items():
+        if project["mode"] != "rw":
+            continue
+        if steps := settle_steps(telos, name):
+            print(f"{name:<12} needs attention:")
+            for step in steps:
+                print(f"               - {step}")
+        else:
+            print(f"{name:<12} clean")
     return 0
 
 
@@ -1775,7 +1873,7 @@ COMMAND_SECTIONS = {
     "creation": ["idea", "propose", "plan"],
     "development": ["add", "pop", "drop", "revisit"],
     "execution": ["run", "unblock"],
-    "status": ["tree", "next", "status", "blocked"],
+    "status": ["tree", "next", "status", "blocked", "project"],
     "finishing": ["done", "accept", "reject"],
 }
 
@@ -1888,7 +1986,15 @@ def build_parser():
 
     sub.add_parser("tree", help="view the tree structure of the boards")
     sub.add_parser("next", help="show the next task to run")
-    sub.add_parser("status", help="count tasks per stage and check the src repository")
+    sub.add_parser("status", help="count tasks per stage and check every rw project")
+
+    p_project = sub.add_parser("project", help="list, add or remove projects")
+    project_sub = p_project.add_subparsers(dest="action")
+    p_add_project = project_sub.add_parser("add", help="clone a project")
+    p_add_project.add_argument("url")
+    p_add_project.add_argument("branch", nargs="?", help="branch or tag")
+    p_add_project.add_argument("--ro", action="store_true", help="pin, never pull")
+    project_sub.add_parser("remove", help="remove a project").add_argument("name")
 
     p_run = sub.add_parser("run", help="advance the next task one stage")
     p_run.add_argument(

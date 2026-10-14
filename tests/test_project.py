@@ -1,0 +1,130 @@
+import io
+import os
+import subprocess
+import tempfile
+from contextlib import redirect_stderr, redirect_stdout
+from pathlib import Path
+from unittest import mock
+
+import yaml
+
+from telos_loader import telos, InTempDir, make_src, make_task, git
+
+
+def make_remote(name, tag=None):
+    """A repo `name` with a `develop` branch (and a tag on its first commit)."""
+    env = dict(GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@t", GIT_COMMITTER_NAME="t", GIT_COMMITTER_EMAIL="t@t")
+    os.environ.update(env)
+    path = os.path.join(tempfile.mkdtemp(), name)
+    subprocess.run(["git", "init", "-q", "-b", "develop", path], check=True)
+    git(path, "commit", "-q", "--allow-empty", "-m", "init")
+    if tag:
+        git(path, "tag", tag)
+        git(path, "commit", "-q", "--allow-empty", "-m", "later")
+    return path
+
+
+def run(*argv, answers=()):
+    args = telos.build_parser().parse_args(argv)
+    out, err = io.StringIO(), io.StringIO()
+    with redirect_stdout(out), redirect_stderr(err), mock.patch("builtins.input", side_effect=list(answers)):
+        code = args.func(args)
+    return code, out.getvalue(), err.getvalue()
+
+
+class TestProjectConfig(InTempDir):
+    def test_legacy_src_is_the_src_project(self):
+        Path(".telos.yaml").write_text("src: {repo: git@x:a.git, branch: main}\n")
+        projects = telos.Telos().projects
+        self.assertEqual(projects["src"], {"repo": "git@x:a.git", "branch": "main", "mode": "rw"})
+
+    def test_project_map_defaults_to_rw(self):
+        Path(".telos.yaml").write_text("project:\n  src: {repo: a, branch: main}\n  lib: {repo: b}\n")
+        t = telos.Telos()
+        self.assertEqual(t.projects["lib"], {"repo": "b", "branch": "develop", "mode": "rw"})
+        self.assertEqual(t.config["src"]["branch"], "main")
+
+    def test_save_writes_project_only(self):
+        Path(".telos.yaml").write_text("src: {repo: a, branch: main}\n")
+        telos.Telos().save()
+        saved = yaml.safe_load(Path(".telos.yaml").read_text())
+        self.assertNotIn("src", saved)
+        self.assertEqual(saved["project"]["src"]["branch"], "main")
+
+    def test_bad_mode_exits(self):
+        Path(".telos.yaml").write_text("project:\n  src: {mode: rx}\n")
+        with self.assertRaises(SystemExit):
+            telos.Telos()
+
+
+class TestProjectCommand(InTempDir):
+    def test_add_saves_entry(self):
+        remote = make_remote("lib.git")
+        self.assertEqual(run("project", "add", remote)[0], 0)
+        self.assertTrue(os.path.isdir("lib/.git"))
+        entry = telos.Telos().projects["lib"]
+        self.assertEqual((entry["repo"], entry["mode"]), (remote, "rw"))
+
+    def test_name_clash_prompts_for_another(self):
+        remote = make_remote("lib")
+        run("project", "add", remote)
+        run("project", "add", remote, answers=["lib2"])
+        self.assertIn("lib2", telos.Telos().projects)
+        self.assertTrue(os.path.isdir("lib2/.git"))
+
+    def test_ro_is_pinned_to_a_tag(self):
+        remote = make_remote("lib", tag="v1")
+        run("project", "add", remote, "v1", "--ro")
+        self.assertEqual(telos.Telos().projects["lib"]["mode"], "ro")
+        self.assertEqual(git("lib", "describe", "--tags").strip(), "v1")
+
+    def test_list(self):
+        remote = make_remote("lib")
+        run("project", "add", remote)
+        self.assertIn(f"lib  {remote}  develop  rw", run("project")[1])
+
+    def test_remove_refused_while_a_task_targets_it(self):
+        run("project", "add", make_remote("lib"))
+        task = make_task("todo", "t")
+        (task / "project.md").write_text("lib\n")
+        code, _, err = run("project", "remove", "lib", answers=["y"])
+        self.assertEqual(code, 1)
+        self.assertIn("t", err)
+        self.assertTrue(os.path.isdir("lib"))
+
+    def test_remove(self):
+        run("project", "add", make_remote("lib"))
+        self.assertEqual(run("project", "remove", "lib", answers=["y"])[0], 0)
+        self.assertFalse(os.path.exists("lib"))
+        self.assertNotIn("lib", telos.Telos().projects)
+
+    def test_remove_refuses_src(self):
+        self.assertEqual(run("project", "remove", "src")[0], 1)
+
+    def test_status_lists_rw_projects_only(self):
+        make_src()
+        run("project", "add", make_remote("lib"))
+        run("project", "add", make_remote("pinned"), "--ro")
+        out = run("status")[1]
+        self.assertIn("src          clean", out)
+        self.assertIn("lib          clean", out)
+        self.assertNotIn("pinned", out)
+
+    def test_src_merge_does_not_hide_another_projects_changes(self):
+        make_src()
+        run("project", "add", make_remote("lib"))
+        Path("lib/dirty.txt").write_text("x")
+        merging = mock.Mock()
+        merging.name = "some_task"
+        with mock.patch.object(telos, "merging_task", return_value=merging):
+            steps = telos.settle_steps(telos.Telos(), "lib")
+        self.assertEqual(len(steps), 1)
+        self.assertIn("uncommitted changes", steps[0])
+        self.assertNotIn("being merged", steps[0])
+
+    def test_empty_name_answer_is_asked_again(self):
+        make_src()
+        run("project", "add", make_remote("lib"))
+        run("project", "add", make_remote("lib"), answers=["", "other"])
+        self.assertIn("other", telos.Telos().projects)
+        self.assertNotIn("", telos.Telos().projects)
