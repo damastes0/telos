@@ -151,14 +151,14 @@ class TestPropose(InTempDir):
         assert calls == [("telos-propose", "caching")]
         assert "proposing idea `caching`" in out
 
-    def test_propose_already_proposed(self):
+    def test_propose_revisits_existing_proposal(self):
         task = Path("board/propose/caching")
         task.mkdir(parents=True)
         (task / "idea.md").write_text("cache things")
         (task / "description.md").write_text("sharp")
-        with self.assertRaises(SystemExit) as exit_info:
-            self.propose(["caching"])
-        assert "telos plan caching" in str(exit_info.exception)
+        calls, out = self.propose(["caching"])
+        assert calls == [("telos-propose", "caching")]
+        assert "revisiting proposal `caching`" in out
 
 
 class TestIdeaLs(InTempDir):

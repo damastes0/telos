@@ -39,11 +39,13 @@ Propose the task description file with detailed instructions for the agent.
 `{{ board_propose_dir }}/<slug>/description.md` (next to `idea.md` for an existing idea; the directory never moves),
 with the task type (one of the predefined task types, determined based on the nature of the task) written to `type.md` next to it.
 A task in `{{ board_propose_dir }}` with only `idea.md` is a raw idea; `telos plan` accepts only tasks with `description.md`.
+`telos propose <slug>` on a task that already has `description.md` re-proposes it, using the leftover files (`implementation.md`, `review*.md`, `reject*.md`, `blocked*.md`, ...) as hints; on acceptance the directory holds only `idea.md`, `description.md` and `type.md`.
 
 ### Backlog
 Create an execution plan for the task. Split into subtasks, determine dependencies, and tasks are prioritized.
 `telos plan <slug>`
 creates `{{ board_propose_dir }}/<slug>/plan.md` with the execution plan for the task.
+A revisited task that was not re-proposed (the directory holds files beyond `idea.md`, `description.md` and `type.md`) makes `telos plan` warn, ask whether to plan anyway, and on yes plan with all its files as input.
 `telos plan <description...>` (an argument that is not a task in `{{ board_propose_dir }}`) first runs `telos propose` on the description, then plans the new task; each stage is a separate skill run with its own approval, and the chain stops with a `next:` hint if a stage creates no task.
 `telos pop [<task>]` for a task in `{{ board_todo_dir }}` moves it and every todo task depending on it (transitively, via `dependencies.md`) back to `{{ board_backlog_dir }}` unchanged (`implementation.md`, `blocked*.md`, `reject*.md` and the `src/` clone are kept). If a dependent is in inprogress or review, it moves nothing, lists them and exits non-zero. It runs no agent and asks no confirmation.
 
