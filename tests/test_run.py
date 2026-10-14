@@ -242,6 +242,19 @@ class TestRun(InTempDir):
             "dependent",
         ]
 
+    def test_cross_project_dependency_waits_until_archived(self):
+        Path("board/done/lib_dep").mkdir(parents=True)
+        Path("board/done/lib_dep/project.md").write_text("lib\n")
+        Path("board/todo/example/dependencies.md").write_text("lib_dep\n")
+
+        plan = telos.build_plan(telos.Telos())
+        assert [task.name for _, task in plan] == []
+
+        # archiving removes the name from dependencies.md
+        Path("board/todo/example/dependencies.md").write_text("")
+        plan = telos.build_plan(telos.Telos())
+        assert [task.name for _, task in plan] == ["example"]
+
 
 class TestRunHint(InTempDir):
     def setUp(self):
