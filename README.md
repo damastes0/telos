@@ -14,8 +14,6 @@ pip install jinja2 pyyaml
 ln -s "$PWD/telos/cli/telos" ~/.local/bin/telos
 ```
 
-Existing installs: re-run the `ln -s` command above.
-
 ## Use
 
 ```bash
