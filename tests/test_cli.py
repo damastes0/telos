@@ -1,5 +1,7 @@
 import contextlib
 import io
+import json
+import os
 import subprocess
 import sys
 import unittest
@@ -123,6 +125,47 @@ class TestRunSkillModel(InTempDir):
         assert config["sandbox"]["allow"] == ["~/venv"]
         assert config["src"]["branch"] == "develop"
         assert self.model_for("telos-init") == "opus"
+
+
+class TestRunSkillSandbox(InTempDir):
+    def run_call(self, **kwargs):
+        with mock.patch.object(telos.subprocess, "run") as run:
+            telos.Telos().run_skill("telos-review", interactive=False, **kwargs)
+        return run.call_args_list[-1]
+
+    def test_allowed_dirs_scope_bash_writes(self):
+        Path(".claude").mkdir(exist_ok=True)
+        project_settings = {
+            "sandbox": {
+                "enabled": True,
+                "filesystem": {"allowWrite": ["/venv"], "denyWrite": ["./src"]},
+            }
+        }
+        Path(".claude/settings.json").write_text(json.dumps(project_settings))
+        for name in ("board/review/t", "board/todo/t", "board/todo/other"):
+            Path(name).mkdir(parents=True)
+
+        call = self.run_call(allowed_dirs=["board/*/t"])
+
+        root = os.getcwd()
+        cmd = call.args[0]
+        assert call.kwargs["cwd"] == f"{root}/board/review/t"
+        settings = json.loads(cmd[cmd.index("--settings") + 1])
+        assert settings["sandbox"]["enabled"] is True
+        assert settings["sandbox"]["filesystem"] == {
+            "allowWrite": [f"{root}/board/todo/t", "/venv"]
+        }
+        assert cmd[cmd.index("--add-dir") + 1] == root
+        assert f"Project root: {root}." in cmd[cmd.index("--append-system-prompt") + 1]
+
+    def test_missing_allowed_dir_exits(self):
+        with self.assertRaises(SystemExit):
+            self.run_call(allowed_dirs=["board/*/nope"])
+
+    def test_no_allowed_dirs_keeps_project_sandbox(self):
+        call = self.run_call()
+        assert call.kwargs["cwd"] is None
+        assert "--settings" not in call.args[0]
 
 
 class TestPropose(InTempDir):

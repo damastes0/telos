@@ -3,6 +3,7 @@
 import argparse
 import glob
 import graphlib
+import json
 import os
 import shutil
 import subprocess
@@ -500,12 +501,22 @@ class Telos:
         if model:
             cmd += ["--model", model]
         # Bash is auto-allowed by the sandbox in .claude/settings.json
+        cwd = None
         if allowed_dirs:
+            cwd, settings = task_sandbox(allowed_dirs)
+            root = os.getcwd()
+            # cwd is a task dir: skills and spec files name paths from the root
+            note = (
+                f"Project root: {root}. Paths in skills and spec files "
+                "(board/..., spec/...) are relative to it, not to your cwd."
+            )
+            cmd += ["--settings", json.dumps(settings), "--add-dir", root]
+            cmd += ["--append-system-prompt", note]
             # absolute (`//path`): relative rules follow the agent's cwd, so
             # they stop matching once it cds into a task's src clone
             rules = [f"Edit(/{os.path.abspath(d)}/**)" for d in allowed_dirs]
             cmd += ["--allowedTools", ",".join(rules)]
-        subprocess.run(cmd, check=True, env=self.skill_env())
+        subprocess.run(cmd, check=True, env=self.skill_env(), cwd=cwd)
 
     def skill_env(self) -> dict[str, str]:
         """os.environ plus the git author/committer read here: the agent's
@@ -519,6 +530,33 @@ class Telos:
                 env.setdefault(f"GIT_AUTHOR_{role}", value)
                 env.setdefault(f"GIT_COMMITTER_{role}", value)
         return env
+
+
+def task_sandbox(allowed_dirs: list[str]) -> tuple[str, dict]:
+    """(cwd, claude settings) that make the Bash sandbox writable only in
+    `allowed_dirs` plus the project's configured extras (the project
+    .claude/settings.json allowWrite, i.e. sandbox.allow).
+
+    Findings from running claude from a subdirectory:
+    - project .claude/skills still resolve;
+    - project .claude/settings.json does NOT load, so it is read here and
+      passed whole through --settings (without denyWrite: its relative paths
+      would hit the task's own ./src clone);
+    - sandbox allowWrite does not accept globs, so they are resolved here.
+    The sandbox always allows writing to cwd, so cwd is the first dir."""
+    dirs = []
+    for pattern in allowed_dirs:
+        dirs += [d for d in sorted(glob.glob(os.path.abspath(pattern))) if os.path.isdir(d)]
+    if not dirs:
+        sys.exit(f"No existing directory for {', '.join(allowed_dirs)}")
+    path = Path(".claude/settings.json")
+    settings = json.loads(path.read_text()) if path.exists() else {}
+    sandbox = settings.setdefault("sandbox", {"enabled": True})
+    filesystem = sandbox.setdefault("filesystem", {})
+    filesystem.pop("denyWrite", None)
+    extra = [d for d in filesystem.get("allowWrite", []) if d not in dirs]
+    filesystem["allowWrite"] = dirs[1:] + extra
+    return dirs[0], settings
 
 
 def dependencies_tree(*boards: Board) -> dict[str, dict[str, dict[str, str]]]:
