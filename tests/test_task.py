@@ -197,3 +197,18 @@ class TestPop(InTempDir):
                     assert telos.cmd_accept(SimpleNamespace()) == 1
         assert "commit failed" in out.getvalue()
         assert "fatal: unresolved conflicts" in out.getvalue()
+
+
+class TestRevisit(InTempDir):
+    def test_revisit_moves_transitive_dependents_and_keeps_files(self):
+        make_task("backlog", "base")
+        make_task("todo", "mid", dependencies=["base"])
+        make_task("done", "top", dependencies=["mid"])
+        make_task("todo", "other")
+        Path("board/todo/mid/implementation.md").write_text("steps\n")
+        t = telos.Telos()
+        with mock.patch("builtins.input", return_value="y"), contextlib.redirect_stdout(io.StringIO()):
+            assert telos.revisit_task(t, t.board.backlog.task("base"), t.board.backlog) == 0
+        assert [task.name for task in t.board.propose.tasks()] == ["base", "mid", "top"]
+        assert [task.name for task in t.board.todo.tasks()] == ["other"]
+        assert Path("board/propose/mid/implementation.md").is_file()

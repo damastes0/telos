@@ -830,6 +830,102 @@ def cmd_drop(args):
     sys.exit(f"Task `{slug}` does not exist")
 
 
+def revisit_boards(telos: "Telos") -> list[Board]:
+    """Boards a task can be revisited from, in stage order."""
+    board = telos.board
+    return [board.backlog, board.todo, board.inprogress, board.review, board.done]
+
+
+def revisit_task(telos: "Telos", task: Task, board: Board) -> int:
+    """Move a task and every task depending on it back to propose, deleting
+    their src clones and branches."""
+    found = dependents({task.name}, revisit_boards(telos))
+    moves = [(board, task)] + found
+
+    merging = merging_task(telos)
+    if merging and merging.name in {moved.name for _, moved in moves}:
+        print(
+            f"cannot revisit {task.name}: {merging.name} is being merged, "
+            'run telos reject "<reason>" first'
+        )
+        return 1
+
+    propose = telos.board.propose
+    taken = [
+        moved.name
+        for _, moved in moves
+        if os.path.exists(os.path.join(propose.path, moved.name))
+    ]
+    if taken:
+        print(f"cannot revisit {task.name}: already in {propose.name}:")
+        for name in taken:
+            print(f"  {name}")
+        return 1
+
+    clones = [moved.src.path for _, moved in moves if os.path.isdir(moved.src.path)]
+    branches = []
+    if telos.src.exists():
+        branches = [moved.name for _, moved in moves if telos.src.has_branch(moved.name)]
+
+    if found or clones or branches:
+        print("tasks to move to propose:")
+        for from_board, moved in moves:
+            print(f"  {moved.name} ({from_board.name})")
+        if clones:
+            print("clones to delete:")
+            for clone in clones:
+                print(f"  {clone}")
+        if branches:
+            print(f"branches to delete in {telos.src.path}:")
+            for name in branches:
+                print(f"  {name}")
+        print("their code changes are lost")
+        if input("revisit? [y/N]: ").strip().lower() not in ("y", "yes"):
+            print("nothing moved")
+            return 0
+
+    os.makedirs(propose.path, exist_ok=True)
+    for from_board, moved in moves:
+        moved.src.remove()
+        if moved.name in branches:
+            telos.src.git("branch", "-D", moved.name, check=True)
+        shutil.move(moved.path, propose.path)
+        print(f"{moved.name}: {from_board.name} -> {propose.name}")
+    print(f"next: telos propose {task.name}")
+    return 0
+
+
+def cmd_revisit(args):
+    telos = Telos()
+    propose = telos.board.propose
+    boards = revisit_boards(telos)
+
+    slug = args.slug
+    if not slug:
+        entries = [(propose, t) for t in menu_order(propose.proposals())]
+        for board in boards:
+            entries += [(board, t) for t in menu_order(board.tasks())]
+        slug = select_menu(
+            [t.name for _, t in entries],
+            "Choose a task to revisit",
+            allow_none=True,
+            labels=[f"{menu_label(t)}  ({b.name})" for b, t in entries],
+        )
+        if slug is None:
+            return 0
+
+    if propose.task(slug):
+        print(f"{slug} is already in propose")
+        print(f"next: telos propose {slug}")
+        return 0
+    for board in boards:
+        if task := board.task(slug):
+            return revisit_task(telos, task, board)
+    if os.path.isdir(os.path.join(BOARD_ARCHIVE_DONE_DIR, slug)):
+        sys.exit(f"Task `{slug}` is archived and cannot be revisited")
+    sys.exit(f"Task `{slug}` does not exist")
+
+
 def settle_steps(telos: "Telos") -> list[str]:
     """What the user has to do before src/ is settled, one hint per issue."""
     base = telos.config["src"]["branch"]
@@ -1470,7 +1566,7 @@ def send_back_to_todo(task: Task, reason: str) -> None:
 COMMAND_SECTIONS = {
     "setup": ["init", "update"],
     "create tasks": ["idea", "propose", "plan"],
-    "task development": ["add", "pop", "drop", "run", "unblock"],
+    "task development": ["add", "pop", "drop", "revisit", "run", "unblock"],
     "status": ["tree", "next", "status", "blocked"],
     "finishing": ["done", "accept", "reject"],
 }
@@ -1572,6 +1668,14 @@ def build_parser():
         "slug",
         nargs="?",
         help="a task slug on any board; omit to pick from a list",
+    )
+
+    p_revisit = sub.add_parser(
+        "revisit",
+        help="move a task and the tasks depending on it back to propose",
+    )
+    p_revisit.add_argument(
+        "slug", nargs="?", help="a task slug; omit to pick from a list"
     )
 
     sub.add_parser("tree", help="view the tree structure of the boards")
