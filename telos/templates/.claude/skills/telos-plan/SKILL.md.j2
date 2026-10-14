@@ -85,6 +85,8 @@ For each subtask, create:
 - `type.md` — one of {% for name in types %}`{{ name }}`{% if not loop.last %}, {% endif %}{% endfor %}; carried over from
   `{{ board_propose_dir }}/<slug>/type.md` unless the subtask differs.
 - `priority.md` — the priority number.
+- `project.md` — only when the workspace has projects besides `src`: the
+  name of the one `rw` project the subtask changes (omit it for `src`).
 
 Each metadata file holds that one value and a trailing newline.
 

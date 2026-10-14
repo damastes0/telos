@@ -8,10 +8,10 @@ def make(done, branches, deps):
     """A fake telos exposing only what start_branch touches, plus a task."""
     fake_telos = SimpleNamespace(
         board=SimpleNamespace(done=SimpleNamespace(task=lambda slug: slug in done)),
-        src=SimpleNamespace(has_branch=lambda name: name in branches),
-        config={"src": {"branch": "develop"}},
+        repo=lambda name: SimpleNamespace(has_branch=lambda b: b in branches),
+        base_branch=lambda project: "develop",
     )
-    task = SimpleNamespace(dependencies=deps)
+    task = SimpleNamespace(dependencies=deps, project="src")
     return fake_telos, task
 
 

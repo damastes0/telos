@@ -65,6 +65,12 @@ Each directory contains the following files:
   file (see **Task Directory Structure**).
 - `dependencies.md` — lists the task's dependencies, one per line. Present
   only when the task has dependencies; omitted otherwise.
+- `project.md` — the one project the task changes. Missing means `src`.
+  Only `rw` projects can be targeted: a task targeting an `ro` project is
+  never planned or run. The task's clone, branch, rebase, `telos done`,
+  `telos accept` and `telos reject` all use that project's repository.
+  `telos add all` adds nothing when any backlog task targets an unknown or
+  `ro` project: fix its `project.md` first.
 
 ### Todo
 Tasks in this phase are prepared for active work. An execution plan for the task is created and the task is prepared for active work.

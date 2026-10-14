@@ -210,7 +210,7 @@ class TestPop(InTempDir):
             return SimpleNamespace(returncode=1)
 
         out = io.StringIO()
-        with mock.patch.object(telos, "merging_task", return_value=SimpleNamespace()):
+        with mock.patch.object(telos, "merging_task", return_value=SimpleNamespace(project="src")):
             with mock.patch.object(telos.Repo, "git", autospec=True, side_effect=failing_git):
                 with contextlib.redirect_stdout(out):
                     assert telos.cmd_accept(SimpleNamespace()) == 1
