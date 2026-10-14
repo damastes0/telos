@@ -632,8 +632,8 @@ def cmd_propose(args):
         text = " ".join(words)
         existing = telos.board.propose.task(text)
         if existing and existing.is_proposal:
-            sys.exit(f"already proposed: telos plan {text}")
-        if existing:
+            print(f"revisiting proposal `{text}`")
+        elif existing:
             print(f"proposing idea `{text}`")
         else:
             print("new task from description")
