@@ -9,7 +9,7 @@ import unittest
 from pathlib import Path
 
 # Absolute path: tests chdir into temp dirs.
-TELOS_PATH = Path(__file__).resolve().parent.parent / "src" / "cli" / "telos"
+TELOS_PATH = Path(__file__).resolve().parent.parent / "telos" / "cli" / "telos"
 
 spec = importlib.util.spec_from_loader("telos", importlib.machinery.SourceFileLoader("telos", str(TELOS_PATH)))
 telos = importlib.util.module_from_spec(spec)

@@ -7,12 +7,14 @@ inprogress → review → done.
 ## Install
 
 Needs Python 3.11+, `jinja2` and `pyyaml`, and an agent binary (`claude`) on
-your `PATH`. Put `src/cli/telos` on your `PATH`:
+your `PATH`. Put `telos/cli/telos` on your `PATH`:
 
 ```bash
 pip install jinja2 pyyaml
-ln -s "$PWD/src/cli/telos" ~/.local/bin/telos
+ln -s "$PWD/telos/cli/telos" ~/.local/bin/telos
 ```
+
+Existing installs: re-run the `ln -s` command above.
 
 ## Use
 
