@@ -42,7 +42,7 @@ and print `next: telos propose <slug>`)
    - **priority** ({% for p in priorities %}`{{ p }}`{% if not loop.last %}, {% endif %}{% endfor %}, 0 highest) —
      ask if it isn't obvious from the description.
    - **slug** — lowercase, words separated by `_`, 2-4 words. Unique across
-     every board in `board/`, `board/archive/done` and `board/dropped` (check
+     every board in `board/`, `board/archive` and `board/dropped` (check
      with `ls`), and
      never `all`: `telos add all` means every backlog task.
    - **dependencies** — which other units (in this plan or already on the

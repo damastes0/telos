@@ -75,7 +75,7 @@ class TestTask(InTempDir):
         assert not t.src.has_branch(name)
         log = git("src", "log", "-1", "--format=%s")
         assert log.startswith("Merge branch"), log
-        archived = Path(telos.BOARD_ARCHIVE_DONE_DIR, name)
+        archived = Path(telos.BOARD_ARCHIVE_DIR, name)
         assert archived.is_dir() and not Path(archived, "src").exists()
         assert not Path("board/done", name).exists()
         assert not Path("board/todo/y/dependencies.md").exists()
@@ -238,18 +238,18 @@ class TestCompact(InTempDir):
         code, calls = self.run_done()
         assert code == 0 and calls == [("telos-compact", "x")]
         assert "from x" in Path("spec/features/f.md").read_text()
-        assert Path(telos.BOARD_ARCHIVE_DONE_DIR, "x").is_dir()
+        assert Path("board/archive/x").is_dir()
 
     def test_keep_false_deletes(self):
         code, _ = self.run_done({"keep": False})
         assert code == 0
         assert not Path("board/done/x").exists()
-        assert not Path(telos.BOARD_ARCHIVE_DONE_DIR, "x").exists()
+        assert not Path(telos.BOARD_ARCHIVE_DIR, "x").exists()
 
     def test_compact_false_skips_skill(self):
         code, calls = self.run_done({"compact": False})
         assert code == 0 and calls == []
-        assert Path(telos.BOARD_ARCHIVE_DONE_DIR, "x").is_dir()
+        assert Path(telos.BOARD_ARCHIVE_DIR, "x").is_dir()
 
     def test_skill_failure_keeps_task_in_done(self):
         def failing(self, *args, **kwargs):
@@ -271,7 +271,7 @@ class TestCompact(InTempDir):
         with mock.patch.object(telos.Telos, "run_skill", write_feature):
             with contextlib.redirect_stdout(io.StringIO()):
                 assert telos.cmd_done(SimpleNamespace(task="x")) == 0
-        assert Path(telos.BOARD_ARCHIVE_DONE_DIR, "x").is_dir()
+        assert Path(telos.BOARD_ARCHIVE_DIR, "x").is_dir()
         assert not Path("board/todo/x").exists()
 
 

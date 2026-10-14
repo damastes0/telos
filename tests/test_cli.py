@@ -644,7 +644,7 @@ class TestRevisit(InTempDir):
         assert "next: telos propose A" in out
 
     def test_archived_and_unknown_exit(self):
-        Path("board/archive/done/A").mkdir(parents=True)
+        Path("board/archive/A").mkdir(parents=True)
         for slug in ("A", "nope"):
             with self.assertRaises(SystemExit):
                 self.revisit(slug)
@@ -699,8 +699,8 @@ class TestRevisit(InTempDir):
     def test_archived_sibling_listed(self):
         self.make_origin_task("backlog", "A")
         archived = self.make_origin_task("backlog", "Z")
-        Path("board/archive/done").mkdir(parents=True)
-        archived.rename("board/archive/done/Z")
+        Path("board/archive").mkdir(parents=True)
+        archived.rename("board/archive/Z")
         code, _ = self.revisit("A")
         assert code == 0
         assert Path("board/propose/O/archived.md").read_text() == "Z\n"

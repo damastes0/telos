@@ -54,7 +54,7 @@ A revisited task that was not re-proposed (the directory holds files beyond `ide
 `telos drop [<task>]` moves a task from any board, plus every task depending on it (transitively), to `{{ board_dir }}/dropped/`, which is a side exit, not a stage: `tree`, `plan`, `run` and `status` ignore it. When there are dependents it lists them and asks `y/N` first (no answer counts as no). It deletes their `src/` clones and is refused while one of them is being merged (`telos reject` first). It runs no agent.
 
 `telos revisit [<task>]` moves a task from backlog, todo, inprogress, review or done back to `{{ board_propose_dir }}`, together with every task depending on it (transitively, via `dependencies.md`). The task's `src/` clone and its `<slug>` branch in `src/` are deleted (their code changes are lost); everything else in the task directory is kept. It refuses (non-zero, nothing moved) when the task or a dependent is the one `telos done` is merging (`telos reject` it first) or when a moved name already exists in propose, and rejects archived and unknown tasks; a task already in propose just prints `next: telos propose <slug>`. When dependents move or a clone or branch is deleted it lists them and asks one y/N confirmation; `n` changes nothing. Without a slug it shows a menu of every task on backlog, todo, inprogress, review and done with its board, or prints `nothing to revisit` when there is none. It ends with `next: telos propose <slug>`.
-A task with `origin/<origin_slug>/` is revisited as that proposal instead: every task on backlog..done with the same origin (plus their dependents) merges into one `{{ board_propose_dir }}/<origin_slug>/` holding the origin's `description.md`, `type.md` (and `idea.md`), with each sibling's own files under `subtasks/<sibling>/` and the slugs of siblings already in `{{ board_dir }}/archive/done/` in `archived.md`. It refuses (non-zero, nothing moved) while a sibling is in done (`telos done` it first) or when `{{ board_propose_dir }}/<origin_slug>/` exists; dependents with another origin or none move to propose as separate tasks, and it always asks the y/N confirmation. It ends with `next: telos propose <origin_slug>`.
+A task with `origin/<origin_slug>/` is revisited as that proposal instead: every task on backlog..done with the same origin (plus their dependents) merges into one `{{ board_propose_dir }}/<origin_slug>/` holding the origin's `description.md`, `type.md` (and `idea.md`), with each sibling's own files under `subtasks/<sibling>/` and the slugs of siblings already in `{{ board_dir }}/archive/` in `archived.md`. It refuses (non-zero, nothing moved) while a sibling is in done (`telos done` it first) or when `{{ board_propose_dir }}/<origin_slug>/` exists; dependents with another origin or none move to propose as separate tasks, and it always asks the y/N confirmation. It ends with `next: telos propose <origin_slug>`.
 A task without `origin/` (including an unsplit plan) takes the plain path back to propose.
 
 If user agrees with the plan, the task is moved to the backlog stage to `{{ board_backlog_dir }}/<slug>/`
@@ -107,7 +107,7 @@ The agent does not commit, push or move the task: it writes the target board nam
 ### Done -> Archive
 `telos done [<task>]` finishes a done task. A task without a branch named `<task>`
 in `{{ src_dir }}/` is archived right away: it is compacted (below), its `src` clone
-is removed, it moves to `{{ board_dir }}/archive/done/<task>/`, and it is removed
+is removed, it moves to `{{ board_dir }}/archive/<task>/`, and it is removed
 from every other task's `dependencies.md`. A `src` task is never archived while its branch exists. Instead
 `telos done` starts a controlled merge of the branch into the configured src branch
 in `{{ src_dir }}/` (`git merge --no-commit --no-ff`) and waits for your review:
@@ -135,7 +135,7 @@ Configured in `.telos.yaml`:
 ```yaml
 archive:
   compact: true   # false: archive without compacting
-  keep: true      # false: delete the task directory instead of moving it to archive/done
+  keep: true      # false: delete the task directory instead of moving it to board/archive
 skills:
   compact: {model: sonnet}
 ```

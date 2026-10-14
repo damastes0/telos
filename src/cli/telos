@@ -48,7 +48,7 @@ MAX_TASK_RUNS = 6
 COLORS = {"start": "1;36", "forward": "32", "back": "33", "stop": "31"}
 
 BOARD_DIR = "board"
-BOARD_ARCHIVE_DONE_DIR = os.path.join(BOARD_DIR, "archive", "done")
+BOARD_ARCHIVE_DIR = os.path.join(BOARD_DIR, "archive")
 # not a stage: `telos drop` parks tasks here and nothing else reads it
 BOARD_DROPPED_DIR = os.path.join(BOARD_DIR, "dropped")
 STAGE_NAMES = ("propose", "backlog", "todo", "inprogress", "review", "done")
@@ -1008,7 +1008,7 @@ def revisit_origin(telos: "Telos", task: Task) -> int:
 
     shipped = sorted(
         archived.name
-        for archived in Board("archive", BOARD_ARCHIVE_DONE_DIR).tasks()
+        for archived in Board("archive", BOARD_ARCHIVE_DIR).tasks()
         if archived.origin == origin
     )
     if shipped:
@@ -1070,7 +1070,7 @@ def cmd_revisit(args):
     if found := find_task(boards, slug):
         board, task = found
         return revisit_task(telos, task, board)
-    if os.path.isdir(os.path.join(BOARD_ARCHIVE_DONE_DIR, slug)):
+    if os.path.isdir(os.path.join(BOARD_ARCHIVE_DIR, slug)):
         sys.exit(f"Task `{slug}` is archived and cannot be revisited")
     sys.exit(f"Task `{slug}` does not exist")
 
@@ -1690,9 +1690,9 @@ def archive_task(telos: "Telos", task: Task) -> bool:
 
     task.src.remove()
     if archive.get("keep", True):
-        os.makedirs(BOARD_ARCHIVE_DONE_DIR, exist_ok=True)
-        shutil.move(task.path, BOARD_ARCHIVE_DONE_DIR)
-        print(f"archived {task.name} to {BOARD_ARCHIVE_DONE_DIR}")
+        os.makedirs(BOARD_ARCHIVE_DIR, exist_ok=True)
+        shutil.move(task.path, BOARD_ARCHIVE_DIR)
+        print(f"archived {task.name} to {BOARD_ARCHIVE_DIR}")
     else:
         shutil.rmtree(task.path)
         print(f"removed {task.name}")
