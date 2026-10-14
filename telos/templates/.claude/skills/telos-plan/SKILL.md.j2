@@ -46,10 +46,7 @@ and print `next: telos propose <slug>`)
      with `ls`), and
      never `all`: `telos add all` means every backlog task.
    - **project** — the one project the unit changes. It must be an `rw`
-     project, never an `ro` one:
-{%- for project in projects %}
-     `{{ project.name }}` ({{ project.mode }}){% if not loop.last %},{% endif %}
-{%- endfor %}.
+     project, never an `ro` one; `telos project` lists them with their modes.
      A unit changes exactly one project, so a proposal touching several
      projects is split into one unit per project with `dependencies` between
      them (the unit that provides an API or contract goes first).

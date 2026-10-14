@@ -133,19 +133,15 @@ class TestProjectsRendered(InTempDir):
             Path(".claude/skills/telos-plan/SKILL.md").read_text(),
         ]
 
-    def test_projects_and_modes_listed(self):
-        lib = dict(repo="", branch="develop", mode="rw")
-        docs = dict(repo="", branch="develop", mode="ro")
-        for text in self.render(dict(project=dict(lib=lib, docs=docs))):
-            self.assertIn("lib", text)
-            self.assertIn("docs", text)
+    def test_skills_and_spec_stay_generic(self):
+        rw = dict(repo="", branch="develop", mode="rw")
+        ro = dict(repo="", branch="develop", mode="ro")
+        for text in self.render(dict(project=dict(mylib=rw, refdocs=ro))):
+            self.assertIn("telos project", text)
             self.assertIn("read-only", text)
+            self.assertNotIn("mylib", text)
+            self.assertNotIn("refdocs", text)
 
     def test_layout_table_is_unbroken(self):
-        lib = dict(repo="", branch="develop", mode="rw")
-        spec = self.render(dict(project=dict(lib=lib)))[0]
+        spec = self.render({})[0]
         self.assertNotIn("|\n\n|", spec)
-
-    def test_legacy_src_listed(self):
-        for text in self.render({}):
-            self.assertIn("`src", text)
