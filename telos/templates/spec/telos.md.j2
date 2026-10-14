@@ -127,15 +127,18 @@ in `{{ src_dir }}/` (`git merge --no-commit --no-ff`) and waits for your review:
 
 `telos done` refuses to run while `{{ src_dir }}/` has uncommitted changes or a merge in progress.
 
-### Compaction into `{{ spec_dir }}/features/`
-`{{ spec_dir }}/features/<feature>.md` holds the current, code-verified requirements of one
+### Compaction into the project's features directory
+`<features dir>/<feature>.md` holds the current, code-verified requirements of one
 component: a summary, `## Requirements` (one checkable behavior per bullet) and
 `## Sources` (the folded task slugs). Whenever a task is archived (`telos accept`, or
 `telos done` for a task without a branch or with nothing to merge), the headless
 `telos-compact` skill first updates the matching feature file from the task's
 `description.md`, `implementation.md` and the current `{{ src_dir }}/`: it adds new
 requirements, rewrites changed ones and drops those `{{ src_dir }}/` no longer satisfies.
-telos does not commit the feature files; you do.
+The features directory is `{{ spec_dir }}/<project>/features/` when `{{ spec_dir }}/<project>/`
+exists (a workspace with an `rw` project besides `src`; `telos project add` moves
+`{{ spec_dir }}/features/` to `{{ spec_dir }}/src/features/` on the first one), else
+`{{ spec_dir }}/features/`. telos does not commit the feature files or that move; you do.
 
 Configured in `.telos.yaml`:
 

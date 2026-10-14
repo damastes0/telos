@@ -381,6 +381,12 @@ class Projects(dict):
             branch = Repo(name).git("rev-parse", "--abbrev-ref", "HEAD").stdout.strip()
         self[name] = {"repo": url, "branch": branch, "mode": "ro" if ro else "rw"}
 
+    def has_extra_rw(self) -> bool:
+        """True when a writable project besides `src` exists."""
+        return any(
+            project["mode"] == "rw" for name, project in self.items() if name != "src"
+        )
+
     def check_removable(self, name: str) -> None:
         """Raise ValueError unless `name` is a project nothing targets."""
         if name == "src" or name not in self:
@@ -708,8 +714,11 @@ def cmd_project(args):
         name = telos.projects.default_name(args.url)
         while telos.projects.taken(name):
             name = input(f"Project name `{name}` is taken, enter another: ").strip()
+        first_extra_rw = not args.ro and not telos.projects.has_extra_rw()
         telos.projects.add(name, args.url, args.branch, ro=args.ro)
         telos.save()
+        if first_extra_rw:
+            split_features(telos)
         print(f"added project {name} ({telos.projects[name]['mode']})")
     elif args.action == "remove":
         try:
@@ -727,6 +736,24 @@ def cmd_project(args):
             repo, branch, mode = project["repo"], project["branch"], project["mode"]
             print(f"{name}  {repo}  {branch}  {mode}")
     return 0
+
+
+def features_dir(telos: "Telos", project: str) -> str:
+    """spec/<project>/features once a second rw project exists, else spec/features."""
+    if telos.projects.has_extra_rw():
+        return os.path.join(SPEC_DIR, project, "features")
+    return os.path.join(SPEC_DIR, "features")
+
+
+def split_features(telos: "Telos") -> None:
+    """Move spec/features to spec/src/features when the first extra rw project is added."""
+    old = os.path.join(SPEC_DIR, "features")
+    new = os.path.join(SPEC_DIR, "src", "features")
+    if not os.path.isdir(old) or os.path.exists(new):
+        return
+    os.makedirs(os.path.dirname(new), exist_ok=True)
+    shutil.move(old, new)
+    print(f"moved {old}/ to {new}/, commit the move")
 
 
 def cmd_update(args):
@@ -1837,21 +1864,25 @@ def cmd_done(args):
 
 
 def compact_task(telos: "Telos", task: Task) -> bool:
-    """Fold the task's requirements into spec/features/. False on failure."""
-    features_dir = os.path.join(SPEC_DIR, "features")
-    os.makedirs(features_dir, exist_ok=True)
+    """Fold the task's requirements into its project's features dir. False on failure."""
+    target = features_dir(telos, task.project)
+    os.makedirs(target, exist_ok=True)
 
     def snapshot() -> dict[str, int]:
         return {
             f.name: f.stat().st_mtime_ns
-            for f in Path(features_dir).iterdir()
+            for f in Path(target).iterdir()
             if f.is_file()
         }
 
     before = snapshot()
     try:
         telos.run_skill(
-            "telos-compact", task.name, allowed_dirs=[features_dir], interactive=False
+            "telos-compact",
+            task.name,
+            target,
+            allowed_dirs=[target],
+            interactive=False,
         )
     except subprocess.CalledProcessError:
         pass
