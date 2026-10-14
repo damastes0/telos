@@ -236,7 +236,7 @@ class TestCompact(InTempDir):
 
     def test_compact_writes_feature_and_archives(self):
         code, calls = self.run_done()
-        assert code == 0 and calls == [("telos-compact", "x")]
+        assert code == 0 and calls == [("telos-compact", "x", "spec/features")]
         assert "from x" in Path("spec/features/f.md").read_text()
         assert Path("board/archive/x").is_dir()
 
