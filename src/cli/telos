@@ -547,6 +547,14 @@ def menu_label(task: Task) -> str:
     return f"{name}  [{details}]" if details else name
 
 
+def proposal_menu(tasks: list[Task]) -> tuple[list[Task], list[str]]:
+    """Proposals in menu order, idea first and revisited last, with `(state)` labels."""
+    states = ["idea", "proposed", "revisited"]
+    ordered = sorted(menu_order(tasks), key=lambda t: states.index(t.proposal_state))
+    labels = [f"{menu_label(t)}  ({t.proposal_state})" for t in ordered]
+    return ordered, labels
+
+
 def choose_task(
     board: Board | None = None,
     *,
@@ -666,16 +674,13 @@ def cmd_propose(args):
         return telos.run_skill("telos-propose", text)
 
     propose = telos.board.propose
-    states = ["idea", "proposed", "revisited"]
-    ordered = sorted(
-        menu_order(propose.tasks()), key=lambda t: states.index(t.proposal_state)
-    )
+    ordered, labels = proposal_menu(propose.tasks())
     if slug := select_menu(
         [t.name for t in ordered],
         "Choose a task",
         allow_none=True,
         default="None",
-        labels=[f"{menu_label(t)}  ({t.proposal_state})" for t in ordered],
+        labels=labels,
     ):
         return telos.run_skill("telos-propose", slug)
 
@@ -732,12 +737,13 @@ def cmd_plan(args):
         return 0 if chain_to_plan(telos, text) else 1
 
     slug = text
-    if (
-        not slug
-        and (slug := choose_task(propose, allow_none=True, tasks=propose.proposals()))
-        is None
-    ):
-        sys.exit("No task selected")
+    if not slug:
+        ordered, labels = proposal_menu(propose.proposals())
+        slug = select_menu(
+            [t.name for t in ordered], "Choose a task", allow_none=True, labels=labels
+        )
+        if slug is None:
+            sys.exit("No task selected")
 
     if get_task(propose, slug).is_idea:
         print(f"`{slug}` is a raw idea, not a proposal")
