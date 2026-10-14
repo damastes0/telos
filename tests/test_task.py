@@ -1,8 +1,11 @@
+import contextlib
+import io
 import os
 import shutil
 import subprocess
 from pathlib import Path
 from types import SimpleNamespace
+from unittest import mock
 
 from telos_loader import telos, InTempDir, git, make_src, make_task
 
@@ -181,3 +184,16 @@ class TestPop(InTempDir):
         t = telos.Telos()
         assert telos.pop_task(t, t.board.todo.task("base")) == 1
         assert [task.name for task in t.board.todo.tasks()] == ["base", "mid"]
+
+    def test_accept_prints_git_error_on_commit_failure(self):
+        def failing_git(repo, *args, **kwargs):
+            repo.failure = "fatal: unresolved conflicts"
+            return SimpleNamespace(returncode=1)
+
+        out = io.StringIO()
+        with mock.patch.object(telos, "merging_task", return_value=SimpleNamespace()):
+            with mock.patch.object(telos.Repo, "git", autospec=True, side_effect=failing_git):
+                with contextlib.redirect_stdout(out):
+                    assert telos.cmd_accept(SimpleNamespace()) == 1
+        assert "commit failed" in out.getvalue()
+        assert "fatal: unresolved conflicts" in out.getvalue()
