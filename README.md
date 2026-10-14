@@ -30,6 +30,7 @@ telos propose <text...>           # two or more words: propose a new idea from t
 telos plan [<slug>|<text...>]     # plan a proposed task into board/backlog; text: propose it first; no arg: pick from a menu
 telos add [<slug>|<text...>]      # write implementation steps into board/todo; text: propose and plan it first; no arg: pick from a menu, "All" promotes every backlog task one by one
 telos pop [<slug>]                 # move a todo task and the todo tasks depending on it back to board/backlog; refused while a dependent is in inprogress/review
+telos drop [<slug>]                # move a task and every task depending on it to board/dropped, after a y/N prompt
 telos tree                        # show task dependencies across done/review/inprogress/todo/backlog/propose
 telos next                        # show the next task `telos run` will pick
 telos status                      # count tasks per stage and check the src repository

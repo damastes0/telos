@@ -47,6 +47,8 @@ COLORS = {"start": "1;36", "forward": "32", "back": "33", "stop": "31"}
 
 BOARD_DIR = "board"
 BOARD_ARCHIVE_DONE_DIR = os.path.join(BOARD_DIR, "archive", "done")
+# not a stage: `telos drop` parks tasks here and nothing else reads it
+BOARD_DROPPED_DIR = os.path.join(BOARD_DIR, "dropped")
 STAGE_NAMES = ("propose", "backlog", "todo", "inprogress", "review", "done")
 STAGES = {name: os.path.join(BOARD_DIR, name) for name in STAGE_NAMES}
 
@@ -769,6 +771,65 @@ def cmd_pop(args):
     return pop_task(telos, get_task(telos.board.todo, slug))
 
 
+def drop_task(telos: "Telos", task: Task, board: Board) -> int:
+    """Move a task and every task depending on it, from any board, to board/dropped."""
+    found = dependents({task.name}, list(vars(telos.board).values()))
+    moves = [(board, task)] + found
+    names = [moved.name for _, moved in moves]
+
+    merging = merging_task(telos)
+    if merging and merging.name in names:
+        print(
+            f"cannot drop {task.name}: {merging.name} is being merged in {SRC_DIR}/, "
+            "run `telos reject` first"
+        )
+        return 1
+
+    taken = [
+        name for name in names if os.path.exists(os.path.join(BOARD_DROPPED_DIR, name))
+    ]
+    if taken:
+        print(f"cannot drop {task.name}: already in {BOARD_DROPPED_DIR}:")
+        for name in taken:
+            print(f"  {name}")
+        return 1
+
+    if found:
+        print(f"{task.name} has dependents that will be dropped too:")
+        for dependent_board, dependent in found:
+            print(f"  {dependent.name} ({dependent_board.name})")
+        try:
+            answer = input("drop them all? [y/N] ")
+        except EOFError:
+            answer = ""
+        if answer.strip().lower() not in ("y", "yes"):
+            print("nothing dropped")
+            return 1
+
+    os.makedirs(BOARD_DROPPED_DIR, exist_ok=True)
+    for moved_board, moved in moves:
+        moved.src.remove()
+        shutil.move(moved.path, BOARD_DROPPED_DIR)
+        print(f"{moved.name}: {moved_board.name} -> dropped")
+    return 0
+
+
+def cmd_drop(args):
+    telos = Telos()
+    boards = list(vars(telos.board).values())
+
+    slug = args.slug or ""
+    if not slug:
+        tasks = [task for board in boards for task in board.tasks()]
+        if (slug := choose_task(tasks=tasks, allow_none=True)) is None:
+            sys.exit("No task selected")
+
+    for board in boards:
+        if task := board.task(slug):
+            return drop_task(telos, task, board)
+    sys.exit(f"Task `{slug}` does not exist")
+
+
 def settle_steps(telos: "Telos") -> list[str]:
     """What the user has to do before src/ is settled, one hint per issue."""
     base = telos.config["src"]["branch"]
@@ -1409,7 +1470,7 @@ def send_back_to_todo(task: Task, reason: str) -> None:
 COMMAND_SECTIONS = {
     "setup": ["init", "update"],
     "create tasks": ["idea", "propose", "plan"],
-    "task development": ["add", "pop", "run", "unblock"],
+    "task development": ["add", "pop", "drop", "run", "unblock"],
     "status": ["tree", "next", "status", "blocked"],
     "finishing": ["done", "accept", "reject"],
 }
@@ -1501,6 +1562,16 @@ def build_parser():
     )
     p_pop.add_argument(
         "slug", nargs="?", help="a todo task slug; omit to pick from a list"
+    )
+
+    p_drop = sub.add_parser(
+        "drop",
+        help="move a task and every task depending on it to board/dropped",
+    )
+    p_drop.add_argument(
+        "slug",
+        nargs="?",
+        help="a task slug on any board; omit to pick from a list",
     )
 
     sub.add_parser("tree", help="view the tree structure of the boards")
