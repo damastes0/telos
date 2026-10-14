@@ -21,23 +21,26 @@ class TestTask(InTempDir):
         t = telos.Telos()
         t.config["src"] = {"repo": os.path.abspath("origin.git"), "branch": "develop"}
         t.update()
+        subprocess.run(["git", "clone", "-q", "-b", "develop", "origin.git", "src"], check=True)
         name = "x"
         make_task("todo", name)
         task = t.board.todo.task(name)
-        task.src.clone(t.config["src"]["repo"], t.config["src"]["branch"], name)
+        # as in sync_src: the task clones src/, never the remote
+        task.src.clone(telos.SRC_DIR, t.config["src"]["branch"], name)
         work_dir = task.src.path
         assert git(work_dir, "branch", "--show-current").strip() == name
 
         Path(work_dir, "feature.txt").write_text("done\n")
         shutil.move(f"board/todo/{name}", "board/done/")
         t.board.done.task(name).src_land()
-        files = git("origin.git", "ls-tree", "--name-only", name)
+        files = git("src", "ls-tree", "--name-only", name)
         assert files.split() == ["feature.txt"], files
+        # landing pushes into src/ only, never to the shared remote
+        assert not git("origin.git", "branch", "--list", name).strip()
 
         make_task("todo", "y", dependencies=[name])
         make_task("todo", "z", dependencies=[name, "y"])
         t.save()
-        subprocess.run(["git", "clone", "-q", "-b", "develop", "origin.git", "src"], check=True)
         assert telos.cmd_done(SimpleNamespace(task=name)) == 0
         assert t.src.rev("MERGE_HEAD")
         staged = git("src", "diff", "--cached", "--name-only")
@@ -66,6 +69,11 @@ class TestTask(InTempDir):
         assert not Path("board/done", name).exists()
         assert not Path("board/todo/y/dependencies.md").exists()
         assert Path("board/todo/z/dependencies.md").read_text() == "y\n"
+
+    def test_send_back_creates_missing_todo_dir(self):
+        make_task("done", "x")
+        telos.send_back_to_todo(telos.Task("board/done/x"), "why")
+        assert "why" in Path("board/todo/x/reject.md").read_text()
 
     def test_src_task_done_without_changes(self):
         make_src()

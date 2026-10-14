@@ -319,6 +319,9 @@ class Board:
         return [task for task in tasks if task.exists()]
 
     def task(self, slug: str) -> Task | None:
+        # `..`, `a/b` or "" would point at a dir outside this board, e.g. a whole board
+        if not slug or "/" in slug or slug.startswith("."):
+            return None
         task = Task(os.path.join(self.path, slug))
         return task if task.exists() else None
 
@@ -332,11 +335,11 @@ class Board:
 class Telos:
     def __init__(self):
         path = Path(CONFIG_PATH)
-        self.config = (
-            yaml.safe_load(path.read_text())
-            if path.exists()
-            else deepcopy(CONFIG_DEFAULT)
-        )
+        loaded = yaml.safe_load(path.read_text()) if path.exists() else None
+        # a hand-written config may leave out sections or keys: defaults fill them in
+        self.config = deepcopy(CONFIG_DEFAULT)
+        for section, values in (loaded or {}).items():
+            self.config[section] = {**self.config.get(section, {}), **(values or {})}
         self.board = SimpleNamespace(
             **{name: Board(name, path) for name, path in STAGES.items()}
         )
@@ -371,13 +374,8 @@ class Telos:
                 for d in self.config.get("sandbox", {}).get("allow", [])
             ],
         }
-        # seeded board tasks are written once; never recreate one that moved on
-        boards = [*vars(self.board).values(), Board("archive", BOARD_ARCHIVE_DONE_DIR)]
-        existing = {t.name for b in boards for t in b.tasks()}
         for name in TEMPLATES.list_templates(filter_func=lambda n: n.endswith(".j2")):
             output = Path(name[:-3])
-            if output.parts[0] == BOARD_DIR and output.parts[2] in existing:
-                continue
             output.parent.mkdir(parents=True, exist_ok=True)
             output.write_text(TEMPLATES.get_template(name).render(**variables))
         for path in STAGES.values():
@@ -475,10 +473,7 @@ def build_plan(telos: "Telos") -> list[tuple[Board, Task]]:
         Tasks with a missing or unknown part go last within that part.
         """
         board, task = item
-        board_rank = active_boards.index(board)
-        priority_rank = len(PRIORITIES) if task.priority is None else task.priority
-        type_rank = list(TYPES).index(task.type) if task.type in TYPES else len(TYPES)
-        return board_rank, priority_rank, type_rank
+        return active_boards.index(board), *rank(task)
 
     # Build the plan by simulating execution: pick the best task whose
     # dependencies are done, pretend it is done too, and repeat.
@@ -502,15 +497,25 @@ def get_task(board: Board, slug: str) -> Task:
     return task
 
 
+def find_task(boards: list[Board], slug: str) -> tuple[Board, Task] | None:
+    """The first of `boards` holding task `slug`, with the task."""
+    for board in boards:
+        if task := board.task(slug):
+            return board, task
+    return None
+
+
+def rank(task: Task) -> tuple[int, int]:
+    """Sort key shared by run and menu order: priority (0 first), then type
+    in TYPES order; a missing or unknown value goes last."""
+    priority_rank = len(PRIORITIES) if task.priority is None else task.priority
+    type_rank = list(TYPES).index(task.type) if task.type in TYPES else len(TYPES)
+    return priority_rank, type_rank
+
+
 def menu_order(tasks: list[Task]) -> list[Task]:
     """Tasks in pick-menu order: priority, then type, then name; missing parts last."""
-
-    def key(task):
-        priority_rank = len(PRIORITIES) if task.priority is None else task.priority
-        type_rank = list(TYPES).index(task.type) if task.type in TYPES else len(TYPES)
-        return priority_rank, type_rank, task.name
-
-    return sorted(tasks, key=key)
+    return sorted(tasks, key=lambda task: (*rank(task), task.name))
 
 
 def task_details(task: Task) -> str:
@@ -739,6 +744,17 @@ def dependents(names: set[str], boards: list[Board]) -> list[tuple[Board, Task]]
     return found
 
 
+def already_in(verb: str, task: Task, names: list[str], target: str) -> bool:
+    """Whether any of `names` already exists in `target`; if so, print which,
+    as the reason `task` cannot be moved there."""
+    taken = [name for name in names if os.path.exists(os.path.join(target, name))]
+    if taken:
+        print(f"cannot {verb} {task.name}: already in {target}:")
+        for name in taken:
+            print(f"  {name}")
+    return bool(taken)
+
+
 def pop_task(telos: "Telos", task: Task) -> int:
     """Move a todo task and the todo tasks depending on it back to backlog."""
     found = dependents({task.name}, active_boards(telos))
@@ -754,13 +770,7 @@ def pop_task(telos: "Telos", task: Task) -> int:
 
     backlog = telos.board.backlog
     moves = [other for _, other in found] + [task]
-    taken = [
-        t.name for t in moves if os.path.exists(os.path.join(backlog.path, t.name))
-    ]
-    if taken:
-        print(f"cannot pop {task.name}: already in {backlog.name}:")
-        for name in taken:
-            print(f"  {name}")
+    if already_in("pop", task, [moved.name for moved in moves], backlog.path):
         return 1
 
     os.makedirs(backlog.path, exist_ok=True)
@@ -796,11 +806,7 @@ def plan_move(
         )
         return None
 
-    taken = [name for name in names if os.path.exists(os.path.join(target, name))]
-    if taken:
-        print(f"cannot {verb} {task.name}: already in {target}:")
-        for name in taken:
-            print(f"  {name}")
+    if already_in(verb, task, names, target):
         return None
     return moves
 
@@ -834,7 +840,7 @@ def move_tasks(
 def drop_task(telos: "Telos", task: Task, board: Board) -> int:
     """Move a task and every task depending on it, from any board, to board/dropped."""
     moves = plan_move(
-        telos, "drop", task, board, list(vars(telos.board).values()), BOARD_DROPPED_DIR
+        telos, "drop", task, board, all_boards(telos), BOARD_DROPPED_DIR
     )
     if moves is None:
         return 1
@@ -853,7 +859,7 @@ def drop_task(telos: "Telos", task: Task, board: Board) -> int:
 
 def cmd_drop(args):
     telos = Telos()
-    boards = list(vars(telos.board).values())
+    boards = all_boards(telos)
 
     slug = args.slug or ""
     if not slug:
@@ -861,10 +867,11 @@ def cmd_drop(args):
         if (slug := choose_task(tasks=tasks, allow_none=True)) is None:
             sys.exit("No task selected")
 
-    for board in boards:
-        if task := board.task(slug):
-            return drop_task(telos, task, board)
-    sys.exit(f"Task `{slug}` does not exist")
+    found = find_task(boards, slug)
+    if found is None:
+        sys.exit(f"Task `{slug}` does not exist")
+    board, task = found
+    return drop_task(telos, task, board)
 
 
 def revisit_boards(telos: "Telos") -> list[Board]:
@@ -888,6 +895,40 @@ def siblings(telos: "Telos", task: Task) -> list[tuple[Board, Task]]:
     return list(unique.values())
 
 
+def confirm_revisit(
+    telos: "Telos", groups: dict[str, list[tuple[Board, Task]]], always_ask: bool
+) -> bool:
+    """List the tasks in `groups` (heading -> tasks) and the src clones and
+    branches revisiting them deletes, then ask y/N. Without `always_ask`, a
+    lone task with nothing to delete is not asked about."""
+    moves = [move for group in groups.values() for move in group]
+    clones = [task.src.path for _, task in moves if os.path.isdir(task.src.path)]
+    branches = []
+    if telos.src.exists():
+        branches = [task.name for _, task in moves if telos.src.has_branch(task.name)]
+    if not always_ask and len(moves) == 1 and not clones and not branches:
+        return True
+
+    for heading, group in groups.items():
+        if group:
+            print(heading)
+            for board, task in group:
+                print(f"  {task.name} ({board.name})")
+    if clones:
+        print("clones to delete:")
+        for clone in clones:
+            print(f"  {clone}")
+    if branches:
+        print(f"branches to delete in {telos.src.path}:")
+        for name in branches:
+            print(f"  {name}")
+    print("their code changes are lost")
+    if ask_yes("revisit? [y/N]: "):
+        return True
+    print("nothing moved")
+    return False
+
+
 def revisit_origin(telos: "Telos", task: Task) -> int:
     """Move every subtask of the proposal `task` was planned from back to
     propose as that one proposal, deleting their src clones and branches."""
@@ -905,12 +946,8 @@ def revisit_origin(telos: "Telos", task: Task) -> int:
         print("finish them with `telos done <name>` first")
         return 1
 
-    taken = [origin] if propose.task(origin) else []
-    taken += [t.name for _, t in separate if propose.task(t.name)]
-    if taken:
-        print(f"cannot revisit {task.name}: already in {propose.path}:")
-        for name in taken:
-            print(f"  {name}")
+    names = [origin] + [t.name for _, t in separate]
+    if already_in("revisit", task, names, propose.path):
         return 1
 
     merging = merging_task(telos)
@@ -921,29 +958,11 @@ def revisit_origin(telos: "Telos", task: Task) -> int:
         )
         return 1
 
-    clones = [t.src.path for _, t in found if os.path.isdir(t.src.path)]
-    branches = []
-    if telos.src.exists():
-        branches = [t.name for _, t in found if telos.src.has_branch(t.name)]
-
-    print(f"tasks to merge into propose/{origin}:")
-    for board, merged_task in merged:
-        print(f"  {merged_task.name} ({board.name})")
-    if separate:
-        print("tasks to move to propose on their own:")
-        for board, other in separate:
-            print(f"  {other.name} ({board.name})")
-    if clones:
-        print("clones to delete:")
-        for clone in clones:
-            print(f"  {clone}")
-    if branches:
-        print(f"branches to delete in {telos.src.path}:")
-        for name in branches:
-            print(f"  {name}")
-    print("their code changes are lost")
-    if not ask_yes("revisit? [y/N]: "):
-        print("nothing moved")
+    groups = {
+        f"tasks to merge into propose/{origin}:": merged,
+        "tasks to move to propose on their own:": separate,
+    }
+    if not confirm_revisit(telos, groups, always_ask=True):
         return 0
 
     target = os.path.join(propose.path, origin)
@@ -983,27 +1002,9 @@ def revisit_task(telos: "Telos", task: Task, board: Board) -> int:
     if moves is None:
         return 1
 
-    clones = [moved.src.path for _, moved in moves if os.path.isdir(moved.src.path)]
-    branches = []
-    if telos.src.exists():
-        branches = [moved.name for _, moved in moves if telos.src.has_branch(moved.name)]
-
-    if len(moves) > 1 or clones or branches:
-        print("tasks to move to propose:")
-        for from_board, moved in moves:
-            print(f"  {moved.name} ({from_board.name})")
-        if clones:
-            print("clones to delete:")
-            for clone in clones:
-                print(f"  {clone}")
-        if branches:
-            print(f"branches to delete in {telos.src.path}:")
-            for name in branches:
-                print(f"  {name}")
-        print("their code changes are lost")
-        if not ask_yes("revisit? [y/N]: "):
-            print("nothing moved")
-            return 0
+    groups = {"tasks to move to propose:": moves}
+    if not confirm_revisit(telos, groups, always_ask=False):
+        return 0
 
     move_tasks(telos, moves, propose.path, propose.name, delete_branches=True)
     print(f"next: telos propose {task.name}")
@@ -1033,9 +1034,9 @@ def cmd_revisit(args):
         print(f"{slug} is already in propose")
         print(f"next: telos propose {slug}")
         return 0
-    for board in boards:
-        if task := board.task(slug):
-            return revisit_task(telos, task, board)
+    if found := find_task(boards, slug):
+        board, task = found
+        return revisit_task(telos, task, board)
     if os.path.isdir(os.path.join(BOARD_ARCHIVE_DONE_DIR, slug)):
         sys.exit(f"Task `{slug}` is archived and cannot be revisited")
     sys.exit(f"Task `{slug}` does not exist")
@@ -1044,7 +1045,7 @@ def cmd_revisit(args):
 def settle_steps(telos: "Telos") -> list[str]:
     """What the user has to do before src/ is settled, one hint per issue."""
     base = telos.config["src"]["branch"]
-    if not os.path.isdir(os.path.join(SRC_DIR, ".git")):
+    if not telos.src.exists():
         return []
 
     steps = []
@@ -1057,12 +1058,11 @@ def settle_steps(telos: "Telos") -> list[str]:
     elif not telos.src.is_clean():
         steps.append(f"commit or discard the uncommitted changes in {SRC_DIR}/")
 
-    b = telos.board
     active = active_boards(telos)
     for branch in telos.src.unmerged_branches(base):
         if merging and merging.name == branch:
             continue
-        if b.done.task(branch):
+        if telos.board.done.task(branch):
             steps.append(f"branch {branch}: run `telos done {branch}`")
         elif any(board.task(branch) for board in active):
             steps.append(
@@ -1266,13 +1266,25 @@ def run_task(
             )
             return False
         old = len(glob.glob(os.path.join(task.path, "blocked_*.md")))
+        # a deleted note leaves a gap in the numbers: never overwrite a later one
+        while os.path.exists(os.path.join(task.path, f"blocked_{old}.md")):
+            old += 1
         os.rename(task.blocked_md, os.path.join(task.path, f"blocked_{old}.md"))
 
     branch = None
     if board.name == telos.board.todo.name:
         branch = start_branch(telos, task)
         if branch is None:
-            say("stop", f"skipping {task.name}: waiting for its dependencies")
+            unmerged = [d for d in task.dependencies if telos.src.has_branch(d)]
+            if len(unmerged) > 1:
+                say(
+                    "stop",
+                    f"skipping {task.name}: it can build on only one unmerged "
+                    f"dependency branch, but {', '.join(unmerged)} are unmerged; "
+                    "merge all but one with `telos done <task>`",
+                )
+            else:
+                say("stop", f"skipping {task.name}: waiting for its dependencies")
             return False
 
     # the task dir (with its src/ clone) in whichever board it moves to
@@ -1326,8 +1338,7 @@ def move_task(telos: "Telos", task: Task) -> tuple[Board, Task]:
     """Move the task to the board the agent wrote into its `next` file. The
     agent cannot move it: its sandbox pins protected files (.git/config,
     .claude/...) inside the task dir, so a rename there fails."""
-    board = next(b for b in vars(telos.board).values() if b.task(task.name))
-    task = board.task(task.name)
+    board, task = find_task(all_boards(telos), task.name)
     next_path = os.path.join(task.path, "next")
     if not os.path.isfile(next_path):
         return board, task
@@ -1361,8 +1372,8 @@ def block_on_command_error(
     telos: "Telos", task: Task, error: subprocess.CalledProcessError
 ) -> None:
     """Write blocked.md for a task whose command failed, and say so."""
-    board = next(b for b in vars(telos.board).values() if b.task(task.name))
-    task_dir = board.task(task.name).path
+    board, task = find_task(all_boards(telos), task.name)
+    task_dir = task.path
     command = " ".join(map(str, error.cmd))
     kind = "git" if str(error.cmd[0]) == "git" else "command"
     raw = f"{error.stderr or ''}{error.stdout or ''}".strip()
@@ -1392,12 +1403,11 @@ def cmd_run(args):
         return [(b, t) for b, t in plan if t.name == only] if only else plan
 
     if only:
-        task = next(
-            (t for board in active_boards(telos) if (t := board.task(only))), None
-        )
-        if task is None:
+        found = find_task(active_boards(telos), only)
+        if found is None:
             print(f"{only} is not in todo, inprogress or review")
             return 1
+        _, task = found
         waiting = [d for d in task.dependencies if not telos.board.done.task(d)]
         if waiting:
             print(f"{only} is waiting for: {', '.join(waiting)}")
@@ -1459,6 +1469,11 @@ def cmd_run(args):
 def active_boards(telos: "Telos") -> list[Board]:
     b = telos.board
     return [b.todo, b.inprogress, b.review]
+
+
+def all_boards(telos: "Telos") -> list[Board]:
+    """Every stage board, propose to done (not archive or dropped)."""
+    return list(vars(telos.board).values())
 
 
 def run_summary(
@@ -1535,9 +1550,10 @@ def cmd_unblock(args):
         )
         if name is None:
             return 0
-    task = next((t for b in active_boards(telos) if (t := b.task(name))), None)
-    if task is None:
+    found = find_task(active_boards(telos), name)
+    if found is None:
         sys.exit(f"Task `{name}` is not in todo, inprogress or review")
+    _, task = found
     if not task.is_blocked:
         sys.exit(f"Task `{task.name}` is not blocked: it has no {BLOCKED_FILE}")
 
@@ -1568,10 +1584,8 @@ def cmd_done(args):
         )
         return 1
 
+    # the task clone's origin is src/: this pushes the task branch into it
     task.src_land()
-    if merge and src["repo"]:
-        # the task branch was pushed to the remote, bring it into src/
-        telos.src.git("fetch", "origin", f"{task.name}:{task.name}")
 
     if merge and not telos.src.has_branch(task.name):
         # the agent reported the work done but changed nothing in its clone
@@ -1611,7 +1625,7 @@ def archive_task(telos: "Telos", task: Task) -> None:
     os.makedirs(BOARD_ARCHIVE_DONE_DIR, exist_ok=True)
     shutil.move(task.path, BOARD_ARCHIVE_DONE_DIR)
 
-    for board in vars(telos.board).values():
+    for board in all_boards(telos):
         for other in board.tasks():
             other.remove_dependency(task.name)
 
@@ -1674,6 +1688,8 @@ def send_back_to_todo(task: Task, reason: str) -> None:
     # appended, so a second reject before the task is reworked keeps the first
     with open(os.path.join(task.path, REJECT_FILE), "a") as f:
         f.write(f"# Rejected at merge\n\n{reason}\n\n")
+    # a missing todo dir would make the move rename the task to board/todo
+    os.makedirs(STAGES["todo"], exist_ok=True)
     shutil.move(task.path, STAGES["todo"])
     print(f"rejected {task.name}: moved back to {STAGES['todo']}")
 

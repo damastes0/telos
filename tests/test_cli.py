@@ -117,6 +117,13 @@ class TestRunSkillModel(InTempDir):
         assert self.model_for("telos-review") == "opus"
         assert self.model_for("telos-init") == "opus"  # agent default
 
+    def test_partial_config_falls_back_to_defaults(self):
+        Path(telos.CONFIG_PATH).write_text("sandbox:\n  allow: [~/venv]\n")
+        config = telos.Telos().config
+        assert config["sandbox"]["allow"] == ["~/venv"]
+        assert config["src"]["branch"] == "develop"
+        assert self.model_for("telos-init") == "opus"
+
 
 class TestPropose(InTempDir):
     def setUp(self):
@@ -414,6 +421,11 @@ class TestDrop(InTempDir):
             code, out, _ = self.drop("A")
         assert code == 1
         assert "telos reject" in out
+        self.assert_nothing_moved()
+
+    def test_path_outside_board_is_unknown(self):
+        with self.assertRaises(SystemExit):
+            self.drop("../todo")
         self.assert_nothing_moved()
 
 

@@ -7,7 +7,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
 
-from telos_loader import telos, InTempDir, make_src
+from telos_loader import telos, InTempDir, git, make_src
 
 
 class TestRun(InTempDir):
@@ -55,6 +55,29 @@ class TestRun(InTempDir):
         (task_dir,) = Path("board").glob("*/blocked")
         assert (task_dir / "blocked_0.md").exists()
         assert not (task_dir / "blocked.md").exists()
+
+    def test_force_never_overwrites_an_addressed_note(self):
+        task_dir = Path("board/todo/example")
+        (task_dir / "blocked.md").write_text("new\n")
+        # blocked_0.md was deleted: counting alone would pick blocked_1.md
+        (task_dir / "blocked_1.md").write_text("old\n")
+        self.args.force = True
+        self.run_with_agent(lambda board, task: None)
+        (task_dir,) = Path("board").glob("*/example")
+        assert (task_dir / "blocked_1.md").read_text() == "old\n"
+        assert (task_dir / "blocked_2.md").read_text() == "new\n"
+
+    def test_two_unmerged_dependency_branches_say_merge_first(self):
+        for name in ("A", "B"):
+            Path("board/done", name).mkdir(parents=True)
+            git("src", "branch", name)
+        Path("board/todo/example/dependencies.md").write_text("A\nB\n")
+
+        text = self.run_captured(lambda board, task: None)
+
+        assert "A, B are unmerged" in text
+        assert "`telos done <task>`" in text
+        assert "waiting for its dependencies" not in text
 
     def test_task_argument_runs_only_that_task(self):
         Path("board/todo/other").mkdir()
