@@ -98,8 +98,9 @@ If the subtask has dependencies, also write:
   this file entirely when the subtask has no dependencies — do not write it
   with `none` or empty.
 
-Every subtask also gets a copy of the proposal it came from, always, also
-for a plan with one subtask:
+Only when the plan has two or more subtasks, every subtask also gets a copy
+of the proposal it came from. A one-subtask plan writes no `origin/` and does
+not carry over `idea.md`:
 
 ```
 {{ board_backlog_dir }}/<subtask>/origin/<slug>/description.md
@@ -110,7 +111,7 @@ for a plan with one subtask:
 `idea.md` only when the proposal has one. `telos revisit` uses `origin/` to
 bring the subtasks back as that one proposal.
 
-Once every subtask directory (with its `origin/`) is written, remove the original with
+Once every subtask directory (with its `origin/` for a split plan) is written, remove the original with
 `rm -r {{ board_propose_dir }}/<slug>/` — nothing may remain in
 `{{ board_propose_dir }}` for this task.
 
