@@ -81,12 +81,14 @@ The argument `all` (a reserved slug, never a task name) means
 Plan every task in `{{ board_backlog_dir }}` in this one session, with a
 single approval at the end:
 
-1. List `{{ board_backlog_dir }}` and walk the tasks sequentially, in priority
-   order (`priority.md`, `0` first). Skip a task already planned earlier in this run (e.g. as
-   a dependency of another one).
-2. For each task spawn one subagent (Agent tool, one at a time) that does
+1. List `{{ board_backlog_dir }}` and read every `dependencies.md`. Drop each
+   task that is a dependency of another backlog task: its dependant's
+   subagent plans it, so no two subagents write the same file.
+2. For each remaining task spawn one subagent (Agent tool) that does
    steps 1-3 of **Steps** above: write `implementation.md` for the task and
-   its dependencies, and never move anything. An existing `implementation.md`
+   its dependencies, and never move anything. Spawn them all in parallel,
+   as multiple Agent calls in a single message, never one after another.
+   An existing `implementation.md`
    from an earlier run is overwritten, never reused. A subagent that cannot
    write a confident plan reports the task as `failed` and writes no
    `implementation.md`.
