@@ -286,7 +286,11 @@ class Task:
     def origin(self) -> str | None:
         """Slug of the proposal this task was planned from, if recorded."""
         path = Path(self.path, ORIGIN_DIR)
-        names = sorted(p.name for p in path.iterdir() if p.is_dir()) if path.is_dir() else []
+        names = (
+            sorted(p.name for p in path.iterdir() if p.is_dir())
+            if path.is_dir()
+            else []
+        )
         return names[0] if names else None
 
     @cached_property
@@ -821,7 +825,12 @@ def cmd_pop(args):
 
 
 def plan_move(
-    telos: "Telos", verb: str, task: Task, board: Board, boards: list[Board], target: str
+    telos: "Telos",
+    verb: str,
+    task: Task,
+    board: Board,
+    boards: list[Board],
+    target: str,
 ) -> list[tuple[Board, Task]] | None:
     """The task and its dependents to move to `target`, or None (after printing
     why) when one is being merged or already lives in `target`."""
@@ -869,9 +878,7 @@ def move_tasks(
 
 def drop_task(telos: "Telos", task: Task, board: Board) -> int:
     """Move a task and every task depending on it, from any board, to board/dropped."""
-    moves = plan_move(
-        telos, "drop", task, board, all_boards(telos), BOARD_DROPPED_DIR
-    )
+    moves = plan_move(telos, "drop", task, board, all_boards(telos), BOARD_DROPPED_DIR)
     if moves is None:
         return 1
 
@@ -1002,9 +1009,7 @@ def revisit_origin(telos: "Telos", task: Task) -> int:
     )
     for _, merged_task in merged:
         shutil.rmtree(os.path.join(merged_task.path, ORIGIN_DIR))
-    move_tasks(
-        telos, merged, subtasks, f"propose/{origin}", delete_branches=True
-    )
+    move_tasks(telos, merged, subtasks, f"propose/{origin}", delete_branches=True)
 
     shipped = sorted(
         archived.name
@@ -1767,8 +1772,9 @@ def send_back_to_todo(task: Task, reason: str) -> None:
 
 COMMAND_SECTIONS = {
     "setup": ["init", "update"],
-    "create tasks": ["idea", "propose", "plan"],
-    "task development": ["add", "pop", "drop", "revisit", "run", "unblock"],
+    "creation": ["idea", "propose", "plan"],
+    "development": ["add", "pop", "drop", "revisit"],
+    "execution": ["run", "unblock"],
     "status": ["tree", "next", "status", "blocked"],
     "finishing": ["done", "accept", "reject"],
 }
@@ -1897,9 +1903,7 @@ def build_parser():
         action="store_true",
         help="retry blocked tasks: move blocked.md aside and run them",
     )
-    p_run.add_argument(
-        "task", nargs="?", help="run only this task, until it is done"
-    )
+    p_run.add_argument("task", nargs="?", help="run only this task, until it is done")
 
     sub.add_parser("blocked", help="list active tasks that have a blocked.md")
 
