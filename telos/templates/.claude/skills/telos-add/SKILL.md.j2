@@ -38,6 +38,9 @@ and write:
    Steps should be concrete enough to execute without re-deriving the plan:
    name the files, functions, or commands involved where known.
 
+   The clone is of the task's project (`project.md`, default `src`): steps
+   may only touch that project, files of other projects are read-only context.
+
    For a `src` task every file a step touches must be inside the task's clone
    `<task dir>/{{ src_dir }}`: the top-level `{{ src_dir }}`, `{{ spec_dir }}`,
    `AGENTS.md` and `.claude/` are read-only to the agent, and a step there

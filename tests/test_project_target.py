@@ -121,3 +121,27 @@ class TestProjectTarget(InTempDir):
             code = telos.cmd_plan(SimpleNamespace(slug=["p"]))
         self.assertEqual(code, 1)
         self.assertIn("cannot plan a: project docs is read-only", out.getvalue())
+
+
+class TestProjectsRendered(InTempDir):
+    def render(self, config):
+        make_src()
+        Path(".telos.yaml").write_text(yaml.safe_dump(config))
+        telos.Telos().update()
+        return [
+            Path("spec/telos.md").read_text(),
+            Path(".claude/skills/telos-plan/SKILL.md").read_text(),
+        ]
+
+    def test_skills_and_spec_stay_generic(self):
+        rw = dict(repo="", branch="develop", mode="rw")
+        ro = dict(repo="", branch="develop", mode="ro")
+        for text in self.render(dict(project=dict(mylib=rw, refdocs=ro))):
+            self.assertIn("telos project", text)
+            self.assertIn("read-only", text)
+            self.assertNotIn("mylib", text)
+            self.assertNotIn("refdocs", text)
+
+    def test_layout_table_is_unbroken(self):
+        spec = self.render({})[0]
+        self.assertNotIn("|\n\n|", spec)

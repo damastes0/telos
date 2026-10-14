@@ -7,7 +7,7 @@ Telos guides ideas generation and task management through a kanban-style board o
 | Path | Purpose |
 |---|---|
 | `{{ spec_dir }}/` | project spec docs (this file, north_star.md, architecture.md, rules.md) |
-| `{{ src_dir }}/` | the project's own source  |
+| `<project>/` | one git clone per project, listed by `telos project` (`src` by default) |
 | `board/` | the task board, one subdirectory per stage |
 | `{{ skills_dir }}/` | board skills — the same flow the CLI runs, invocable in chat as `/telos-idea`, `/telos-propose` |
 | `.telos.yaml` | config: agent, src repo |
@@ -41,6 +41,10 @@ with the task type (one of the predefined task types, determined based on the na
 A task in `{{ board_propose_dir }}` with only `idea.md` is a raw idea; `telos plan` accepts only tasks with `description.md`.
 `telos propose <slug>` on a task that already has `description.md` re-proposes it, using the leftover files (`implementation.md`, `review*.md`, `reject*.md`, `blocked*.md`, ...) as hints; on acceptance the directory holds only `idea.md`, `description.md` and `type.md`.
 `telos propose` without arguments shows a menu of every task in `{{ board_propose_dir }}` tagged `(idea)`, `(proposed)` or `(revisited)` (revisited = has files beyond `idea.md`, `description.md`, `type.md` and `plan.md`), ideas first and revisited last.
+
+### Projects
+Each project is a git repo cloned into the workspace; `telos project` lists them with their modes. `ro` projects are read-only reference clones.
+Every task changes exactly one project (named in its `project.md`, default `src`), so `telos plan` splits a proposal that spans projects into one task per project, with dependencies between them.
 
 ### Backlog
 Create an execution plan for the task. Split into subtasks, determine dependencies, and tasks are prioritized.
@@ -168,6 +172,7 @@ with a trailing newline:
 {%- endfor %}
 - `priority.md` (from backlog on): {% for p in priorities %}`{{ p }}`{% if not loop.last %}, {% endif %}{% endfor %} — 0 is highest.
 - `dependencies.md`: plain slugs, one per line.
+- `project.md`: the one project the task changes; missing means `src`.
 - `origin/<origin_slug>/`: a copy of the proposal's `description.md`, `type.md`
   and `idea.md` (if it had one) a task was planned from, written by `telos
   plan` into every subtask only for a plan with two or more subtasks (a

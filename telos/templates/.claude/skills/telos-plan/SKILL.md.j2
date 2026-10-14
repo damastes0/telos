@@ -45,10 +45,16 @@ and print `next: telos propose <slug>`)
      every board in `board/`, `board/archive` and `board/dropped` (check
      with `ls`), and
      never `all`: `telos add all` means every backlog task.
+   - **project** — the one project the unit changes. It must be an `rw`
+     project, never an `ro` one; `telos project` lists them with their modes.
+     A unit changes exactly one project, so a proposal touching several
+     projects is split into one unit per project with `dependencies` between
+     them (the unit that provides an API or contract goes first).
    - **dependencies** — which other units (in this plan or already on the
      board) must land first, if any.
 
-   A task can change nothing outside its clone `<task dir>/{{ src_dir }}`:
+   A task can change nothing outside its clone `<task dir>/{{ src_dir }}`
+   (the clone of the task's project):
    the top-level `{{ src_dir }}`, `{{ spec_dir }}`, `AGENTS.md` and
    `.claude/` are read-only to its agent. A file generated from
    `{{ src_dir }}` changes through its source there; never put work outside
@@ -59,7 +65,7 @@ and print `next: telos propose <slug>`)
    # Plan: <short title>
 
    ## Subtasks
-   1. <slug> — <one line> (priority, type)
+   1. <slug> — <one line> (priority, type, project)
       depends on: <none, or list>
    2. ...
 
@@ -85,8 +91,8 @@ For each subtask, create:
 - `type.md` — one of {% for name in types %}`{{ name }}`{% if not loop.last %}, {% endif %}{% endfor %}; carried over from
   `{{ board_propose_dir }}/<slug>/type.md` unless the subtask differs.
 - `priority.md` — the priority number.
-- `project.md` — only when the workspace has projects besides `src`: the
-  name of the one `rw` project the subtask changes (omit it for `src`).
+- `project.md` — the name of the one `rw` project the subtask changes
+  (`src` for the default project), one name and a newline.
 
 Each metadata file holds that one value and a trailing newline.
 
