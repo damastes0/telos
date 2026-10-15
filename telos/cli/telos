@@ -26,6 +26,7 @@ PROJECT_DEFAULT = {"repo": "", "branch": "develop", "mode": "rw"}
 CONFIG_DEFAULT = {
     "agent": {"model": "opus"},
     "sandbox": {"allow": []},
+    "env": {},
     "skills": {
         "idea": {"model": "haiku"},
         "propose": {"model": "opus"},
@@ -523,8 +524,10 @@ class Telos:
     def skill_env(self) -> dict[str, str]:
         """os.environ plus the git author/committer read here: the agent's
         sandbox may hide the global git config, so its `git rebase --continue`
-        could not commit."""
+        could not commit. The `env:` config entries are added too; the shell wins."""
         env = dict(os.environ)
+        for key, value in self.config["env"].items():
+            env.setdefault(key, os.path.expanduser(str(value)))
         project = Repo(".")
         for key, role in (("name", "NAME"), ("email", "EMAIL")):
             value = project.config(f"user.{key}")

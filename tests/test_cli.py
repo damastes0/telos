@@ -127,6 +127,25 @@ class TestRunSkillModel(InTempDir):
         assert self.model_for("telos-init") == "opus"
 
 
+class TestSkillEnv(InTempDir):
+    def env(self, config="env:\n  WEBCORE_PATH: ~/x\n", **shell):
+        if config:
+            Path(telos.CONFIG_PATH).write_text(config)
+        with mock.patch.dict(os.environ, shell):
+            if "WEBCORE_PATH" not in shell:
+                os.environ.pop("WEBCORE_PATH", None)
+            return telos.Telos().skill_env()
+
+    def test_config_value_set_and_home_expanded(self):
+        assert self.env()["WEBCORE_PATH"] == os.path.expanduser("~/x")
+
+    def test_shell_value_wins(self):
+        assert self.env(WEBCORE_PATH="/shell")["WEBCORE_PATH"] == "/shell"
+
+    def test_no_env_section(self):
+        assert "WEBCORE_PATH" not in self.env(config="")
+
+
 class TestRunSkillSandbox(InTempDir):
     def run_call(self, **kwargs):
         with mock.patch.object(telos.subprocess, "run") as run:
