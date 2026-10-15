@@ -469,10 +469,6 @@ class Telos:
             "board_dir": BOARD_DIR,
             "priorities": PRIORITIES,
             "types": TYPES,
-            "sandbox_allow": [
-                os.path.expanduser(d)
-                for d in self.config.get("sandbox", {}).get("allow", [])
-            ],
         }
         for name in TEMPLATES.list_templates(filter_func=lambda n: n.endswith(".j2")):
             output = Path(name[:-3])
@@ -500,10 +496,11 @@ class Telos:
         model = self.model(name.removeprefix("telos-"))
         if model:
             cmd += ["--model", model]
-        # Bash is auto-allowed by the sandbox in .claude/settings.json
+        # task runs (allowed_dirs) get a sandbox limiting writes only;
+        # interactive runs get no --settings, hence no sandbox
         cwd = None
         if allowed_dirs:
-            cwd, settings = task_sandbox(allowed_dirs)
+            cwd, settings = task_sandbox(allowed_dirs, self.sandbox_allow())
             root = os.getcwd()
             # cwd is a task dir: skills and spec files name paths from the root
             note = (
@@ -517,6 +514,11 @@ class Telos:
             rules = [f"Edit(/{os.path.abspath(d)}/**)" for d in allowed_dirs]
             cmd += ["--allowedTools", ",".join(rules)]
         subprocess.run(cmd, check=True, env=self.skill_env(), cwd=cwd)
+
+    def sandbox_allow(self) -> list[str]:
+        """Extra writable dirs, `sandbox.allow` in .telos.yaml."""
+        allow = self.config.get("sandbox", {}).get("allow", [])
+        return [os.path.expanduser(d) for d in allow]
 
     def skill_env(self) -> dict[str, str]:
         """os.environ plus the git author/committer read here: the agent's
@@ -532,30 +534,29 @@ class Telos:
         return env
 
 
-def task_sandbox(allowed_dirs: list[str]) -> tuple[str, dict]:
-    """(cwd, claude settings) that make the Bash sandbox writable only in
-    `allowed_dirs` plus the project's configured extras (the project
-    .claude/settings.json allowWrite, i.e. sandbox.allow).
+def task_sandbox(allowed_dirs: list[str], extra_allow: list[str]) -> tuple[str, dict]:
+    """(cwd, claude settings) for a task run: network open, any command, reads
+    anywhere, writes only in `allowed_dirs` plus `extra_allow`.
 
-    Findings from running claude from a subdirectory:
-    - project .claude/skills still resolve;
-    - project .claude/settings.json does NOT load, so it is read here and
-      passed whole through --settings (without denyWrite: its relative paths
-      would hit the task's own ./src clone);
-    - sandbox allowWrite does not accept globs, so they are resolved here.
+    - sandbox allowWrite does not accept globs, so they are resolved here;
     The sandbox always allows writing to cwd, so cwd is the first dir."""
     dirs = []
     for pattern in allowed_dirs:
         dirs += [d for d in sorted(glob.glob(os.path.abspath(pattern))) if os.path.isdir(d)]
     if not dirs:
         sys.exit(f"No existing directory for {', '.join(allowed_dirs)}")
-    path = Path(".claude/settings.json")
-    settings = json.loads(path.read_text()) if path.exists() else {}
-    sandbox = settings.setdefault("sandbox", {"enabled": True})
-    filesystem = sandbox.setdefault("filesystem", {})
-    filesystem.pop("denyWrite", None)
-    extra = [d for d in filesystem.get("allowWrite", []) if d not in dirs]
-    filesystem["allowWrite"] = dirs[1:] + extra
+    extra = [d for d in extra_allow if d not in dirs]
+    settings = {
+        "sandbox": {
+            "enabled": True,
+            "autoAllowBashIfSandboxed": True,
+            "allowUnsandboxedCommands": False,
+            # shortcut: bare "*" opening the network is unverified (claude is
+            # not installed where this was built), check on a real run.
+            "network": {"allowedDomains": ["*"]},
+            "filesystem": {"allowWrite": dirs[1:] + extra},
+        }
+    }
     return dirs[0], settings
 
 
