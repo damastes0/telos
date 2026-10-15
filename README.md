@@ -92,6 +92,20 @@ telos run
 Interactive sessions are not sandboxed. telos no longer generates
 `.claude/settings.json`; delete an existing one by hand.
 
+## Environment variables
+
+A task's tests that need an environment variable can get it two ways:
+export it in the shell (or `VAR=... telos run x`), or put it under `env:` in
+`.telos.yaml`:
+
+```yaml
+env:
+  WEBCORE_PATH: ~/src/site-template/src/webcore
+```
+
+The shell wins over the config value. `.telos.yaml` is committed, so prefer
+`~/` paths over absolute home paths.
+
 ## Test
 
 From the repo root:
