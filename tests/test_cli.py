@@ -134,14 +134,7 @@ class TestRunSkillSandbox(InTempDir):
         return run.call_args_list[-1]
 
     def test_allowed_dirs_scope_bash_writes(self):
-        Path(".claude").mkdir(exist_ok=True)
-        project_settings = {
-            "sandbox": {
-                "enabled": True,
-                "filesystem": {"allowWrite": ["/venv"], "denyWrite": ["./src"]},
-            }
-        }
-        Path(".claude/settings.json").write_text(json.dumps(project_settings))
+        Path(telos.CONFIG_PATH).write_text("sandbox:\n  allow: [/venv]\n")
         for name in ("board/review/t", "board/todo/t", "board/todo/other"):
             Path(name).mkdir(parents=True)
 
@@ -151,8 +144,10 @@ class TestRunSkillSandbox(InTempDir):
         cmd = call.args[0]
         assert call.kwargs["cwd"] == f"{root}/board/review/t"
         settings = json.loads(cmd[cmd.index("--settings") + 1])
-        assert settings["sandbox"]["enabled"] is True
-        assert settings["sandbox"]["filesystem"] == {
+        sandbox = settings["sandbox"]
+        assert sandbox["enabled"] is True
+        assert sandbox["network"] == {"allowedDomains": ["*"]}
+        assert sandbox["filesystem"] == {
             "allowWrite": [f"{root}/board/todo/t", "/venv"]
         }
         assert cmd[cmd.index("--add-dir") + 1] == root
@@ -162,10 +157,19 @@ class TestRunSkillSandbox(InTempDir):
         with self.assertRaises(SystemExit):
             self.run_call(allowed_dirs=["board/*/nope"])
 
-    def test_no_allowed_dirs_keeps_project_sandbox(self):
+    def test_no_allowed_dirs_passes_no_settings(self):
         call = self.run_call()
         assert call.kwargs["cwd"] is None
         assert "--settings" not in call.args[0]
+
+    def test_interactive_run_passes_no_settings(self):
+        with mock.patch.object(telos.subprocess, "run") as run, mock.patch.object(
+            telos.sys.stdin, "isatty", return_value=True
+        ):
+            telos.Telos().run_skill("telos-review")
+        cmd = run.call_args.args[0]
+        assert "--settings" not in cmd
+        assert "-p" not in cmd
 
 
 class TestPropose(InTempDir):

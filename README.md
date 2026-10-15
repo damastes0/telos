@@ -70,11 +70,10 @@ For `telos run`, `run.md` is applied first, then the stage-specific file.
 
 ## Agent sandbox
 
-`telos run` starts the agent with the environment it was started with, and
-its Bash commands run in the Claude Code sandbox configured in
-`.claude/settings.json`. To give the agent read and write access to dirs
-outside the project, e.g. a virtualenv, list them in `.telos.yaml` and run
-`telos update`:
+A non-interactive `telos run` agent has network access and can run any
+command and read anywhere, but its Bash commands can write only in the task
+dir, `$TMPDIR` and the dirs listed under `sandbox.allow` in `.telos.yaml`,
+e.g. a virtualenv:
 
 ```yaml
 sandbox:
@@ -82,7 +81,7 @@ sandbox:
     - ~/venv
 ```
 
-Then activate the venv before running, the agent inherits `PATH` and
+Activate the venv before running, the agent inherits `PATH` and
 `VIRTUAL_ENV`:
 
 ```bash
@@ -90,19 +89,8 @@ source ~/venv/bin/activate
 telos run
 ```
 
-`telos update` rewrites `.claude/settings.json`; anything else, like network
-hosts for `pip install`, goes in `.claude/settings.local.json`, which telos
-does not touch and Claude Code merges on top:
-
-```json
-{
-  "sandbox": {
-    "network": {
-      "allowedDomains": ["pypi.org", "files.pythonhosted.org"]
-    }
-  }
-}
-```
+Interactive sessions are not sandboxed. telos no longer generates
+`.claude/settings.json`; delete an existing one by hand.
 
 ## Test
 
