@@ -1336,7 +1336,8 @@ def cmd_add(args):
         return 0
     options = [task.name for task in tasks]
     labels = [menu_label(task) for task in tasks]
-    options, labels = ["All", *options], ["All", *labels]
+    if len(tasks) > 1:
+        options, labels = ["All", *options], ["All", *labels]
     pick = select_menu(options, "Choose a task", labels=labels, allow_none=True)
     if pick is None:
         return 0

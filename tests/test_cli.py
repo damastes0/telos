@@ -440,7 +440,10 @@ class TestAdd(InTempDir):
         Path("board/backlog/b").rmdir()
         calls = []
         assert self.todo(self.recorder(calls), answer="") == 0
-        assert calls == [("telos-add", "all")]
+        assert calls == [("telos-add", "a")]
+        calls.clear()
+        assert self.todo(self.recorder(calls), answer="2") == 0
+        assert calls == []
 
     def test_none_runs_nothing(self):
         calls = []
