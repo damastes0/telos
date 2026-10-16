@@ -57,9 +57,19 @@ STAGES = {name: os.path.join(BOARD_DIR, name) for name in STAGE_NAMES}
 
 SPEC_DIR = "spec"
 SRC_DIR = "src"
+# commands that also exist as chat skills, named in `next:` hints
+SKILL_COMMANDS = {"propose", "plan", "add", "run", "unblock"}
 # written by `telos accept` once the branch is merged: `telos done` then only archives
 MERGED_MARKER = "merged"
 SKILLS_DIR = os.path.join(".claude", "skills")
+
+
+def next_hint(cmd, arg):
+    hint = f"next: telos {cmd} {arg}"
+    if cmd in SKILL_COMMANDS:
+        hint += f"  (or /telos-{cmd} {arg} in chat)"
+    return hint
+
 
 IDEA_FILE = "idea.md"
 DESCRIPTION_FILE = "description.md"
@@ -895,7 +905,7 @@ def chain_to_plan(telos: "Telos", description: str) -> list[str]:
     )
     if not proposed:
         print("stopped: no task created")
-        print(f'next: telos propose "{description}"')
+        print(next_hint("propose", f'"{description}"'))
         return []
 
     planned = []
@@ -903,7 +913,7 @@ def chain_to_plan(telos: "Telos", description: str) -> list[str]:
         new = run_skill_for_new_tasks(telos, board.backlog, "telos-plan", slug)
         if not new:
             print(f"stopped: task left in board/propose/{slug}")
-            print(f"next: telos plan {slug}")
+            print(next_hint("plan", slug))
             return planned
         planned.extend(new)
     return planned
@@ -928,7 +938,7 @@ def cmd_plan(args):
 
     if get_task(propose, slug).is_idea:
         print(f"`{slug}` is a raw idea, not a proposal")
-        print(f"next: telos propose {slug}")
+        print(next_hint("propose", slug))
         sys.exit(1)
     code = telos.run_skill("telos-plan", slug)
     # the planner writes project.md per subtask: refuse unplannable targets
@@ -1206,7 +1216,7 @@ def revisit_origin(telos: "Telos", task: Task) -> int:
         Path(target, ARCHIVED_FILE).write_text("\n".join(shipped) + "\n")
 
     move_tasks(telos, separate, propose.path, propose.name, delete_branches=True)
-    print(f"next: telos propose {origin}")
+    print(next_hint("propose", origin))
     return 0
 
 
@@ -1228,7 +1238,7 @@ def revisit_task(telos: "Telos", task: Task, board: Board) -> int:
         return 0
 
     move_tasks(telos, moves, propose.path, propose.name, delete_branches=True)
-    print(f"next: telos propose {task.name}")
+    print(next_hint("propose", task.name))
     return 0
 
 
@@ -1256,7 +1266,7 @@ def cmd_revisit(args):
 
     if propose.task(slug):
         print(f"{slug} is already in propose")
-        print(f"next: telos propose {slug}")
+        print(next_hint("propose", slug))
         return 0
     if found := find_task(boards, slug):
         board, task = found
@@ -1356,12 +1366,12 @@ def add_from_description(telos: "Telos", description: str) -> int:
         if problem := check_target(telos, board.backlog.task(slug), "add"):
             print(problem)
             print(f"stopped: task left in board/backlog/{slug}")
-            print(f"next: telos add {slug}")
+            print(next_hint("add", slug))
             return 1
         planned = run_skill_for_new_tasks(telos, board.todo, "telos-add", slug)
         if not planned:
             print(f"stopped: task left in board/backlog/{slug}")
-            print(f"next: telos add {slug}")
+            print(next_hint("add", slug))
             return 1
     return 0
 

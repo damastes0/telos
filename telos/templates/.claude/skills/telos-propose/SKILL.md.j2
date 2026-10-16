@@ -17,8 +17,7 @@ on, then write `description.md`:
 
 - existing idea: `{{ board_propose_dir }}/<slug>/description.md`, next to
   `idea.md`; the directory never moves
-- fresh description: `{{ board_propose_dir }}/<slug>/description.md` once the
-  user accepts it
+- fresh description: `{{ board_propose_dir }}/<slug>/description.md`
 
 ## Revisited task
 
@@ -78,8 +77,8 @@ scratch:
 
 ## Then write
 
-Show a one-paragraph summary and the content below, and write nothing yet:
-hold it until the acceptance answer in the next section. The content is:
+Compose the content below, write it right away (next section), then show it.
+The content is:
 
 ```markdown
 # <short title>
@@ -102,21 +101,18 @@ hold it until the acceptance answer in the next section. The content is:
 
 ## Then write the files
 
-Ask if the user accepts this description.
-
-If yes, write `description.md` and the decided type to
+Write `description.md` and the decided type to
 `{{ board_propose_dir }}/<slug>/type.md` (one of the type names above, nothing
 else, with a trailing newline). An existing idea keeps its `idea.md`. For a
 revisited task, overwrite `description.md` and `type.md` and delete every other
-file in the task dir (including `subtasks/` and `archived.md`) except `idea.md`. If no, write nothing: an existing idea
-stays a raw idea, a revisited task stays as it was, a fresh description is
-discarded: say so.
+file in the task dir (including `subtasks/` and `archived.md`) except `idea.md`.
+
+Show a one-paragraph summary and the content, then ask one question: "Any
+adjustments?". An adjustment is applied by editing the written files in place;
+no answer or "no" means done.
 
 Report the path you wrote, then print the final line and stop:
-
-- accepted: `next: telos plan <slug>`
-- existing idea or revisited task not accepted: where it stayed,
-  `{{ board_propose_dir }}/<slug>/`
+`next: telos plan <slug>  (or /telos-plan <slug> in chat)`
 
 ## Arguments
 
@@ -127,8 +123,7 @@ Anything passed after the skill name is the user's input.
   `description.md`, it is a **revisited task**.
 - Otherwise it is a **fresh task description** (one word or more). Never guess
   a similar existing idea and never ask whether it means one. Pick a `<slug>` (lowercase, words
-  separated by `_`, 2-4 words) but create nothing until the user accepts:
-  keep the description in the conversation and propose it from there.
+  separated by `_`, 2-4 words) and create its directory now.
 - If empty, ask the user to describe the idea.
 
 ## Project-specific additions

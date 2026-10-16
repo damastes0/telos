@@ -13,7 +13,7 @@ each one prioritized.
 
 Take a task from `{{ board_propose_dir }}/<slug>/description.md` and write:
 (a task with only `idea.md` and no `description.md` is a raw idea: refuse it
-and print `next: telos propose <slug>`)
+and print `next: telos propose <slug>  (or /telos-propose <slug> in chat)`)
 
 ```
 {{ board_propose_dir }}/<slug>/plan.md
@@ -73,9 +73,9 @@ and print `next: telos propose <slug>`)
    <anything the agent should know when it implements each subtask>
    ```
 
-5. Show the plan and get an explicit OK before moving anything.
-
 ## Then move it
+
+Right after writing `plan.md`, move it; do not ask for approval first.
 
 For each subtask, create:
 
@@ -123,10 +123,12 @@ Once every subtask directory (with its `origin/` for a split plan) is written, r
 `rm -r {{ board_propose_dir }}/<slug>/` — nothing may remain in
 `{{ board_propose_dir }}` for this task.
 
-If the user does not agree with the plan, leave `plan.md` in place for
-revision and do not move anything.
+Show the written subtasks (slugs, priorities, dependencies) and ask one
+question: "Any adjustments?". An adjustment is applied by editing the files in
+`{{ board_backlog_dir }}/` directly; no answer or "no" means done.
 
-Report the paths you wrote and stop.
+Report the paths you wrote, then print the final line and stop:
+`next: telos add <slug>  (or /telos-add <slug> in chat)`
 
 ## Arguments
 

@@ -753,7 +753,7 @@ class TestRevisit(InTempDir):
         make_task("todo", "C", dependencies=["B"])
         code, out = self.revisit("A")
         assert code == 0
-        assert out.rstrip().endswith("next: telos propose O")
+        assert out.rstrip().endswith("next: telos propose O  (or /telos-propose O in chat)")
         origin = Path("board/propose/O")
         assert (origin / "description.md").read_text() == "the idea\n"
         assert (origin / "type.md").is_file()
@@ -798,3 +798,11 @@ class TestRevisit(InTempDir):
         assert "nothing moved" in out
         assert Path("board/backlog/A/origin").is_dir()
         assert not Path("board/propose/O").exists()
+
+
+class TestNextHint(unittest.TestCase):
+    def test_skill_command_names_chat_skill(self):
+        assert telos.next_hint("plan", "x") == "next: telos plan x  (or /telos-plan x in chat)"
+
+    def test_command_without_skill_has_no_suffix(self):
+        assert telos.next_hint("done", "x") == "next: telos done x"
