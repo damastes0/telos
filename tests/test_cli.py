@@ -266,6 +266,19 @@ class TestPropose(InTempDir):
         ]
         assert calls == [("telos-propose", "m_proposed")]
 
+    def test_propose_none_starts_session(self):
+        calls = []
+
+        def fake_run_skill(self, name, *args, **kwargs):
+            calls.append((name, *args))
+            return 0
+
+        with mock.patch.object(telos, "select_menu", lambda *a, **k: None), mock.patch(
+            "builtins.input", side_effect=AssertionError("input() called")
+        ), mock.patch.object(telos.Telos, "run_skill", fake_run_skill):
+            telos.cmd_propose(SimpleNamespace(description=[]))
+        assert calls == [("telos-propose",)]
+
     def test_proposal_state(self):
         task = Path("board/propose/t")
         (task / "subtasks").mkdir(parents=True)

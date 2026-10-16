@@ -44,7 +44,7 @@ telos blocked                     # list active tasks with a blocked.md and how 
 telos unblock [task]              # run an interactive agent session on one blocked task (picked from a list if omitted) to diagnose and fix it, so you can step in; the stage stays
 telos done [<task>]               # start merging a done task's branch into src (archive it if it has none)
 telos accept                      # commit the merge started by `telos done` and archive the task (its requirements are first compacted into `spec/features/`; see `archive` in `.telos.yaml`)
-telos reject <reason>             # abort that merge and send the task back to todo
+telos reject [<reason>]           # abort that merge and send the task back to todo; no reason opens $EDITOR
 ```
 
 `telos init` writes `spec/telos.md`, which explains the workflow in full.

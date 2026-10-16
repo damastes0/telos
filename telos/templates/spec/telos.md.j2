@@ -35,7 +35,7 @@ its own ideas whenever it spots something worth considering; their slugs always 
 
 ### Propose
 Propose the task description file with detailed instructions for the agent.
-`telos propose` - analyzes the user input, and once the user agrees with the description, creates
+`telos propose` - analyzes the user input (with no argument, choosing None in the menu starts the propose agent session, which asks for the idea), and once the user agrees with the description, creates
 `{{ board_propose_dir }}/<slug>/description.md` (next to `idea.md` for an existing idea; the directory never moves),
 with the task type (one of the predefined task types, determined based on the nature of the task) written to `type.md` next to it.
 A task in `{{ board_propose_dir }}` with only `idea.md` is a raw idea; `telos plan` accepts only tasks with `description.md`.
@@ -124,10 +124,12 @@ from every other task's `dependencies.md`. A `src` task is never archived while 
 in `{{ src_dir }}/` (`git merge --no-commit --no-ff`) and waits for your review:
 
 - `telos accept` commits the merge, deletes the branch and archives the task.
-- `telos reject "<reason>"` aborts the merge, appends the reason to the task's
+- `telos reject ["<reason>"]` aborts the merge, appends the reason to the task's
   `reject.md` and moves the task back to `{{ board_dir }}/todo/`. The next `telos run` uses
   `reject.md` as its guide for the fix, and when the fix is done renames it to the
   next free `reject_<n>.md` (`reject_0.md`, `reject_1.md`, ...), as with reviews.
+  Without a reason it opens `$EDITOR` (default `vi`); an empty text cancels the reject
+  without aborting the merge.
 
 `telos done` refuses to run while `{{ src_dir }}/` has uncommitted changes or a merge in progress.
 

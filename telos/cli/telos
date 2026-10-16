@@ -5,9 +5,11 @@ import glob
 import graphlib
 import json
 import os
+import shlex
 import shutil
 import subprocess
 import sys
+import tempfile
 import textwrap
 import jinja2
 import yaml
@@ -866,10 +868,7 @@ def cmd_propose(args):
     ):
         return telos.run_skill("telos-propose", slug)
 
-    description = input("Describe the idea to propose (empty to cancel): ").strip()
-    if not description:
-        return 0
-    return telos.run_skill("telos-propose", description)
+    return telos.run_skill("telos-propose")
 
 
 def run_skill_for_new_tasks(
@@ -1986,14 +1985,30 @@ def cmd_accept(args):
     return 0 if archive_task(telos, task) else 1
 
 
+def editor_text() -> str:
+    """Let the user write free text in $EDITOR (default vi); return it stripped."""
+    with tempfile.NamedTemporaryFile(suffix=".md", delete=False) as f:
+        path = f.name
+    try:
+        subprocess.run(shlex.split(os.environ.get("EDITOR") or "vi") + [path], check=True)
+        return Path(path).read_text().strip()
+    finally:
+        os.unlink(path)
+
+
 def cmd_reject(args):
     telos = Telos()
     if not (task := merging_task(telos)):
         print("no task is being merged: run `telos done` first")
         return 1
 
+    reason = args.reason or editor_text()
+    if not reason:
+        print("reject cancelled: empty reason")
+        return 1
+
     telos.repo(task.project).git("merge", "--abort", check=True)
-    send_back_to_todo(task, args.reason)
+    send_back_to_todo(task, reason)
 
     # tasks past todo that build on a rejected task would block the board
     # (a dependency in an earlier board), so they are sent back as well
@@ -2194,7 +2209,11 @@ def build_parser():
         "reject",
         help="abort the merge started by `telos done` and send the task back to todo",
     )
-    p_reject.add_argument("reason", help="what to fix, saved to the task's reject.md")
+    p_reject.add_argument(
+        "reason",
+        nargs="?",
+        help="what to fix, saved to the task's reject.md (omitted: opens $EDITOR)",
+    )
 
     # every command `x` is handled by `cmd_x`
     for name, command_parser in sub.choices.items():
