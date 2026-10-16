@@ -32,6 +32,6 @@ Print the run's `summary:` output, then find the task with
 `ls -d {{ board_dir }}/*/<task>` and end with one `next:` line:
 
 - in `done` → `next: telos done <task>`
-- has `blocked.md` → its "To unblock" line, then `next: /telos-unblock <task>`
+- has `blocked.md` → its "To unblock" line, then `next: telos unblock <task>  (or /telos-unblock <task> in chat)`
 - otherwise (stopped by the run cap or a failed rebase) → the `review_*.md` or
   `blocked.md` path to read.
