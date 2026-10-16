@@ -61,7 +61,15 @@ class TestTask(InTempDir):
 
         dependent = "w"
         make_task("done", dependent, dependencies=[name])
-        assert telos.cmd_reject(SimpleNamespace(reason="rename feature.txt")) == 0
+        # an empty editor result cancels: the merge stays in progress
+        with mock.patch.dict(os.environ, {"EDITOR": "true"}):
+            assert telos.cmd_reject(SimpleNamespace(reason=None)) == 1
+        assert t.src.rev("MERGE_HEAD")
+        assert not Path("board/done", name, "reject.md").exists()
+
+        editor = "sh -c 'echo rename feature.txt > \"$1\"' sh"
+        with mock.patch.dict(os.environ, {"EDITOR": editor}):
+            assert telos.cmd_reject(SimpleNamespace(reason=None)) == 0
         assert name in Path("board/todo", dependent, "reject.md").read_text()
         shutil.rmtree(f"board/todo/{dependent}")
         assert not t.src.rev("MERGE_HEAD")
