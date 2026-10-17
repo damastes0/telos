@@ -9,6 +9,8 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
 
+import yaml
+
 from telos_loader import telos, InTempDir, make_src, make_task
 
 
@@ -801,6 +803,29 @@ class TestRevisit(InTempDir):
         assert "nothing moved" in out
         assert Path("board/backlog/A/origin").is_dir()
         assert not Path("board/propose/O").exists()
+
+
+class TestConfigDuplicateKeys(InTempDir):
+    def load_config(self, text):
+        Path(telos.CONFIG_PATH).write_text(text)
+        return telos.Telos()
+
+    def test_top_level_duplicate_exits_with_line(self):
+        with self.assertRaises(SystemExit) as raised:
+            self.load_config("env: {}\nproject: {}\nenv:\n  WEBCORE_PATH: ~/x\n")
+        assert "duplicate key 'env' at line 3" in str(raised.exception)
+
+    def test_nested_duplicate_exits(self):
+        with self.assertRaises(SystemExit):
+            self.load_config("sandbox:\n  allow: []\n  allow: []\n")
+
+    def test_other_yaml_errors_are_not_reported_as_duplicates(self):
+        with self.assertRaises(yaml.constructor.ConstructorError):
+            self.load_config("env: !!python/object:os.system {}\n")
+
+    def test_config_without_duplicates_loads(self):
+        loaded = self.load_config("env:\n  WEBCORE_PATH: ~/x\n")
+        assert loaded.config["env"] == {"WEBCORE_PATH": "~/x"}
 
 
 class TestNextHint(unittest.TestCase):

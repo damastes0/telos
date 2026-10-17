@@ -420,10 +420,38 @@ class Projects(dict):
         shutil.rmtree(name, ignore_errors=True)
 
 
+class DuplicateKeyError(yaml.constructor.ConstructorError):
+    pass
+
+
+class UniqueKeyLoader(yaml.SafeLoader):
+    """SafeLoader that rejects a repeated key in any mapping instead of keeping the last."""
+
+    def construct_mapping(self, node, deep=False):
+        seen = set()
+        for key_node, _ in node.value:
+            key = self.construct_object(key_node, deep=True)
+            if key in seen:
+                raise DuplicateKeyError(
+                    None, None, f"duplicate key {key!r}", key_node.start_mark
+                )
+            seen.add(key)
+        return super().construct_mapping(node, deep)
+
+
 class Telos:
     def __init__(self):
         path = Path(CONFIG_PATH)
-        loaded = yaml.safe_load(path.read_text()) if path.exists() else None
+        loaded = None
+        if path.exists():
+            try:
+                loaded = yaml.load(path.read_text(), Loader=UniqueKeyLoader)
+            except DuplicateKeyError as error:
+                line = error.problem_mark.line + 1
+                sys.exit(
+                    f"{CONFIG_PATH}: {error.problem} at line {line}; "
+                    "merge the duplicate entries into one"
+                )
         # a hand-written config may leave out sections or keys: defaults fill them in
         self.config = deepcopy(CONFIG_DEFAULT)
         for section, values in (loaded or {}).items():
