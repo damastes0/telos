@@ -36,7 +36,7 @@ telos tree                        # show task dependencies across done/review/in
 telos next                        # show the next task `telos run` will pick
 telos status                      # count tasks per stage and check every rw project
 telos project                     # list projects: name, repo, branch, mode
-telos project add <url> [<branch>] [--ro]   # clone a project into ./<name>/; --ro pins the branch or tag
+telos project add <url> [<branch>] [--ro] [--name <name>]   # clone a project into ./<name>/; --ro pins the branch or tag; --name sets the name and never prompts (exits 1 if taken)
 telos project remove <name>       # delete a project's clone and config entry, refused while a task targets it
 telos run [-i] [-f] [task]        # advance active tasks until all are done; -i runs the agent interactively; -f retries blocked tasks; task runs only that task until it is done; with nothing active, hints at the next step
 /telos-run <task>                 # agent chat: runs `telos run <task>` and reports the next step

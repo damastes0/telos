@@ -72,6 +72,19 @@ class TestProjectCommand(InTempDir):
         self.assertIn("lib2", telos.Telos().projects)
         self.assertTrue(os.path.isdir("lib2/.git"))
 
+    def test_name_flag_skips_prompt(self):
+        remote = make_remote("src")
+        self.assertEqual(run("project", "add", remote, "--name", "webcore")[0], 0)
+        self.assertTrue(os.path.isdir("webcore/.git"))
+        self.assertIn("webcore", telos.Telos().projects)
+
+    def test_taken_name_flag_exits_1(self):
+        run("project", "add", make_remote("lib"))
+        code, _, err = run("project", "add", make_remote("other"), "--name", "lib")
+        self.assertEqual(code, 1)
+        self.assertIn("Project name `lib` is taken", err)
+        self.assertFalse(os.path.exists("other"))
+
     def test_ro_is_pinned_to_a_tag(self):
         remote = make_remote("lib", tag="v1")
         run("project", "add", remote, "v1", "--ro")

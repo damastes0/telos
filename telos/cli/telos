@@ -765,7 +765,10 @@ def cmd_init(args):
 def cmd_project(args):
     telos = Telos()
     if args.action == "add":
-        name = telos.projects.default_name(args.url)
+        name = args.name or telos.projects.default_name(args.url)
+        if args.name and telos.projects.taken(name):
+            print(f"Project name `{name}` is taken", file=sys.stderr)
+            return 1
         while telos.projects.taken(name):
             name = input(f"Project name `{name}` is taken, enter another: ").strip()
         first_extra_rw = not args.ro and not telos.projects.has_extra_rw()
@@ -2173,6 +2176,7 @@ def build_parser():
     p_add_project.add_argument("url")
     p_add_project.add_argument("branch", nargs="?", help="branch or tag")
     p_add_project.add_argument("--ro", action="store_true", help="pin, never pull")
+    p_add_project.add_argument("--name", help="project name, never prompts")
     project_sub.add_parser("remove", help="remove a project").add_argument("name")
 
     p_run = sub.add_parser("run", help="advance the next task one stage")
