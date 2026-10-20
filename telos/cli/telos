@@ -468,9 +468,17 @@ def claude_cmd(prompt, model, headless, sandbox, root) -> list[str]:
 
 
 def copilot_cmd(prompt, model, headless, sandbox, root) -> list[str]:
-    if sandbox:
-        sys.exit("copilot cannot sandbox a task run; route this skill to claude")
     cmd = ["copilot", "-p" if headless else "-i", prompt, "--add-dir", root]
+    if sandbox:
+        print(
+            "warning: copilot cannot sandbox a task run; it may write anywhere",
+            file=sys.stderr,
+        )
+        # run_skill starts it in the task dir; also grant the other allowed dirs
+        for allowed in sandbox[1]:
+            cmd += ["--add-dir", os.path.abspath(allowed)]
+        # a task run is unattended: without this it stops at each tool prompt
+        cmd += ["--allow-all-tools"]
     if model:
         cmd += ["--model", model]
     return cmd
@@ -853,9 +861,6 @@ def choose_agents(detected: list[str]) -> tuple[list[str], str | None]:
     return chosen, default
 
 
-SANDBOXED_SKILLS = ("inprogress", "review", "rebase", "compact", "unblock", "idea")
-
-
 def cmd_init(args):
     telos = Telos()
     telos.projects["src"].update(repo=args.repo, branch=args.branch)
@@ -868,14 +873,6 @@ def cmd_init(args):
         telos.config["agent"]["default"] = default
         for agent in chosen:
             telos.config["agent"].setdefault(agent, {})
-        # copilot cannot sandbox task runs: keep those skills on claude
-        if default != "claude" and "claude" in chosen:
-            for skill in SANDBOXED_SKILLS:
-                telos.config["skills"].setdefault(skill, {}).setdefault(
-                    "agent", "claude"
-                )
-        elif default != "claude":
-            print("warning: task runs need claude, which was not chosen")
     telos.update()
     telos.save()
 

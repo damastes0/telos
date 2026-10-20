@@ -151,13 +151,16 @@ class TestRunSkillModel(InTempDir):
         for flag in ("--settings", "--append-system-prompt", "--allowedTools"):
             assert flag not in cmd
 
-    def test_copilot_refuses_sandboxed_task_run(self):
+    def test_copilot_warns_but_runs_sandboxed_task_in_task_dir(self):
         Path(telos.CONFIG_PATH).write_text("agent:\n  default: copilot\n")
         os.makedirs("task")
         with mock.patch.object(telos.subprocess, "run") as run:
-            with self.assertRaises(SystemExit):
-                telos.Telos().run_skill("telos-add", allowed_dirs=["task"], interactive=False)
-        run.assert_not_called()
+            telos.Telos().run_skill("telos-add", allowed_dirs=["task"], interactive=False)
+        cmd = run.call_args.args[0]
+        assert cmd[0] == "copilot" and os.path.abspath("task") in cmd
+        assert run.call_args.kwargs["cwd"] == os.path.abspath("task")
+        for flag in ("--settings", "--append-system-prompt", "--allowedTools"):
+            assert flag not in cmd
 
     def test_unknown_agent_exits(self):
         Path(telos.CONFIG_PATH).write_text("agent:\n  default: nope\n")
@@ -182,7 +185,7 @@ class TestRunSkillModel(InTempDir):
         with mock.patch("builtins.input", side_effect=["", "bogus"]):
             assert telos.choose_agents(both) == (both, "claude")
 
-    def test_init_routes_sandboxed_skills_to_claude(self):
+    def test_init_keeps_chosen_default_without_forcing_claude(self):
         args = SimpleNamespace(repo=None, branch="main")
         both = ["claude", "copilot"]
         with mock.patch.object(telos, "detect_agents", return_value=both), \
@@ -191,8 +194,7 @@ class TestRunSkillModel(InTempDir):
             telos.cmd_init(args)
         config = telos.Telos().config
         assert config["agent"]["default"] == "copilot"
-        for skill in telos.SANDBOXED_SKILLS:
-            assert config["skills"][skill]["agent"] == "claude"
+        assert not config["skills"]
 
     def test_detect_agents_uses_registry_and_path(self):
         found = lambda cli: "/bin/copilot" if cli == "copilot" else None
