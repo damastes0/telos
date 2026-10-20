@@ -113,13 +113,10 @@ class TestRunSkillModel(InTempDir):
         with mock.patch.object(telos.subprocess, "run") as run:
             telos.Telos().run_skill(name, interactive=False, **kwargs)
         cmd = run.call_args_list[-1].args[0]
-        return cmd[cmd.index("--model") + 1]
+        return cmd[cmd.index("--model") + 1] if "--model" in cmd else None
 
-    def test_model_by_skill_name_or_agent_default(self):
-        assert self.model_for("telos-idea") == "haiku"
-        assert self.model_for("telos-add") == "sonnet"
-        assert self.model_for("telos-review") == "opus"
-        assert self.model_for("telos-init") == "opus"  # agent default
+    def test_no_model_configured_passes_no_model_flag(self):
+        assert self.model_for("telos-init") is None
 
     def test_agent_model_is_default_for_skills_not_listed(self):
         Path(telos.CONFIG_PATH).write_text("agent:\n  model: haiku\n")
@@ -133,17 +130,17 @@ class TestRunSkillModel(InTempDir):
         assert self.model_for("telos-review") == "sonnet"
         assert self.model_for("telos-add") == "haiku"
 
-    def test_skill_model_alone_keeps_other_defaults(self):
+    def test_skill_model_alone_leaves_other_skills_unset(self):
         Path(telos.CONFIG_PATH).write_text("skills:\n  add:\n    model: opus\n")
         assert self.model_for("telos-add") == "opus"
-        assert self.model_for("telos-idea") == "haiku"
+        assert self.model_for("telos-idea") is None
 
     def test_partial_config_falls_back_to_defaults(self):
         Path(telos.CONFIG_PATH).write_text("sandbox:\n  allow: [~/venv]\n")
         config = telos.Telos().config
         assert config["sandbox"]["allow"] == ["~/venv"]
         assert config["src"]["branch"] == "develop"
-        assert self.model_for("telos-init") == "opus"
+        assert self.model_for("telos-init") is None
 
 
 class TestSkillEnv(InTempDir):

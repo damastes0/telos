@@ -161,8 +161,8 @@ skills:
   compact: {model: sonnet}
 ```
 
-A skill's model is `skills.<name>.model`, else `agent.model`, else its built-in default
-(idea: haiku, propose/plan/review: opus, add/inprogress/rebase/compact: sonnet), else opus.
+A skill's model is `skills.<name>.model`, else `agent.model`, else none: claude runs
+with its own default model.
 
 If compaction fails the task stays in `{{ board_done_dir }}`, the command exits non-zero
 and `telos done <task>` retries (also after a failed `telos accept`: the merge is

@@ -25,19 +25,6 @@ TEMPLATES = jinja2.Environment(loader=jinja2.FileSystemLoader(TEMPLATES_DIR))
 
 CONFIG_PATH = ".telos.yaml"
 PROJECT_DEFAULT = {"repo": "", "branch": "develop", "mode": "rw"}
-# used when the user's file sets neither `skills.<name>.model` nor `agent.model`
-SKILL_MODEL_DEFAULT = {
-    "idea": "haiku",
-    "propose": "opus",
-    "plan": "opus",
-    "add": "sonnet",
-    "inprogress": "sonnet",
-    "review": "opus",
-    "rebase": "sonnet",
-    "compact": "sonnet",
-}
-AGENT_MODEL_DEFAULT = "opus"
-
 CONFIG_DEFAULT = {
     "agent": {},
     "sandbox": {"allow": []},
@@ -498,15 +485,10 @@ class Telos:
         return self.projects[project]["branch"]
 
     def model(self, skill: str) -> str | None:
-        """Model for `skill`: its `skills.<skill>.model`, else `agent.model`
-        (both from the user's file), else the built-in skill default, else opus."""
+        """Model for `skill`: its `skills.<skill>.model`, else `agent.model`,
+        else None (claude's own default model)."""
         configured = self.config["skills"].get(skill, {}).get("model")
-        return (
-            configured
-            or self.config["agent"].get("model")
-            or SKILL_MODEL_DEFAULT.get(skill)
-            or AGENT_MODEL_DEFAULT
-        )
+        return configured or self.config["agent"].get("model")
 
     def save(self):
         config = {key: value for key, value in self.config.items() if key != "src"}
