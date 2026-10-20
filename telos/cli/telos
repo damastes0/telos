@@ -286,7 +286,12 @@ class Task:
         """`idea`, `proposed` or `revisited`, for a task in propose."""
         if not self.is_proposal:
             return "idea"
-        if any(p.name not in PROPOSAL_FILES for p in Path(self.path).iterdir()):
+        extras = [
+            p
+            for p in Path(self.path).iterdir()
+            if p.name not in PROPOSAL_FILES and not p.name.startswith(".")
+        ]
+        if extras:
             return "revisited"
         return "proposed"
 
