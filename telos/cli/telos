@@ -26,19 +26,10 @@ TEMPLATES = jinja2.Environment(loader=jinja2.FileSystemLoader(TEMPLATES_DIR))
 CONFIG_PATH = ".telos.yaml"
 PROJECT_DEFAULT = {"repo": "", "branch": "develop", "mode": "rw"}
 CONFIG_DEFAULT = {
-    "agent": {"model": "opus"},
+    "agent": {},
     "sandbox": {"allow": []},
     "env": {},
-    "skills": {
-        "idea": {"model": "haiku"},
-        "propose": {"model": "opus"},
-        "plan": {"model": "opus"},
-        "add": {"model": "sonnet"},
-        "inprogress": {"model": "sonnet"},
-        "review": {"model": "opus"},
-        "rebase": {"model": "sonnet"},
-        "compact": {"model": "sonnet"},
-    },
+    "skills": {},
     "archive": {"compact": True, "keep": True},
 }
 
@@ -494,8 +485,9 @@ class Telos:
         return self.projects[project]["branch"]
 
     def model(self, skill: str) -> str | None:
-        """Model configured for `skill`, falling back to the agent model."""
-        configured = self.config.get("skills", {}).get(skill, {}).get("model")
+        """Model for `skill`: its `skills.<skill>.model`, else `agent.model`,
+        else None (claude's own default model)."""
+        configured = self.config["skills"].get(skill, {}).get("model")
         return configured or self.config["agent"].get("model")
 
     def save(self):
@@ -537,7 +529,7 @@ class Telos:
         interactive: bool = True,
     ) -> None:
         """Run skill `name` in claude. Its model is configured under the skill
-        name without the `telos-` prefix, falling back to the agent model."""
+        name without the `telos-` prefix, falling back as in `Telos.model`."""
         prompt = " ".join([f"/{name}", *filter(None, args)])
         cmd = ["claude"]
         if not interactive or not sys.stdin.isatty():
