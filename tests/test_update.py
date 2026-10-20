@@ -24,3 +24,19 @@ class TestUpdate(InTempDir):
         assert not stale.parent.exists()
         assert mine.exists()
         assert Path(telos.SKILLS_DIR, "telos-idea", "SKILL.md").exists()
+
+    def test_update_writes_add_overlap_rule(self):
+        telos.Telos().update()
+        text = Path(telos.SKILLS_DIR, "telos-add", "SKILL.md").read_text()
+        assert "shared file" in text
+        assert "dependencies.md" in text
+        for board in ("todo", "inprogress", "review", "done"):
+            assert f"board/{board}" in text
+        assert "priority" in text and "slug order" in text
+        assert "{{" not in text
+
+    def test_update_writes_add_overlap_spec(self):
+        telos.Telos().update()
+        text = Path("spec", "telos.md").read_text()
+        assert "names a file the new plan touches" in text
+        assert "{{" not in text

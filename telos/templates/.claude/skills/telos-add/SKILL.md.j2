@@ -47,11 +47,28 @@ and write:
    blocks the task. A file generated from `{{ src_dir }}` (e.g. by
    `telos update`) is changed only through its source in the clone, never
    as the generated copy.
-3. If `dependencies.md` exists and lists other tasks, repeat steps 1-2 for
-   each one, writing its own `implementation.md` under
-   `{{ board_backlog_dir }}/<slug>/` in the same way.
-4. Show the implementation plan(s) and get an explicit OK before moving
-   anything.
+3. Stack on tasks that change the same file. List the files named in the new
+   `implementation.md` (the `src/...` paths its steps touch). For every task
+   in `{{ board_todo_dir }}`, `{{ board_inprogress_dir }}`,
+   `{{ board_review_dir }}` and `{{ board_done_dir }}` that has an
+   `implementation.md`, compare the files it names with that list. Any shared
+   file makes the new task depend on that task: append its slug to the new
+   task's `dependencies.md` (one plain slug per line, create the file if
+   missing, no duplicates).
+   - Skip a task already listed in `dependencies.md`.
+   - Never add a dependency that would create a cycle (the other task
+     depends, directly or transitively, on the new task).
+   - Only file-level overlap counts: do not compare hunks, and do not compare
+     `{{ board_backlog_dir }}` or `{{ board_propose_dir }}` tasks.
+4. If `dependencies.md` exists and lists other tasks, repeat steps 1-2 for
+   each one still in `{{ board_backlog_dir }}`, writing its own
+   `implementation.md` under `{{ board_backlog_dir }}/<slug>/` in the same
+   way. The dependencies added by step 3 are already in a later board: they
+   are not planned again, only listed.
+5. Show the implementation plan(s) and get an explicit OK before moving
+   anything. List each dependency added by step 3 with the shared file(s);
+   the user may drop one (remove its line from `dependencies.md`, delete the
+   file if empty) before anything moves.
 
 ## Then move it
 
@@ -88,17 +105,25 @@ single approval at the end:
    task that is a dependency of another backlog task: its dependant's
    subagent plans it, so no two subagents write the same file.
 2. For each remaining task spawn one subagent (Agent tool) that does
-   steps 1-3 of **Steps** above: write `implementation.md` for the task and
-   its dependencies, and never move anything. Spawn them all in parallel,
+   steps 1-4 of **Steps** above (the overlap check of step 3 runs against
+   the boards only, not the batch): write `implementation.md` for the task
+   and its dependencies, and never move anything. Spawn them all in parallel,
    as multiple Agent calls in a single message, never one after another.
    An existing `implementation.md`
    from an earlier run is overwritten, never reused. A subagent that cannot
    write a confident plan reports the task as `failed` and writes no
    `implementation.md`.
-3. After all subagents finish, show every passing plan and ask for ONE
-   approval; the user may reject any plan by name.
-4. Move the approved tasks with `mv` as described in **Then move it**,
-   dependencies before their dependants. Rejected and failed tasks stay in
+3. After all subagents finish, repeat the overlap check of step 3 of
+   **Steps** in this session on every passing plan against the boards and
+   against each other (subagents cannot see each other's plans). Inside the
+   batch the earlier task is the dependency of the later one: lower
+   `priority.md` value first (0 is highest), then slug order. Skip any pair
+   that would create a cycle.
+4. Show every passing plan, with the dependencies added and their shared
+   files, and ask for ONE approval; the user may reject any plan by name or
+   drop an added dependency.
+5. Move the approved tasks with `mv` as described in **Then move it**,
+   dependencies before their dependants, including the ones added in step 3. Rejected and failed tasks stay in
    `{{ board_backlog_dir }}`, and so does every task that depends (directly or
    transitively) on one of them: a todo task may not depend on a backlog task.
 
