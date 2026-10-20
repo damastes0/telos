@@ -1308,7 +1308,9 @@ def cmd_revisit(args):
     sys.exit(f"Task `{slug}` does not exist")
 
 
-def settle_steps(telos: "Telos", project: str = "src") -> list[str]:
+def settle_steps(
+    telos: "Telos", project: str = "src", allow_todo: bool = False
+) -> list[str]:
     """What the user has to do before a project's clone is settled, one hint
     per issue."""
     base = telos.base_branch(project)
@@ -1331,6 +1333,9 @@ def settle_steps(telos: "Telos", project: str = "src") -> list[str]:
     for branch in repo.unmerged_branches(base):
         if merging and merging.name == branch:
             continue
+        # a todo task just waits, `telos-add` stacks the new task on it
+        if allow_todo and telos.board.todo.task(branch):
+            continue
         if telos.board.done.task(branch):
             steps.append(f"branch {branch}: run `telos done {branch}`")
         elif any(board.task(branch) for board in active):
@@ -1349,7 +1354,7 @@ def settle_steps(telos: "Telos", project: str = "src") -> list[str]:
 def cmd_add(args):
     telos = Telos()
 
-    if steps := settle_steps(telos):
+    if steps := settle_steps(telos, allow_todo=True):
         print(
             "cannot add a new task to todo: first make sure all tasks are done, "
             "their branches are merged and the src repository status is clean"
