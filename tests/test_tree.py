@@ -53,6 +53,22 @@ class TestTree(InTempDir):
             "        base  [P1 feature] [done]\n"
         )
 
+    def test_blocked_task_is_marked_everywhere_it_is_listed(self):
+        stuck = make_task("inprogress", "stuck", type="feature", priority=1)
+        (stuck / telos.BLOCKED_FILE).write_text("# Blocked\n")
+        make_task("todo", "waiting", dependencies=["stuck"])
+        make_task("todo", "fine")
+
+        assert tree_output() == (
+            "inprogress\n"
+            "    stuck  [P1 feature] (blocked)\n"
+            "\n"
+            "todo\n"
+            "    fine\n"
+            "    waiting\n"
+            "        stuck  [P1 feature] [inprogress] (blocked)\n"
+        )
+
     def test_empty_line_only_between_printed_boards(self):
         make_task("done", "first")
         make_task("todo", "second")
