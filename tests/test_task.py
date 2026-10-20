@@ -138,6 +138,21 @@ class TestTask(InTempDir):
         git("src", "merge", "-q", "x")
         assert telos.settle_steps(telos.Telos()) == []
 
+    def test_settle_steps_allow_todo(self):
+        make_src()
+        git("src", "checkout", "-q", "-b", "x")
+        Path("src/x.txt").write_text("x\n")
+        git("src", "add", ".")
+        git("src", "commit", "-q", "-m", "x")
+        git("src", "checkout", "-q", "develop")
+        make_task("todo", "x")
+        assert "task is still active" in telos.settle_steps(telos.Telos())[0]
+        assert telos.settle_steps(telos.Telos(), allow_todo=True) == []
+
+        Path("board/inprogress").mkdir(exist_ok=True)
+        shutil.move("board/todo/x", "board/inprogress/x")
+        assert "task is still active" in telos.settle_steps(telos.Telos(), allow_todo=True)[0]
+
     def test_task_src_refresh(self):
         make_src()
         task = telos.Repo("task")
