@@ -510,6 +510,13 @@ class Telos:
         legacy = self.config.pop("src", {})
         projects = self.config.setdefault("project", {})
         projects.setdefault("src", legacy)
+        # the legacy `agent.model` is the claude model
+        legacy_model = self.config["agent"].pop("model", None)
+        if legacy_model and not self.agent_settings("claude").get("model"):
+            self.config["agent"]["claude"] = {
+                **self.agent_settings("claude"),
+                "model": legacy_model,
+            }
         self.projects = Projects(
             self,
             {
@@ -547,15 +554,11 @@ class Telos:
 
     def model(self, skill: str) -> str | None:
         """Model for `skill`: its `skills.<skill>.model`, else the model of its
-        agent (`agent.<name>.model`), else `agent.model`, else None (the
-        agent's own default model)."""
+        agent (`agent.<name>.model`), else None (the agent's own default
+        model)."""
         configured = self.config["skills"].get(skill, {}).get("model")
         agent_model = self.agent_settings(self.agent(skill)).get("model")
-        # the global agent.model is a claude model name: other agents ignore it
-        global_model = None
-        if self.agent(skill) == "claude":
-            global_model = self.config["agent"].get("model")
-        return configured or agent_model or global_model
+        return configured or agent_model
 
     def save(self):
         config = {key: value for key, value in self.config.items() if key != "src"}

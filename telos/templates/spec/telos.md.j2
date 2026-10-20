@@ -158,7 +158,6 @@ archive:
   keep: true      # false: delete the task directory instead of moving it to board/archive
 agent:
   default: claude        # agent for skills without an override; claude when omitted
-  model: opus            # claude only
   claude: {model: opus}
   copilot: {model: sonnet, cli: copilot}   # cli: executable, defaults to the agent name
 skills:
@@ -167,8 +166,7 @@ skills:
 ```
 
 A skill's agent is `skills.<name>.agent`, else `agent.default`, else claude. Its model
-is `skills.<name>.model`, else `agent.<agent>.model`, else `agent.model` (claude only),
-else none: the agent runs with its own default model. Copilot cannot sandbox
+is `skills.<name>.model`, else `agent.<agent>.model`, else none: the agent runs with its own default model. Copilot cannot sandbox
 task runs (inprogress, review, rebase, compact, unblock and idea with text): telos warns
 and runs it in the task directory anyway, so it may write outside it; route those skills
 to claude with `skills.<name>.agent` if that matters. `telos init` detects the

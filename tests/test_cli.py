@@ -119,13 +119,13 @@ class TestRunSkillModel(InTempDir):
         assert self.model_for("telos-init") is None
 
     def test_agent_model_is_default_for_skills_not_listed(self):
-        Path(telos.CONFIG_PATH).write_text("agent:\n  model: haiku\n")
+        Path(telos.CONFIG_PATH).write_text("agent:\n  claude:\n    model: haiku\n")
         assert self.model_for("telos-rebase") == "haiku"
         assert self.model_for("telos-add") == "haiku"
 
     def test_skill_model_beats_agent_model(self):
         Path(telos.CONFIG_PATH).write_text(
-            "agent:\n  model: haiku\nskills:\n  review:\n    model: sonnet\n"
+            "agent:\n  claude:\n    model: haiku\nskills:\n  review:\n    model: sonnet\n"
         )
         assert self.model_for("telos-review") == "sonnet"
         assert self.model_for("telos-add") == "haiku"
@@ -167,10 +167,20 @@ class TestRunSkillModel(InTempDir):
         with self.assertRaises(SystemExit):
             telos.Telos().run_skill("telos-add", interactive=False)
 
-    def test_global_agent_model_is_claude_only(self):
+    def test_agent_model_is_per_agent(self):
+        Path(telos.CONFIG_PATH).write_text(
+            "agent:\n  claude:\n    model: haiku\nskills:\n  add:\n    agent: copilot\n"
+        )
+        assert self.model_for("telos-add") is None
+        assert self.model_for("telos-idea") == "haiku"
+
+    def test_legacy_agent_model_becomes_claude_model(self):
         Path(telos.CONFIG_PATH).write_text(
             "agent:\n  model: haiku\nskills:\n  add:\n    agent: copilot\n"
         )
+        config = telos.Telos().config
+        assert config["agent"]["claude"]["model"] == "haiku"
+        assert "model" not in config["agent"]
         assert self.model_for("telos-add") is None
         assert self.model_for("telos-idea") == "haiku"
 
