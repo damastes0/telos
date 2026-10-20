@@ -444,6 +444,51 @@ class UniqueKeyLoader(yaml.SafeLoader):
         return super().construct_mapping(node, deep)
 
 
+def claude_cmd(prompt, model, headless, sandbox, root) -> list[str]:
+    cmd = ["claude"]
+    if headless:
+        cmd += ["-p"]
+    cmd += [prompt]
+    if model:
+        cmd += ["--model", model]
+    if sandbox:
+        settings, allowed_dirs = sandbox
+        # cwd is a task dir: skills and spec files name paths from the root
+        note = (
+            f"Project root: {root}. Paths in skills and spec files "
+            "(board/..., spec/...) are relative to it, not to your cwd."
+        )
+        cmd += ["--settings", json.dumps(settings), "--add-dir", root]
+        cmd += ["--append-system-prompt", note]
+        # absolute (`//path`): relative rules follow the agent's cwd, so
+        # they stop matching once it cds into a task's src clone
+        rules = [f"Edit(/{os.path.abspath(d)}/**)" for d in allowed_dirs]
+        cmd += ["--allowedTools", ",".join(rules)]
+    return cmd
+
+
+def copilot_cmd(prompt, model, headless, sandbox, root) -> list[str]:
+    cmd = ["copilot", "-p" if headless else "-i", prompt, "--add-dir", root]
+    if sandbox:
+        print(
+            "warning: copilot cannot sandbox a task run; it may write anywhere",
+            file=sys.stderr,
+        )
+        # run_skill starts it in the task dir; also grant the other allowed dirs
+        for allowed in sandbox[1]:
+            cmd += ["--add-dir", os.path.abspath(allowed)]
+        # a task run is unattended: without this it stops at each tool prompt
+        cmd += ["--allow-all-tools"]
+    if model:
+        cmd += ["--model", model]
+    return cmd
+
+
+# agent name -> builder of its argv (prompt, model, headless, sandbox, root);
+# adding an agent is one entry here, init detects the CLIs from these keys
+AGENTS = {"claude": claude_cmd, "copilot": copilot_cmd}
+
+
 class Telos:
     def __init__(self):
         path = Path(CONFIG_PATH)
@@ -465,6 +510,13 @@ class Telos:
         legacy = self.config.pop("src", {})
         projects = self.config.setdefault("project", {})
         projects.setdefault("src", legacy)
+        # the legacy `agent.model` is the claude model
+        legacy_model = self.config["agent"].pop("model", None)
+        if legacy_model and not self.agent_settings("claude").get("model"):
+            self.config["agent"]["claude"] = {
+                **self.agent_settings("claude"),
+                "model": legacy_model,
+            }
         self.projects = Projects(
             self,
             {
@@ -489,14 +541,31 @@ class Telos:
     def base_branch(self, project: str) -> str:
         return self.projects[project]["branch"]
 
+    def agent(self, skill: str) -> str:
+        """Agent for `skill`: its `skills.<skill>.agent`, else `agent.default`,
+        else claude."""
+        configured = self.config["skills"].get(skill, {}).get("agent")
+        return configured or self.config["agent"].get("default") or "claude"
+
+    def agent_settings(self, agent: str) -> dict:
+        """The `agent.<name>` stanza, empty when absent or not a mapping."""
+        settings = self.config["agent"].get(agent)
+        return settings if isinstance(settings, dict) else {}
+
     def model(self, skill: str) -> str | None:
-        """Model for `skill`: its `skills.<skill>.model`, else `agent.model`,
-        else None (claude's own default model)."""
+        """Model for `skill`: its `skills.<skill>.model`, else the model of its
+        agent (`agent.<name>.model`), else None (the agent's own default
+        model)."""
         configured = self.config["skills"].get(skill, {}).get("model")
-        return configured or self.config["agent"].get("model")
+        agent_model = self.agent_settings(self.agent(skill)).get("model")
+        return configured or agent_model
 
     def save(self):
         config = {key: value for key, value in self.config.items() if key != "src"}
+        # agent stanzas with no fields would only add noise to the YAML
+        config["agent"] = {
+            key: value for key, value in config["agent"].items() if value != {}
+        }
         config["project"] = dict(self.projects)
         Path(CONFIG_PATH).write_text(yaml.safe_dump(config, indent=2))
 
@@ -533,33 +602,25 @@ class Telos:
         allowed_dirs: list[str] = None,
         interactive: bool = True,
     ) -> None:
-        """Run skill `name` in claude. Its model is configured under the skill
-        name without the `telos-` prefix, falling back as in `Telos.model`."""
+        """Run skill `name` in its agent. The agent and model are configured under
+        the skill name without the `telos-` prefix, falling back as in
+        `Telos.agent` and `Telos.model`."""
         prompt = " ".join([f"/{name}", *filter(None, args)])
-        cmd = ["claude"]
-        if not interactive or not sys.stdin.isatty():
-            cmd += ["-p"]
-        cmd += [prompt]
-        model = self.model(name.removeprefix("telos-"))
-        if model:
-            cmd += ["--model", model]
+        skill = name.removeprefix("telos-")
+        agent = self.agent(skill)
+        if agent not in AGENTS:
+            sys.exit(f"Unknown agent '{agent}' for {name}; known: {', '.join(AGENTS)}")
         # task runs (allowed_dirs) get a sandbox limiting writes only;
-        # interactive runs get no --settings, hence no sandbox
-        cwd = None
+        # interactive runs get no sandbox
+        cwd = sandbox = None
         if allowed_dirs:
             cwd, settings = task_sandbox(allowed_dirs, self.sandbox_allow())
-            root = os.getcwd()
-            # cwd is a task dir: skills and spec files name paths from the root
-            note = (
-                f"Project root: {root}. Paths in skills and spec files "
-                "(board/..., spec/...) are relative to it, not to your cwd."
-            )
-            cmd += ["--settings", json.dumps(settings), "--add-dir", root]
-            cmd += ["--append-system-prompt", note]
-            # absolute (`//path`): relative rules follow the agent's cwd, so
-            # they stop matching once it cds into a task's src clone
-            rules = [f"Edit(/{os.path.abspath(d)}/**)" for d in allowed_dirs]
-            cmd += ["--allowedTools", ",".join(rules)]
+            sandbox = (settings, allowed_dirs)
+        headless = not interactive or not sys.stdin.isatty()
+        cmd = AGENTS[agent](prompt, self.model(skill), headless, sandbox, os.getcwd())
+        cli = self.agent_settings(agent).get("cli")
+        if cli:
+            cmd[0] = cli
         subprocess.run(cmd, check=True, env=self.skill_env(), cwd=cwd)
 
     def sandbox_allow(self) -> list[str]:
@@ -784,6 +845,32 @@ def print_dependency_tree(
             print_tree(board_name, task_name, board_name, "    ")
 
 
+def detect_agents() -> list[str]:
+    """Registered agent CLIs found on PATH."""
+    return [agent for agent in AGENTS if shutil.which(agent)]
+
+
+def choose_agents(detected: list[str]) -> tuple[list[str], str | None]:
+    """The agents to configure and the default one; asks when several are found."""
+    if len(detected) < 2:
+        return detected, (detected[0] if detected else None)
+    names = ", ".join(detected)
+    answer = input(f"Agents to add ({names}) [all]: ").replace(",", " ").split()
+    chosen = [agent for agent in detected if agent in answer] or detected
+    default = chosen[0]
+    if len(chosen) > 1:
+        reply = input(f"Default agent ({', '.join(chosen)}) [{default}]: ").strip()
+        default = reply if reply in chosen else default
+    return chosen, default
+
+
+def add_agents(telos: "Telos", agents: list[str]) -> None:
+    """Give each agent an `agent.<name>` stanza (naming its CLI) unless it has one."""
+    for agent in agents:
+        if not telos.config["agent"].get(agent):
+            telos.config["agent"][agent] = {"cli": agent}
+
+
 def cmd_init(args):
     telos = Telos()
     telos.projects["src"].update(repo=args.repo, branch=args.branch)
@@ -791,6 +878,10 @@ def cmd_init(args):
         subprocess.run(
             ["git", "clone", "-b", args.branch, args.repo, SRC_DIR], check=True
         )
+    chosen, default = choose_agents(detect_agents())
+    if default:
+        telos.config["agent"]["default"] = default
+        add_agents(telos, chosen)
     telos.update()
     telos.save()
 
@@ -849,7 +940,14 @@ def split_features(telos: "Telos") -> None:
 
 
 def cmd_update(args):
-    return Telos().update()
+    telos = Telos()
+    detected = detect_agents()
+    # agents installed since init are added; an existing default is kept
+    add_agents(telos, detected)
+    if detected and not telos.config["agent"].get("default"):
+        telos.config["agent"]["default"] = detected[0]
+    telos.save()
+    return telos.update()
 
 
 def cmd_idea(args):
