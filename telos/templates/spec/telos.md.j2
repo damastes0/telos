@@ -156,9 +156,13 @@ Configured in `.telos.yaml`:
 archive:
   compact: true   # false: archive without compacting
   keep: true      # false: delete the task directory instead of moving it to board/archive
+agent: {model: opus}
 skills:
   compact: {model: sonnet}
 ```
+
+A skill's model is `skills.<name>.model`, else `agent.model`, else its built-in default
+(idea: haiku, propose/plan/review: opus, add/inprogress/rebase/compact: sonnet), else opus.
 
 If compaction fails the task stays in `{{ board_done_dir }}`, the command exits non-zero
 and `telos done <task>` retries (also after a failed `telos accept`: the merge is

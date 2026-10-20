@@ -121,6 +121,23 @@ class TestRunSkillModel(InTempDir):
         assert self.model_for("telos-review") == "opus"
         assert self.model_for("telos-init") == "opus"  # agent default
 
+    def test_agent_model_is_default_for_skills_not_listed(self):
+        Path(telos.CONFIG_PATH).write_text("agent:\n  model: haiku\n")
+        assert self.model_for("telos-rebase") == "haiku"
+        assert self.model_for("telos-add") == "haiku"
+
+    def test_skill_model_beats_agent_model(self):
+        Path(telos.CONFIG_PATH).write_text(
+            "agent:\n  model: haiku\nskills:\n  review:\n    model: sonnet\n"
+        )
+        assert self.model_for("telos-review") == "sonnet"
+        assert self.model_for("telos-add") == "haiku"
+
+    def test_skill_model_alone_keeps_other_defaults(self):
+        Path(telos.CONFIG_PATH).write_text("skills:\n  add:\n    model: opus\n")
+        assert self.model_for("telos-add") == "opus"
+        assert self.model_for("telos-idea") == "haiku"
+
     def test_partial_config_falls_back_to_defaults(self):
         Path(telos.CONFIG_PATH).write_text("sandbox:\n  allow: [~/venv]\n")
         config = telos.Telos().config
