@@ -100,6 +100,7 @@ If task is from:
 - review phase - review is done and if there are some issues or feedback, the `{{ board_review_dir }}/<slug>/review.md` is created, 
   and task is sent back to the inprogress stage to `{{ board_inprogress_dir }}/<slug>/`, if there are no issues or feedback
   task is moved to the done stage to `{{ board_done_dir }}/<slug>/` (name unchanged, so dependencies keep resolving).
+  Before a task is left in done, telos test-merges its branch (`git merge-tree`, no working tree change) against the branch of every other done task not yet merged into the base; on a conflict the task gets those tasks added to its `dependencies.md`, a note naming them and the conflicting files is appended to `reject.md`, and it goes to `{{ board_todo_dir }}` instead of done, then waits like any task with unmerged dependencies. Conflicts with the base branch are not checked (review already rebases).
 - inprogress phase and review.md exists - task applies the feedback from the review and when completed renames review.md to the next free review_<n>.md (review_0.md, review_1.md, ...) and sends task to `{{ board_review_dir }}/<slug>/`.
 - inprogress phase - if all implementation steps are completed successfully, the task is moved to the review stage to `{{ board_review_dir }}/<slug>/`.
 - todo phase - task is selected for execution and moved to the inprogress stage to `{{ board_inprogress_dir }}/<slug>/`.

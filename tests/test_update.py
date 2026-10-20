@@ -40,3 +40,9 @@ class TestUpdate(InTempDir):
         text = Path("spec", "telos.md").read_text()
         assert "names a file the new plan touches" in text
         assert "{{" not in text
+
+    def test_update_writes_done_conflict_spec(self):
+        telos.Telos().update()
+        text = Path("spec", "telos.md").read_text()
+        assert "test-merges" in text
+        assert "{{" not in text

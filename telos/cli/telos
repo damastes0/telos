@@ -328,6 +328,15 @@ class Task:
             path.unlink()
         del self.dependencies
 
+    def add_dependencies(self, names: list[str]) -> None:
+        """Append the names not yet listed to dependencies.md."""
+        missing = [n for n in names if n not in self.dependencies]
+        if not missing:
+            return
+        with open(os.path.join(self.path, DEPENDENCIES_FILE), "a") as f:
+            f.write("".join(f"{n}\n" for n in missing))
+        del self.dependencies
+
     @cached_property
     def src(self) -> "Repo":
         return Repo(os.path.join(self.path, SRC_DIR))
@@ -1487,6 +1496,42 @@ def start_branch(telos: "Telos", task: Task) -> str | None:
     return telos.base_branch(task.project)
 
 
+def conflicting_done_tasks(telos: "Telos", task: Task) -> dict[str, list[str]]:
+    """Done tasks whose unmerged branch conflicts with the task's branch,
+    mapped to the conflicted files. Test-merges only: no working tree change."""
+    repo = telos.repo(task.project)
+    if not (repo.exists() and repo.has_branch(task.name)):
+        return {}
+
+    conflicts = {}
+    for name in sorted(repo.unmerged_branches(telos.base_branch(task.project))):
+        other = telos.board.done.task(name)
+        if (
+            not other
+            or other.project != task.project
+            or name == task.name
+            or name in task.dependencies
+            or task.name in other.dependencies
+        ):
+            continue
+        result = repo.git(
+            "merge-tree",
+            "--write-tree",
+            "--name-only",
+            "--no-messages",
+            task.name,
+            name,
+        )
+        if result.returncode == 1:
+            # line 0 is the tree id
+            conflicts[name] = sorted(result.stdout.splitlines()[1:])
+        elif result.returncode:
+            raise subprocess.CalledProcessError(
+                result.returncode, result.args, result.stdout, result.stderr
+            )
+    return conflicts
+
+
 def say(kind: str, text: str) -> None:
     """Print a telos status line, colored by `kind` on a terminal. Flushed:
     the agent writes to the same terminal from a subprocess."""
@@ -1648,6 +1693,18 @@ def run_task(
         return False
     if board.name == telos.board.done.name:
         task.src_land()
+        conflicts = conflicting_done_tasks(telos, task)
+        if conflicts:
+            task.add_dependencies(list(conflicts))
+            lines = [
+                "Merge conflict with done task(s) not yet merged into "
+                f"{telos.base_branch(task.project)}; this task now depends on "
+                "them. Rebase onto their work and resolve the conflicts:"
+            ]
+            lines += [f"- {n}: {', '.join(files)}" for n, files in conflicts.items()]
+            send_back_to_todo(task, "\n".join(lines))
+            say("back", f"{task.name} conflicts with done {', '.join(conflicts)}")
+            return False
     return True
 
 
