@@ -861,6 +861,13 @@ def choose_agents(detected: list[str]) -> tuple[list[str], str | None]:
     return chosen, default
 
 
+def add_agents(telos: "Telos", agents: list[str]) -> None:
+    """Give each agent an `agent.<name>` stanza (naming its CLI) unless it has one."""
+    for agent in agents:
+        if not telos.config["agent"].get(agent):
+            telos.config["agent"][agent] = {"cli": agent}
+
+
 def cmd_init(args):
     telos = Telos()
     telos.projects["src"].update(repo=args.repo, branch=args.branch)
@@ -871,8 +878,7 @@ def cmd_init(args):
     chosen, default = choose_agents(detect_agents())
     if default:
         telos.config["agent"]["default"] = default
-        for agent in chosen:
-            telos.config["agent"].setdefault(agent, {})
+        add_agents(telos, chosen)
     telos.update()
     telos.save()
 
@@ -931,7 +937,14 @@ def split_features(telos: "Telos") -> None:
 
 
 def cmd_update(args):
-    return Telos().update()
+    telos = Telos()
+    detected = detect_agents()
+    # agents installed since init are added; an existing default is kept
+    add_agents(telos, detected)
+    if detected and not telos.config["agent"].get("default"):
+        telos.config["agent"]["default"] = detected[0]
+    telos.save()
+    return telos.update()
 
 
 def cmd_idea(args):

@@ -104,7 +104,7 @@ single approval at the end:
 1. List `{{ board_backlog_dir }}` and read every `dependencies.md`. Drop each
    task that is a dependency of another backlog task: its dependant's
    subagent plans it, so no two subagents write the same file.
-2. For each remaining task spawn one subagent (Agent tool) that does
+2. For each remaining task spawn one subagent that does
    steps 1-4 of **Steps** above (the overlap check of step 3 runs against
    the boards only, not the batch): write `implementation.md` for the task
    and its dependencies, and never move anything. Spawn them all in parallel,

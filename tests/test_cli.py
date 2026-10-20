@@ -195,6 +195,22 @@ class TestRunSkillModel(InTempDir):
         config = telos.Telos().config
         assert config["agent"]["default"] == "copilot"
         assert not config["skills"]
+        saved = yaml.safe_load(Path(".telos.yaml").read_text())["agent"]
+        assert saved["claude"]["cli"] == "claude"
+        assert saved["copilot"]["cli"] == "copilot"
+
+    def test_update_adds_detected_agents_and_keeps_default(self):
+        both = ["claude", "copilot"]
+        with mock.patch.object(telos, "detect_agents", return_value=both):
+            telos.cmd_update(SimpleNamespace())
+            assert telos.Telos().config["agent"]["default"] == "claude"
+            config = yaml.safe_load(Path(".telos.yaml").read_text())
+            assert config["agent"]["claude"]["cli"] == "claude"
+            assert config["agent"]["copilot"]["cli"] == "copilot"
+            config["agent"]["default"] = "copilot"
+            Path(".telos.yaml").write_text(yaml.safe_dump(config))
+            telos.cmd_update(SimpleNamespace())
+        assert telos.Telos().config["agent"]["default"] == "copilot"
 
     def test_detect_agents_uses_registry_and_path(self):
         found = lambda cli: "/bin/copilot" if cli == "copilot" else None
