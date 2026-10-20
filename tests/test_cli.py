@@ -305,6 +305,10 @@ class TestPropose(InTempDir):
         assert telos.Task(str(task)).proposal_state == "revisited"
         (task / "subtasks").rmdir()
         assert telos.Task(str(task)).proposal_state == "proposed"
+        (task / ".claude" / ".cc-writes").mkdir(parents=True)
+        assert telos.Task(str(task)).proposal_state == "proposed"
+        (task / "implementation.md").write_text("x")
+        assert telos.Task(str(task)).proposal_state == "revisited"
 
 
 class TestIdeaLs(InTempDir):
