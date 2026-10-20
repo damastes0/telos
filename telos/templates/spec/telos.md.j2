@@ -156,13 +156,21 @@ Configured in `.telos.yaml`:
 archive:
   compact: true   # false: archive without compacting
   keep: true      # false: delete the task directory instead of moving it to board/archive
-agent: {model: opus}
+agent:
+  default: claude        # agent for skills without an override; claude when omitted
+  model: opus            # claude only
+  claude: {model: opus}
+  copilot: {model: sonnet, cli: copilot}   # cli: executable, defaults to the agent name
 skills:
   compact: {model: sonnet}
+  add: {agent: copilot}
 ```
 
-A skill's model is `skills.<name>.model`, else `agent.model`, else none: claude runs
-with its own default model.
+A skill's agent is `skills.<name>.agent`, else `agent.default`, else claude. Its model
+is `skills.<name>.model`, else `agent.<agent>.model`, else `agent.model` (claude only),
+else none: the agent runs with its own default model. Copilot refuses sandboxed task
+runs (inprogress, review, rebase, compact, unblock and idea with text); route those skills to claude. `telos init` detects the
+agent CLIs on PATH and asks which to add and which is the default.
 
 If compaction fails the task stays in `{{ board_done_dir }}`, the command exits non-zero
 and `telos done <task>` retries (also after a failed `telos accept`: the merge is

@@ -130,6 +130,82 @@ class TestRunSkillModel(InTempDir):
         assert self.model_for("telos-review") == "sonnet"
         assert self.model_for("telos-add") == "haiku"
 
+    def test_skill_agent_beats_default_agent(self):
+        Path(telos.CONFIG_PATH).write_text(
+            "agent:\n  default: claude\n  copilot:\n    model: sonnet\n"
+            "skills:\n  add:\n    agent: copilot\n"
+        )
+        with mock.patch.object(telos.subprocess, "run") as run:
+            telos.Telos().run_skill("telos-add", interactive=False)
+            assert run.call_args.args[0][0] == "copilot"
+            telos.Telos().run_skill("telos-idea", interactive=False)
+            assert run.call_args.args[0][0] == "claude"
+        assert self.model_for("telos-add") == "sonnet"
+
+    def test_copilot_argv_has_no_claude_only_flags(self):
+        Path(telos.CONFIG_PATH).write_text("agent:\n  default: copilot\n")
+        with mock.patch.object(telos.subprocess, "run") as run:
+            telos.Telos().run_skill("telos-add", interactive=False)
+        cmd = run.call_args.args[0]
+        assert cmd[:2] == ["copilot", "-p"]
+        for flag in ("--settings", "--append-system-prompt", "--allowedTools"):
+            assert flag not in cmd
+
+    def test_copilot_refuses_sandboxed_task_run(self):
+        Path(telos.CONFIG_PATH).write_text("agent:\n  default: copilot\n")
+        os.makedirs("task")
+        with mock.patch.object(telos.subprocess, "run") as run:
+            with self.assertRaises(SystemExit):
+                telos.Telos().run_skill("telos-add", allowed_dirs=["task"], interactive=False)
+        run.assert_not_called()
+
+    def test_unknown_agent_exits(self):
+        Path(telos.CONFIG_PATH).write_text("agent:\n  default: nope\n")
+        with self.assertRaises(SystemExit):
+            telos.Telos().run_skill("telos-add", interactive=False)
+
+    def test_global_agent_model_is_claude_only(self):
+        Path(telos.CONFIG_PATH).write_text(
+            "agent:\n  model: haiku\nskills:\n  add:\n    agent: copilot\n"
+        )
+        assert self.model_for("telos-add") is None
+        assert self.model_for("telos-idea") == "haiku"
+
+    def test_choose_agents_branches(self):
+        assert telos.choose_agents([]) == ([], None)
+        assert telos.choose_agents(["claude"]) == (["claude"], "claude")
+        both = ["claude", "copilot"]
+        with mock.patch("builtins.input", side_effect=["copilot", ""]):
+            assert telos.choose_agents(both) == (["copilot"], "copilot")
+        with mock.patch("builtins.input", side_effect=["", "copilot"]):
+            assert telos.choose_agents(both) == (both, "copilot")
+        with mock.patch("builtins.input", side_effect=["", "bogus"]):
+            assert telos.choose_agents(both) == (both, "claude")
+
+    def test_init_routes_sandboxed_skills_to_claude(self):
+        args = SimpleNamespace(repo=None, branch="main")
+        both = ["claude", "copilot"]
+        with mock.patch.object(telos, "detect_agents", return_value=both), \
+                mock.patch("builtins.input", side_effect=["", "copilot"]), \
+                mock.patch.object(telos.Telos, "run_skill"):
+            telos.cmd_init(args)
+        config = telos.Telos().config
+        assert config["agent"]["default"] == "copilot"
+        for skill in telos.SANDBOXED_SKILLS:
+            assert config["skills"][skill]["agent"] == "claude"
+
+    def test_detect_agents_uses_registry_and_path(self):
+        found = lambda cli: "/bin/copilot" if cli == "copilot" else None
+        with mock.patch.object(telos.shutil, "which", found):
+            assert telos.detect_agents() == ["copilot"]
+
+    def test_empty_agent_stanzas_are_not_saved(self):
+        t = telos.Telos()
+        t.config["agent"].update(default="claude", claude={}, copilot={"model": "x"})
+        t.save()
+        agent = telos.Telos().config["agent"]
+        assert "claude" not in agent and agent["copilot"] == {"model": "x"}
+
     def test_skill_model_alone_leaves_other_skills_unset(self):
         Path(telos.CONFIG_PATH).write_text("skills:\n  add:\n    model: opus\n")
         assert self.model_for("telos-add") == "opus"
