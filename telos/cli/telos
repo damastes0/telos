@@ -452,7 +452,7 @@ def claude_cmd(prompt, model, headless, sandbox, root) -> list[str]:
     if model:
         cmd += ["--model", model]
     if sandbox:
-        settings, allowed_dirs = sandbox
+        settings, allowed_dirs, _ = sandbox
         # cwd is a task dir: skills and spec files name paths from the root
         note = (
             f"Project root: {root}. Paths in skills and spec files "
@@ -470,12 +470,18 @@ def claude_cmd(prompt, model, headless, sandbox, root) -> list[str]:
 def copilot_cmd(prompt, model, headless, sandbox, root) -> list[str]:
     cmd = ["copilot", "-p" if headless else "-i", prompt, "--add-dir", root]
     if sandbox:
-        print(
-            "warning: copilot cannot sandbox a task run; it may write anywhere",
-            file=sys.stderr,
-        )
-        # run_skill starts it in the task dir; also grant the other allowed dirs
-        for allowed in sandbox[1]:
+        settings, allowed_dirs, extra_allow = sandbox
+        # --sandbox: writes only in cwd (the task dir), everything else read-only
+        cmd += ["--sandbox"]
+        # copilot's sandbox keeps the extra dirs read-only, unlike claude
+        extra = allowed_dirs[1:] + extra_allow
+        if extra:
+            print(
+                "warning: copilot's sandbox only allows writes to the task dir; "
+                f"{', '.join(extra)} stay read-only (unlike claude)",
+                file=sys.stderr,
+            )
+        for allowed in allowed_dirs:
             cmd += ["--add-dir", os.path.abspath(allowed)]
         # a task run is unattended: without this it stops at each tool prompt
         cmd += ["--allow-all-tools"]
@@ -614,8 +620,9 @@ class Telos:
         # interactive runs get no sandbox
         cwd = sandbox = None
         if allowed_dirs:
-            cwd, settings = task_sandbox(allowed_dirs, self.sandbox_allow())
-            sandbox = (settings, allowed_dirs)
+            extra_allow = self.sandbox_allow()
+            cwd, settings, dirs = task_sandbox(allowed_dirs, extra_allow)
+            sandbox = (settings, dirs, extra_allow)
         headless = not interactive or not sys.stdin.isatty()
         cmd = AGENTS[agent](prompt, self.model(skill), headless, sandbox, os.getcwd())
         cli = self.agent_settings(agent).get("cli")
@@ -644,11 +651,14 @@ class Telos:
         return env
 
 
-def task_sandbox(allowed_dirs: list[str], extra_allow: list[str]) -> tuple[str, dict]:
-    """(cwd, claude settings) for a task run: network open, any command, reads
-    anywhere, writes only in `allowed_dirs` plus `extra_allow`.
+def task_sandbox(
+    allowed_dirs: list[str], extra_allow: list[str]
+) -> tuple[str, dict, list[str]]:
+    """(cwd, claude settings, resolved dirs) for a task run: network open, any
+    command, reads anywhere, writes only in `allowed_dirs` plus `extra_allow`.
 
-    - sandbox allowWrite does not accept globs, so they are resolved here;
+    - sandbox allowWrite does not accept globs, so they are resolved here, and
+      the resolved dirs are returned for the agent argv too;
     The sandbox always allows writing to cwd, so cwd is the first dir."""
     dirs = []
     for pattern in allowed_dirs:
@@ -667,7 +677,7 @@ def task_sandbox(allowed_dirs: list[str], extra_allow: list[str]) -> tuple[str, 
             "filesystem": {"allowWrite": dirs[1:] + extra},
         }
     }
-    return dirs[0], settings
+    return dirs[0], settings, dirs
 
 
 def dependencies_tree(*boards: Board) -> dict[str, dict[str, dict[str, str]]]:

@@ -151,16 +151,47 @@ class TestRunSkillModel(InTempDir):
         for flag in ("--settings", "--append-system-prompt", "--allowedTools"):
             assert flag not in cmd
 
-    def test_copilot_warns_but_runs_sandboxed_task_in_task_dir(self):
+    def test_copilot_sandboxes_task_run_in_task_dir(self):
         Path(telos.CONFIG_PATH).write_text("agent:\n  default: copilot\n")
         os.makedirs("task")
-        with mock.patch.object(telos.subprocess, "run") as run:
+        err = io.StringIO()
+        with mock.patch.object(telos.subprocess, "run") as run, \
+                contextlib.redirect_stderr(err):
             telos.Telos().run_skill("telos-add", allowed_dirs=["task"], interactive=False)
         cmd = run.call_args.args[0]
         assert cmd[0] == "copilot" and os.path.abspath("task") in cmd
+        assert "--sandbox" in cmd and "--allow-all-tools" in cmd
         assert run.call_args.kwargs["cwd"] == os.path.abspath("task")
+        assert err.getvalue() == ""
         for flag in ("--settings", "--append-system-prompt", "--allowedTools"):
             assert flag not in cmd
+
+    def test_copilot_add_dirs_are_resolved_and_warn_read_only(self):
+        Path(telos.CONFIG_PATH).write_text("agent:\n  default: copilot\n")
+        for name in ("board/review/t", "board/todo/t"):
+            Path(name).mkdir(parents=True)
+        err = io.StringIO()
+        with mock.patch.object(telos.subprocess, "run") as run, \
+                contextlib.redirect_stderr(err):
+            telos.Telos().run_skill(
+                "telos-add", allowed_dirs=["board/*/t"], interactive=False
+            )
+        cmd = run.call_args.args[0]
+        add_dirs = [cmd[i + 1] for i, arg in enumerate(cmd) if arg == "--add-dir"]
+        assert f"{os.getcwd()}/board/todo/t" in add_dirs
+        assert all(os.path.isabs(d) and "*" not in d for d in add_dirs)
+        assert "stay read-only (unlike claude)" in err.getvalue()
+
+    def test_copilot_warns_when_sandbox_allow_is_set(self):
+        Path(telos.CONFIG_PATH).write_text(
+            "agent:\n  default: copilot\nsandbox:\n  allow: [/venv]\n"
+        )
+        os.makedirs("task")
+        err = io.StringIO()
+        with mock.patch.object(telos.subprocess, "run"), \
+                contextlib.redirect_stderr(err):
+            telos.Telos().run_skill("telos-add", allowed_dirs=["task"], interactive=False)
+        assert "/venv stay read-only" in err.getvalue()
 
     def test_unknown_agent_exits(self):
         Path(telos.CONFIG_PATH).write_text("agent:\n  default: nope\n")
@@ -291,6 +322,19 @@ class TestRunSkillSandbox(InTempDir):
         }
         assert cmd[cmd.index("--add-dir") + 1] == root
         assert f"Project root: {root}." in cmd[cmd.index("--append-system-prompt") + 1]
+
+    def test_claude_edit_rules_use_resolved_dirs(self):
+        for name in ("board/review/t", "board/todo/t"):
+            Path(name).mkdir(parents=True)
+
+        cmd = self.run_call(allowed_dirs=["board/*/t"]).args[0]
+
+        root = os.getcwd()
+        rules = cmd[cmd.index("--allowedTools") + 1].split(",")
+        assert rules == [
+            f"Edit(/{root}/board/review/t/**)",
+            f"Edit(/{root}/board/todo/t/**)",
+        ]
 
     def test_missing_allowed_dir_exits(self):
         with self.assertRaises(SystemExit):
