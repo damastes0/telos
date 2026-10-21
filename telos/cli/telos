@@ -1488,6 +1488,15 @@ def cmd_add(args):
 
     text = " ".join(args.slug or [])
     if text and not telos.board.backlog.task(text):
+        stem = text.lower().removesuffix("s")
+        near = [
+            task.name
+            for task in telos.board.backlog.tasks()
+            if task.name.lower().removesuffix("s") == stem
+        ]
+        if len(near) == 1:
+            print(f'no backlog task "{text}"; did you mean "telos add {near[0]}"?')
+            return 1
         return add_from_description(telos, text)
     if text:
         return run_add(text)

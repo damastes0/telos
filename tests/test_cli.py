@@ -694,6 +694,27 @@ class TestAdd(InTempDir):
         assert self.todo(self.recorder(calls), words=["a"]) == 0
         assert calls == [("telos-add", "a")]
 
+    def test_near_miss_suggests_backlog_task(self):
+        Path("board/backlog/caches").mkdir(parents=True)
+        calls, out = [], io.StringIO()
+        with mock.patch.object(telos, "settle_steps", return_value=[]), \
+            mock.patch.object(telos.Telos, "run_skill", self.recorder(calls)), \
+            contextlib.redirect_stdout(out):
+            code = telos.cmd_add(SimpleNamespace(slug=["cache"]))
+        assert code == 1
+        assert calls == []
+        assert 'did you mean "telos add caches"?' in out.getvalue()
+
+    def test_ambiguous_near_miss_falls_through(self):
+        Path("board/backlog/caches").mkdir(parents=True)
+        Path("board/backlog/cache").mkdir(parents=True)
+        calls = []
+        with mock.patch.object(telos, "settle_steps", return_value=[]), \
+            mock.patch.object(telos.Telos, "run_skill", self.recorder(calls)), \
+            contextlib.redirect_stdout(io.StringIO()):
+            telos.cmd_add(SimpleNamespace(slug=["CACHE"]))
+        assert [c[0] for c in calls] == ["telos-propose"]
+
 
 class TestDrop(InTempDir):
     def setUp(self):
