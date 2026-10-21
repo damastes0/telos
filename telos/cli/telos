@@ -792,8 +792,8 @@ def task_details(task: Task) -> str:
 
 
 def menu_label(task: Task) -> str:
-    """Readable pick-menu entry: `dict cli  [P1 feature]`; absent parts are left out."""
-    name = task.name.replace("_", " ")
+    """Readable pick-menu entry: `dict_cli  [P1 feature]`; absent parts are left out."""
+    name = task.name
     details = task_details(task)
     return f"{name}  [{details}]" if details else name
 

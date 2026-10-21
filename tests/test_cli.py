@@ -47,8 +47,8 @@ class TestMenu(InTempDir):
 
         labels = {task.name: telos.menu_label(task) for task in tasks}
         assert labels["zeta"] == "zeta"
-        assert labels["typed_only"] == "typed only  [bug]"
-        assert labels["bug_fix"] == "bug fix  [P1 bug]"
+        assert labels["typed_only"] == "typed_only  [bug]"
+        assert labels["bug_fix"] == "bug_fix  [P1 bug]"
 
 
 class TestCli(unittest.TestCase):
