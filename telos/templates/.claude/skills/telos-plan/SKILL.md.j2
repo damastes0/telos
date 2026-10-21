@@ -24,9 +24,16 @@ and print `next: telos propose <slug>  (or /telos-propose <slug> in chat)`)
 1. Read `description.md` and anything relevant in `{{ src_dir }}`. Never ask
    something it already answers. If the task dir holds files beyond `idea.md`,
    `description.md`, `type.md` and `plan.md`, the task was revisited and not re-proposed:
-   say so, list those files and ask whether to plan anyway (otherwise suggest
-   `telos propose <slug>`; on no, stop without writing anything). On yes, read
-   all of them as input for the plan. Always read an existing `plan.md` too.
+   say so, list those files and present this dialog:
+
+   ```
+   ❓ **This task was revisited but not re-proposed. Plan it anyway?**
+
+   - **A) No, re-propose it first** ➡️ *recommended*
+   - **B) Yes, plan anyway with these files as input**
+   ```
+
+   On A or no answer, stop without writing anything. On B, read all of them as input for the plan. Always read an existing `plan.md` too.
 2. Decide if the task is one unit of work or several. Split only when pieces
    can be built, reviewed, or shipped independently — not for the sake of
    splitting.
@@ -123,9 +130,17 @@ Once every subtask directory (with its `origin/` for a split plan) is written, r
 `rm -r {{ board_propose_dir }}/<slug>/` — nothing may remain in
 `{{ board_propose_dir }}` for this task.
 
-Show the written subtasks (slugs, priorities, dependencies) and ask one
-question: "Any adjustments?". An adjustment is applied by editing the files in
-`{{ board_backlog_dir }}/` directly; no answer or "no" means done.
+Show the written subtasks (slugs, priorities, dependencies) and present this dialog:
+
+```
+❓ **Any adjustments?**
+
+- **A) No, this is ready** ➡️ *recommended*
+- **B) Yes, I have changes**
+- **C) Other**
+```
+
+An adjustment is applied by editing the files in `{{ board_backlog_dir }}/` directly. A or no answer means done.
 
 Report the paths you wrote, then print the final line and stop:
 `next: telos add <slug>  (or /telos-add <slug> in chat)`

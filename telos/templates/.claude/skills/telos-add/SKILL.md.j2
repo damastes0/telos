@@ -65,10 +65,19 @@ and write:
    `implementation.md` under `{{ board_backlog_dir }}/<slug>/` in the same
    way. The dependencies added by step 3 are already in a later board: they
    are not planned again, only listed.
-5. Show the implementation plan(s) and get an explicit OK before moving
-   anything. List each dependency added by step 3 with the shared file(s);
-   the user may drop one (remove its line from `dependencies.md`, delete the
-   file if empty) before anything moves.
+5. Show the implementation plan(s) and list each dependency added by step 3 with
+   the shared file(s). Present this dialog:
+
+   ```
+   ❓ **Ready to move to `{{ board_todo_dir }}`?**
+
+   - **A) Yes, move it** ➡️ *recommended*
+   - **B) No, leave it in backlog for revision**
+   - **C) Other**
+   ```
+
+   The user may drop a dependency (remove its line from `dependencies.md`, delete the
+   file if empty) before answering.
 
 ## Then move it
 
@@ -120,8 +129,17 @@ single approval at the end:
    `priority.md` value first (0 is highest), then slug order. Skip any pair
    that would create a cycle.
 4. Show every passing plan, with the dependencies added and their shared
-   files, and ask for ONE approval; the user may reject any plan by name or
-   drop an added dependency.
+   files. Present this dialog:
+
+   ```
+   ❓ **Ready to move the passing tasks to `{{ board_todo_dir }}`?**
+
+   - **A) Yes, move all of them** ➡️ *recommended*
+   - **B) No, leave everything in backlog**
+   - **C) Other — reject some by name / drop a dependency**
+   ```
+
+   The user may reject any plan by name or drop an added dependency before answering.
 5. Move the approved tasks with `mv` as described in **Then move it**,
    dependencies before their dependants, including the ones added in step 3. Rejected and failed tasks stay in
    `{{ board_backlog_dir }}`, and so does every task that depends (directly or
