@@ -11,16 +11,23 @@ requirements of each component.
 
 ## Arguments
 
-`task` — the slug of a task on `{{ board_done_dir }}`
-(`{{ board_done_dir }}/<task>/`). If it is missing or the directory does not
-exist, say so and stop.
+`task` (optional) — the slug of a task on `{{ board_done_dir }}`
+(`{{ board_done_dir }}/<task>/`). If it is given and the directory does not
+exist, say so and stop. When only one argument is passed, it is the
+`features_dir` (it contains a `/`; a slug never does) and you are in batch mode.
 
-`features_dir` — the directory holding the feature files (second argument,
+`features_dir` — the directory holding the feature files (last argument,
 default `{{ spec_dir }}/features`). Read and write feature files only there.
+
+Batch mode (no task): the tasks are every `{{ board_dir }}/archive/*/` that has a
+`compact_pending` file and whose `project.md` names the project of `features_dir`
+(`src` when `project.md` is missing; `features_dir` is `{{ spec_dir }}/<project>/features`
+or `{{ spec_dir }}/features` for `src`). If there are none, say so and stop.
 
 ## Steps
 
-1. Read the task's `description.md` and `implementation.md`, and the current
+1. Read the task's `description.md` and `implementation.md` (in batch mode, those
+   of every pending task), and the current
    `{{ src_dir }}` (the top-level one, read-only) to see what is really there.
 2. Pick the feature name: a lowercase `_` slug of the user-facing capability.
    Reuse an existing `<features_dir>/*.md` file when one fits.
@@ -28,13 +35,14 @@ default `{{ spec_dir }}/features`). Read and write feature files only there.
    - `# <feature>`
    - a 2-3 sentence summary of the component and where it lives in `{{ src_dir }}`
    - `## Requirements`: one checkable behavior per bullet
-   - `## Sources`: the folded task slugs (add `<task>`)
+   - `## Sources`: the folded task slugs (add `<task>`, in batch mode every pending slug)
 4. When updating an existing file: add new requirements, rewrite changed ones,
    and drop bullets the current `{{ src_dir }}` no longer satisfies. The file
    states only what is true now.
 
-Write only that one file. Do not commit, do not move the task, do not write
-`next`.
+Write only that one file (in batch mode, only the feature files the tasks
+touch: there may be several). Do not commit, do not move the task, do not write
+`next`, do not delete `compact_pending`: telos does.
 
 ## Project-specific additions
 

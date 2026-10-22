@@ -298,6 +298,59 @@ class TestCompact(InTempDir):
         assert not Path("board/todo/x").exists()
 
 
+class TestDeferredCompact(InTempDir):
+    def archive_deferred(self, *names, keep=True):
+        t = telos.Telos()
+        t.config["archive"].update({"compact_on_accept": False, "keep": keep})
+        calls = []
+        for name in names:
+            make_task("done", name)
+            with mock.patch.object(telos.Telos, "run_skill", lambda *a, **k: calls.append(a)):
+                with contextlib.redirect_stdout(io.StringIO()):
+                    assert telos.archive_task(t, t.board.done.task(name))
+        assert calls == []
+        return t
+
+    def compact(self, t, skill=write_feature):
+        calls = []
+
+        def run_skill(self, *args, **kwargs):
+            calls.append(args)
+            return skill(self, *args, **kwargs)
+
+        with mock.patch.object(telos.Telos, "run_skill", run_skill):
+            with mock.patch.object(telos, "Telos", return_value=t):
+                with contextlib.redirect_stdout(io.StringIO()):
+                    return telos.cmd_compact(SimpleNamespace()), calls
+
+    def test_accept_writes_marker_and_skips_skill(self):
+        self.archive_deferred("x", keep=False)
+        assert Path(telos.BOARD_ARCHIVE_DIR, "x", telos.COMPACT_PENDING_MARKER).is_file()
+
+    def test_compact_one_run_clears_markers(self):
+        t = self.archive_deferred("x", "y")
+        code, calls = self.compact(t)
+        assert code == 0 and calls == [("telos-compact", "spec/features")]
+        for name in "xy":
+            assert Path(telos.BOARD_ARCHIVE_DIR, name).is_dir()
+            assert not Path(telos.BOARD_ARCHIVE_DIR, name, telos.COMPACT_PENDING_MARKER).exists()
+
+    def test_compact_failure_keeps_markers(self):
+        t = self.archive_deferred("x")
+        code, _ = self.compact(t, skill=lambda *a, **k: None)
+        assert code == 1
+        assert Path(telos.BOARD_ARCHIVE_DIR, "x", telos.COMPACT_PENDING_MARKER).is_file()
+
+    def test_compact_keep_false_deletes_tasks(self):
+        t = self.archive_deferred("x", keep=False)
+        code, _ = self.compact(t)
+        assert code == 0 and not Path(telos.BOARD_ARCHIVE_DIR, "x").exists()
+
+    def test_compact_nothing_pending(self):
+        code, calls = self.compact(telos.Telos())
+        assert code == 0 and calls == []
+
+
 class TestRevisit(InTempDir):
     def test_revisit_moves_transitive_dependents_and_keeps_files(self):
         make_task("backlog", "base")
