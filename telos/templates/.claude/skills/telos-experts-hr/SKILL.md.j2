@@ -1,0 +1,63 @@
+---
+name: telos-experts-hr
+description: Give every project expert a keep / fire / promote / demote verdict backed by path and topic evidence, suggest new hires, and write only after approval. Use when the user runs `telos experts hr`, or asks whether the current experts still earn their place.
+---
+
+# Project experts — HR review
+
+## Intro
+
+Read the team from `{{ spec_dir }}/experts.md` (one line per expert with its directory).
+With no `{{ spec_dir }}/north_star.md` or no experts, tell the user to run `telos init`
+or `telos experts hire` first and stop. This is a read-only analysis until the user
+approves the draft. It uses path/topic matching, not participation logs.
+
+## Evidence
+
+For each expert, read `paths.md` and `topics.md` in its directory, then match them against:
+
+- the task files (`description.md`, `implementation.md`) in every `{{ board_dir }}/` column
+  (propose, backlog, todo, inprogress, review, done) and the whole archive;
+- the files in `{{ src_dir }}` (`git ls-files`).
+
+A path matches a task or file when it is a prefix of, or is mentioned in, it; a topic
+matches when its keyword appears in a task. Collect the matching task slugs, file paths
+and keywords per expert.
+
+## Verdicts
+
+Each expert gets one verdict, citing its evidence (task slugs, file paths, keywords):
+
+- **keep**: its paths/topics match work; nothing changes.
+- **fire**: no matching task or file at all; say "no evidence found".
+- **promote**: work in its area matches nothing it lists; propose `paths.md` / `topics.md`
+  lines to add, each with the evidence.
+- **demote**: some listed paths/topics match nothing; propose lines to remove, each with
+  the evidence.
+
+Also suggest 2–4 new hires (job title and one-line reason) for areas of the tasks and
+source that no expert covers.
+
+## Draft
+
+Show the verdict count first (e.g. `3 keep, 1 promote, 1 fire`), then each expert's
+verdict with its evidence, then the hire suggestions. Then present this dialog:
+
+```
+❓ **Apply this draft?**
+
+- **A) Yes, apply it** ➡️ *recommended*
+- **B) No, I want changes first**
+- **C) Other**
+```
+
+## After approval
+
+Write nothing before A. Then:
+
+- promote / demote: edit that expert's `paths.md` / `topics.md`;
+- fire: remove the expert's line from `{{ spec_dir }}/experts.md` and keep its directory;
+- new hires: write each as an idea under `{{ board_dir }}/propose/` (follow the
+  `telos-idea` skill) instead of creating the expert.
+
+Do not hire experts or touch the `telos-expert` skill here. Finally report the files changed.
