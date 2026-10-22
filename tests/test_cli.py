@@ -91,6 +91,12 @@ class TestCli(unittest.TestCase):
             telos.cmd_expert(SimpleNamespace())
         run_skill.assert_called_once_with("telos-expert")
 
+    def test_rules_command_runs_skill(self):
+        assert telos.build_parser().parse_args(["rules"]).func is telos.cmd_rules
+        with mock.patch.object(telos.Telos, "run_skill") as run_skill:
+            telos.cmd_rules(SimpleNamespace())
+        run_skill.assert_called_once_with("telos-rules")
+
     def run_main_raising(self, error):
         """Run `telos next` with cmd_next raising `error`; return (exit code, stderr)."""
         buf = io.StringIO()
