@@ -20,6 +20,7 @@ ln -s "$PWD/telos/cli/telos" ~/.local/bin/telos
 telos                             # print help
 telos init [<repo> [<branch>]]    # write config, spec and skills; optionally clone <repo> into src/ (branch defaults to develop)
 telos update                      # re-render templates
+telos expert                      # hire, fire or change project experts
 telos idea [<text>]               # capture an idea; no arg: interactive, <text>: non-interactive
 telos idea ls                     # list raw ideas
 telos idea show [<slug>]          # print an idea; no slug: pick from a menu

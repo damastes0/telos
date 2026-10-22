@@ -43,53 +43,10 @@ When the business picture is clear, hand off with a short **business requirement
 summary** in chat: idea, problem, users, goals, out of scope, timeline/milestones and
 success metric. It becomes `{{ spec_dir }}/north_star.md`.
 
-## Hiring experts
+If `{{ spec_dir }}/north_star.md` already lists a team, skip hiring and tell the user to
+change the team with `telos expert` (or `/telos-expert` in chat).
 
-Propose **4–7 project-specific experts**, each with a one-line reason why this project
-needs them. Mark the recommended ones with `➡️ *recommended*`. The user picks any number
-of them or adds their own. There is no fixed panel: every expert is chosen for this project.
-Refer to each expert by job title only (e.g. "Web UI designer"), never by a personal name.
-
-On a re-run, the experts already listed in `{{ spec_dir }}/north_star.md` are the current
-team. Before asking more questions, ask the user whether to invite another expert, fire one,
-or change one, then draft questions for the resulting team.
-
-```
-❓ **Which experts should join the interview?**
-
-- **Systems architect** — boundaries, scale, integrations ➡️ *recommended*
-- **Payments engineer** — the money flow and its failure modes ➡️ *recommended*
-- **SRE** — deployment and who is on call
-- **Web UI designer** — the one flow that must feel right
-```
-
-## Question queue
-
-After the hand-off, each invited expert drafts its questions up front, with no count limit.
-
-- Give every question a **priority**: how much its answer changes the spec files.
-  Blocking decisions come first.
-- Keep the queue **internal**. Show the user only the remaining count per expert:
-  ```
-  Systems architect - 5
-  SRE - 18
-  Payments engineer - 3
-  ```
-- Ask the **highest-priority** question next, tagged with its expert, as one `❓` block
-  with options and `➡️ *recommended*` wherever the answer space is enumerable:
-  ```
-  ❓ **Systems architect:** What kind of thing is it?
-
-  - **A) CLI** ➡️ *recommended*
-  - **B) Service**
-  - **C) Library**
-  - **D) Other**
-  ```
-- The user may ask for the next question from a chosen expert.
-- An answer that settles other queued questions drops them. New questions found along the
-  way are added. Update the counts after each answer.
-- A question already answered by `{{ spec_dir }}`, `{{ src_dir }}` or an earlier answer is
-  never asked. Findings from code are shown for confirmation, as above.
+{% include "partials/experts.md" %}
 
 ## Stop
 
@@ -115,17 +72,7 @@ every file short.
 ### `{{ spec_dir }}/north_star.md`
 The summary of the business conversation (idea, problem, users, goals, out of scope,
 success metric, timeline/milestones) plus the list of invited experts, each linked to the
-file that expert wrote:
-
-```
-- Web UI designer - {{ spec_dir }}/ui.md
-- Payments engineer - {{ spec_dir }}/payments.md
-```
-
-### One file per expert
-Each invited expert decides which file to write in `{{ spec_dir }}/` and what matters
-for this project from that expert's perspective. Record only decisions and facts that came
-out of the interview, and the expert's unanswered questions as open questions.
+file that expert wrote (team list format above).
 
 ## Create backlog tasks
 

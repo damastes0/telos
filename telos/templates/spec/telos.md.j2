@@ -172,6 +172,7 @@ allows writes only in the task directory; other allowed dirs and `sandbox.allow`
 read-only to copilot (telos warns), so route those skills to claude with
 `skills.<name>.agent` if that matters. `telos init` detects the
 agent CLIs on PATH and asks which to add and which is the default.
+`telos expert` (`/telos-expert`) hires, fires or changes the project experts after init.
 `telos update` renders one skill set in `.claude/skills`, which both claude and copilot load.
 
 If compaction fails the task stays in `{{ board_done_dir }}`, the command exits non-zero
