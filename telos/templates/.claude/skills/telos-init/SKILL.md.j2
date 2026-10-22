@@ -97,7 +97,7 @@ After the hand-off, each invited expert drafts its questions up front, with no c
 
 Stop asking as soon as the three documents can be written honestly. That happens when the
 queue is empty or the user says "enough". Any question still unanswered becomes an
-**Open question** in `{{ spec_dir }}/architecture.md`.
+**Open question** in the file of the expert who asked it.
 
 ## Then write
 
@@ -111,29 +111,26 @@ Once you stop, show a draft summary and present this dialog:
 - **C) Other**
 ```
 
-Then write:
+Then write, with no prescribed section lists: content matters, length does not. Keep
+every file short.
 
 ### `{{ spec_dir }}/north_star.md`
-Short enough to read aloud. In this order:
-1. **One-liner** — the pitch, ≤ 25 words, no jargon, understandable by a non-engineer.
-2. **Problem** — 2–4 sentences: who suffers, what it costs them.
-3. **Solution** — 2–4 sentences: what we build, why it beats the alternative.
-4. **Definition of done** — 3–6 checkable finish-line criteria.
-5. **Not doing** — explicit non-goals.
-6. **Success metric** — the one number or observable fact from the business phase.
-7. **Timeline / milestones** — the dated or ordered milestones the user gave, each with what "reached" means.
+The summary of the business conversation (idea, problem, users, goals, out of scope,
+success metric, timeline/milestones) plus the list of invited experts, each linked to the
+file that expert wrote:
 
-### `{{ spec_dir }}/architecture.md`
-1. **System in one paragraph**, plus an ASCII diagram of the main parts.
-2. **Components** — table: name, responsibility, technology.
-3. **Data** — what is stored, where, and its lifecycle.
-4. **External dependencies** — service, why, what happens if it is down.
-5. **Key decisions** — table: decision, alternatives considered, why this one.
-6. **Open questions** — what is still undecided and what would settle it.
+```
+- architect - {{ spec_dir }}/architecture.md
+- marketing - {{ spec_dir }}/marketing.md
+```
 
-### `{{ spec_dir }}/rules.md`
-Numbered, imperative, testable. Group as: **Always / Never / Conventions**. Every rule
-must be checkable by a reviewer without asking the author. No rule without a reason.
+### One file per expert
+Each invited expert decides which file to write in `{{ spec_dir }}/` and what matters
+for this project from that expert's perspective. Record only decisions and facts that came
+out of the interview, and the expert's unanswered questions as open questions.
+
+`{{ spec_dir }}/architecture.md` and `{{ spec_dir }}/rules.md` must exist: telos reads them.
+Put the system's shape in the first, the always/never rules in the second (each with its reason).
 
 ## Create backlog tasks
 
