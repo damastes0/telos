@@ -32,7 +32,7 @@ CONFIG_DEFAULT = {
     "sandbox": {"allow": []},
     "env": {},
     "skills": {},
-    "archive": {"compact": True, "keep": True},
+    "archive": {"compact": True, "compact_on_accept": True, "keep": True},
 }
 
 # permissions.allow rules `telos update` merges into .claude/settings.json
@@ -69,6 +69,8 @@ SRC_DIR = "src"
 SKILL_COMMANDS = {"propose", "plan", "add", "run", "unblock"}
 # written by `telos accept` once the branch is merged: `telos done` then only archives
 MERGED_MARKER = "merged"
+# an archived task whose requirements `telos compact` has yet to fold in
+COMPACT_PENDING_MARKER = "compact_pending"
 SKILLS_DIR = os.path.join(".claude", "skills")
 
 
@@ -2226,9 +2228,9 @@ def cmd_done(args):
     return 0
 
 
-def compact_task(telos: "Telos", task: Task) -> bool:
-    """Fold the task's requirements into its project's features dir. False on failure."""
-    target = features_dir(telos, task.project)
+def run_compaction(telos: "Telos", project: str, *skill_args: str) -> bool:
+    """Run telos-compact on the project's features dir; True when it changed."""
+    target = features_dir(telos, project)
     os.makedirs(target, exist_ok=True)
 
     def snapshot() -> dict[str, int]:
@@ -2242,14 +2244,19 @@ def compact_task(telos: "Telos", task: Task) -> bool:
     try:
         telos.run_skill(
             "telos-compact",
-            task.name,
+            *skill_args,
             target,
             allowed_dirs=[target],
             interactive=False,
         )
     except subprocess.CalledProcessError:
         pass
-    if snapshot() != before:
+    return snapshot() != before
+
+
+def compact_task(telos: "Telos", task: Task) -> bool:
+    """Fold the task's requirements into its project's features dir. False on failure."""
+    if run_compaction(telos, task.project, task.name):
         return True
     print(f"compaction of {task.name} failed: rerun telos done {task.name}")
     return False
@@ -2259,13 +2266,17 @@ def archive_task(telos: "Telos", task: Task) -> bool:
     """Compact, then archive (or delete) a finished task. False when the
     compaction failed: the task stays in done."""
     archive = telos.config["archive"]
-    if archive.get("compact") and not compact_task(telos, task):
+    compact = archive.get("compact")
+    defer = compact and not archive.get("compact_on_accept", True)
+    if compact and not defer and not compact_task(telos, task):
         return False
 
     task.src.remove()
-    if archive.get("keep", True):
+    if defer or archive.get("keep", True):
         os.makedirs(BOARD_ARCHIVE_DIR, exist_ok=True)
         shutil.move(task.path, BOARD_ARCHIVE_DIR)
+        if defer:
+            Path(BOARD_ARCHIVE_DIR, task.name, COMPACT_PENDING_MARKER).touch()
         print(f"archived {task.name} to {BOARD_ARCHIVE_DIR}")
     else:
         shutil.rmtree(task.path)
@@ -2275,6 +2286,34 @@ def archive_task(telos: "Telos", task: Task) -> bool:
         for other in board.tasks():
             other.remove_dependency(task.name)
     return True
+
+
+def cmd_compact(args):
+    telos = Telos()
+    marker_paths = sorted(glob.glob(os.path.join(BOARD_ARCHIVE_DIR, "*", COMPACT_PENDING_MARKER)))
+    pending = [Task(os.path.dirname(path)) for path in marker_paths]
+    if not pending:
+        print("nothing to compact")
+        return 0
+
+    by_project: dict[str, list[Task]] = {}
+    for task in pending:
+        by_project.setdefault(task.project, []).append(task)
+
+    failed = False
+    for project, tasks in by_project.items():
+        names = ", ".join(task.name for task in tasks)
+        if not run_compaction(telos, project):
+            print(f"compaction of {project} failed ({names}): rerun telos compact")
+            failed = True
+            continue
+        for task in tasks:
+            if telos.config["archive"].get("keep", True):
+                Path(task.path, COMPACT_PENDING_MARKER).unlink()
+            else:
+                shutil.rmtree(task.path)
+        print(f"compacted {names} into {features_dir(telos, project)}")
+    return 1 if failed else 0
 
 
 def merging_task(telos: "Telos") -> Task | None:
@@ -2364,7 +2403,7 @@ COMMAND_SECTIONS = {
     "development": ["add", "pop", "drop", "revisit"],
     "execution": ["run", "unblock"],
     "status": ["tree", "next", "status", "blocked", "project"],
-    "finishing": ["done", "accept", "reject"],
+    "finishing": ["done", "accept", "reject", "compact"],
 }
 
 
@@ -2543,6 +2582,11 @@ def build_parser():
 
     sub.add_parser(
         "accept", help="commit the merge started by `telos done` and archive the task"
+    )
+
+    sub.add_parser(
+        "compact",
+        help="fold the archived tasks left pending by archive.compact_on_accept: false into the features",
     )
 
     p_reject = sub.add_parser(
