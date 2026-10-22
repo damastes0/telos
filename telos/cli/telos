@@ -1946,20 +1946,24 @@ def cmd_run(args):
         if hint := next_step_hint(telos):
             print(hint)
 
-    # keep advancing until every active task is done; each round re-plans,
-    # since a task reaching done unblocks the tasks depending on it.
-    # A task that was skipped, got blocked or used up its runs sits out the
-    # rest of this run, otherwise it would burn an agent session every round.
-    # The plan assumes each task reaches done before its dependents run; one
-    # that only advanced a stage leaves them waiting for a later round.
+    # take the best ready task and drive it until it is done or stopped, only
+    # then re-plan for the next one: a task reaching done unblocks its
+    # dependents and the user can merge it before the next task starts.
+    # A task that was skipped, got blocked or used up its runs sits out the rest
+    # of this run. A done task sent back to todo by the merge-conflict check
+    # makes run_task return False, so it is stopped the same way.
     runs = Counter()
     stopped = set()
     while plan:
-        progressed = False
-        for board, task in plan:
-            if not all(dependency_met(telos, task, d) for d in task.dependencies):
-                continue
-            progressed = True
+        ready = [
+            (b, t)
+            for b, t in plan
+            if all(dependency_met(telos, t, d) for d in t.dependencies)
+        ]
+        if not ready:
+            break
+        board, task = ready[0]
+        while True:
             runs[task.name] += 1
             try:
                 ran = run_task(
@@ -1970,16 +1974,19 @@ def cmd_run(args):
                 ran = False
             if not ran:
                 stopped.add(task.name)
-            elif runs[task.name] >= MAX_TASK_RUNS:
+                break
+            found = find_task(active_boards(telos), task.name)
+            if found is None:
+                break  # done
+            board, task = found
+            if runs[task.name] >= MAX_TASK_RUNS:
                 say(
                     "stop",
                     f"stopping {task.name}: {MAX_TASK_RUNS} agent runs without "
                     "reaching done, check its review_*.md",
                 )
                 stopped.add(task.name)
-
-        if not progressed:
-            break
+                break
         plan = [(b, t) for b, t in plan_for_run() if t.name not in stopped]
 
     print_run_summary(run_summary(telos, runs, stopped))
