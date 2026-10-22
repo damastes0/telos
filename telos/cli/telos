@@ -936,6 +936,10 @@ def cmd_init(args):
     telos.run_skill("telos-init")
 
 
+def cmd_expert(args):
+    return Telos().run_skill("telos-expert")
+
+
 def cmd_project(args):
     telos = Telos()
     if args.action == "add":
@@ -2301,7 +2305,7 @@ def send_back_to_todo(task: Task, reason: str) -> None:
 
 
 COMMAND_SECTIONS = {
-    "setup": ["init", "update"],
+    "setup": ["init", "update", "expert"],
     "creation": ["idea", "propose", "plan"],
     "development": ["add", "pop", "drop", "revisit"],
     "execution": ["run", "unblock"],
@@ -2352,6 +2356,8 @@ def build_parser():
     )
 
     sub.add_parser("update", help="update telos templates")
+
+    sub.add_parser("expert", help="hire, fire or change project experts")
 
     p_idea = sub.add_parser("idea", help="run the agent on the ideas board prompt")
     p_idea.add_argument(

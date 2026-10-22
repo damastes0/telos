@@ -11,6 +11,14 @@ class TestUpdate(InTempDir):
         assert Path(telos.SKILLS_DIR, "telos-propose", "SKILL.md").exists()
         assert Path(telos.SKILLS_DIR, "telos-run", "SKILL.md").exists()
 
+    def test_expert_and_init_skills_share_experts_partial(self):
+        telos.Telos().update()
+        heading = "Which experts should join the interview?"
+        for name in ("telos-expert", "telos-init"):
+            text = Path(telos.SKILLS_DIR, name, "SKILL.md").read_text()
+            assert heading in text
+            assert "{{" not in text and "{%" not in text
+
     def test_update_merges_allowlist_on_new_file(self):
         telos.Telos().update()
         settings = json.loads(Path(".claude/settings.json").read_text())
