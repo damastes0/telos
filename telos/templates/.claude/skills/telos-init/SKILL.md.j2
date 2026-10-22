@@ -48,8 +48,7 @@ success metric. It becomes `{{ spec_dir }}/north_star.md`.
 Propose **4–7 project-specific experts**, each with a one-line reason why this project
 needs them. Mark the recommended ones with `➡️ *recommended*`. The user picks any number
 of them or adds their own. There is no fixed panel: every expert is chosen for this project.
-Give each expert a memorable, vivid name and role (e.g. "Pixel Pusher, web UI designer"),
-never a bare job title.
+Refer to each expert by job title only (e.g. "Web UI designer"), never by a personal name.
 
 On a re-run, the experts already listed in `{{ spec_dir }}/north_star.md` are the current
 team. Before asking more questions, ask the user whether to invite another expert, fire one,
@@ -58,10 +57,10 @@ or change one, then draft questions for the resulting team.
 ```
 ❓ **Which experts should join the interview?**
 
-- **Blueprint Bob, systems architect** — boundaries, scale, integrations ➡️ *recommended*
-- **Ledger Lena, payments engineer** — the money flow and its failure modes ➡️ *recommended*
-- **Pager Pete, SRE** — deployment and who is on call
-- **Pixel Pusher, web UI designer** — the one flow that must feel right
+- **Systems architect** — boundaries, scale, integrations ➡️ *recommended*
+- **Payments engineer** — the money flow and its failure modes ➡️ *recommended*
+- **SRE** — deployment and who is on call
+- **Web UI designer** — the one flow that must feel right
 ```
 
 ## Question queue
@@ -72,14 +71,14 @@ After the hand-off, each invited expert drafts its questions up front, with no c
   Blocking decisions come first.
 - Keep the queue **internal**. Show the user only the remaining count per expert:
   ```
-  Blueprint Bob - 5
-  Pager Pete - 18
-  Ledger Lena - 3
+  Systems architect - 5
+  SRE - 18
+  Payments engineer - 3
   ```
 - Ask the **highest-priority** question next, tagged with its expert, as one `❓` block
   with options and `➡️ *recommended*` wherever the answer space is enumerable:
   ```
-  ❓ **Blueprint Bob:** What kind of thing is it?
+  ❓ **Systems architect:** What kind of thing is it?
 
   - **A) CLI** ➡️ *recommended*
   - **B) Service**
@@ -119,8 +118,8 @@ success metric, timeline/milestones) plus the list of invited experts, each link
 file that expert wrote:
 
 ```
-- Pixel Pusher, web UI designer - {{ spec_dir }}/ui.md
-- Ledger Lena, payments engineer - {{ spec_dir }}/payments.md
+- Web UI designer - {{ spec_dir }}/ui.md
+- Payments engineer - {{ spec_dir }}/payments.md
 ```
 
 ### One file per expert
