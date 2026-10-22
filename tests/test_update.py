@@ -1,3 +1,4 @@
+import json
 from pathlib import Path
 
 from telos_loader import telos, InTempDir
@@ -10,9 +11,40 @@ class TestUpdate(InTempDir):
         assert Path(telos.SKILLS_DIR, "telos-propose", "SKILL.md").exists()
         assert Path(telos.SKILLS_DIR, "telos-run", "SKILL.md").exists()
 
-    def test_update_writes_no_settings_json(self):
+    def test_update_merges_allowlist_on_new_file(self):
         telos.Telos().update()
-        assert not Path(".claude/settings.json").exists()
+        settings = json.loads(Path(".claude/settings.json").read_text())
+        assert settings == {"permissions": {"allow": telos.CLAUDE_ALLOW}}
+        assert "Read(board/**)" in telos.CLAUDE_ALLOW
+
+    def test_update_preserves_existing_entries(self):
+        path = Path(".claude/settings.json")
+        path.parent.mkdir()
+        path.write_text(json.dumps({
+            "model": "x",
+            "permissions": {"allow": ["Bash(git:*)", "Read(board/**)"], "deny": ["Bash(rm:*)"]},
+        }))
+        telos.Telos().update()
+        settings = json.loads(path.read_text())
+        allow = settings["permissions"]["allow"]
+        assert allow[:2] == ["Bash(git:*)", "Read(board/**)"]
+        assert allow.count("Read(board/**)") == 1
+        assert set(telos.CLAUDE_ALLOW) <= set(allow)
+        assert settings["model"] == "x"
+        assert settings["permissions"]["deny"] == ["Bash(rm:*)"]
+
+    def test_update_no_duplicates_on_second_run(self):
+        telos.Telos().update()
+        first = Path(".claude/settings.json").read_text()
+        telos.Telos().update()
+        assert Path(".claude/settings.json").read_text() == first
+
+    def test_update_preserves_invalid_json(self):
+        path = Path(".claude/settings.json")
+        path.parent.mkdir()
+        path.write_text("{not json")
+        assert telos.Telos().update() == 0
+        assert path.read_text() == "{not json"
 
     def test_update_removes_stale_skills(self):
         stale = Path(telos.SKILLS_DIR, "telos-gone", "SKILL.md")
