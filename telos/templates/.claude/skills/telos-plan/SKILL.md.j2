@@ -19,6 +19,10 @@ and print `next: telos propose <slug>  (or /telos-propose <slug> in chat)`)
 {{ board_propose_dir }}/<slug>/plan.md
 ```
 
+## Files and commands
+
+{% include "partials/single_commands.md" %}
+
 ## Steps
 
 1. Read `description.md` and anything relevant in `{{ src_dir }}`. Never ask
@@ -50,7 +54,7 @@ and print `next: telos propose <slug>  (or /telos-propose <slug> in chat)`)
      ask if it isn't obvious from the description.
    - **slug** — lowercase, words separated by `_`, 2-4 words. Unique across
      every board in `board/`, `board/archive` and `board/dropped` (check
-     with `ls`), and
+     with `ls` alone, never with `cd` or in a chain), and
      never `all`: `telos add all` means every backlog task.
    - **project** — the one project the unit changes. It must be an `rw`
      project, never an `ro` one; `telos project` lists them with their modes.
