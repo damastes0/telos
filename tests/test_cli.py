@@ -362,6 +362,44 @@ class TestRunSkillSandbox(InTempDir):
         assert "-p" not in cmd
 
 
+class TestExperts(InTempDir):
+    LINES = "architect: spec/experts/architect/\ndesigner: spec/experts/designer/\n"
+
+    def setUp(self):
+        super().setUp()
+        Path("spec/experts/architect").mkdir(parents=True)
+        Path("spec/experts.md").write_text(self.LINES)
+
+    def experts(self, action, answers=()):
+        out = io.StringIO()
+        with mock.patch("builtins.input", side_effect=list(answers)), contextlib.redirect_stdout(out):
+            assert telos.cmd_experts(SimpleNamespace(action=action)) == 0
+        return out.getvalue()
+
+    def test_list(self):
+        out = self.experts(None)
+        assert "architect: spec/experts/architect/" in out
+        assert "designer: spec/experts/designer/" in out
+
+    def test_fire_one_keeps_directory(self):
+        self.experts("fire", ["2"])  # menu: All, architect, designer, None
+        assert Path("spec/experts.md").read_text() == "designer: spec/experts/designer/\n"
+        assert Path("spec/experts/architect").is_dir()
+
+    def test_fire_all(self):
+        self.experts("fire", ["1"])
+        assert Path("spec/experts.md").read_text() == ""
+
+    def test_fire_none_does_nothing(self):
+        self.experts("fire", ["4"])
+        assert Path("spec/experts.md").read_text() == self.LINES
+
+    def test_no_experts_file(self):
+        Path("spec/experts.md").unlink()
+        assert self.experts(None) == ""
+        assert self.experts("fire") == ""
+
+
 class TestPropose(InTempDir):
     def setUp(self):
         super().setUp()
