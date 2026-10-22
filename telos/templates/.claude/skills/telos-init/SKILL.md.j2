@@ -1,9 +1,9 @@
 ---
 name: telos-init
-description: Initialize a telos project by interviewing the user with an expert panel, then write {{ spec_dir }}/north_star.md, {{ spec_dir }}/architecture.md, {{ spec_dir }}/rules.md and seed the backlog. Use when the user runs `telos init`, or asks to initialize, define, or bootstrap the project spec.
+description: Initialize a telos project with a business analyst and chosen experts, one question at a time, then write {{ spec_dir }}/north_star.md, {{ spec_dir }}/architecture.md, {{ spec_dir }}/rules.md and seed the backlog. Use when the user runs `telos init`, or asks to initialize, define, or bootstrap the project spec.
 ---
 
-# Project init — define the project with an expert panel
+# Project init — define the project one question at a time
 
 Analyze code in `{{ src_dir }}`
 
@@ -16,61 +16,92 @@ interview** that turns that idea into three documents the whole project hangs on
 | `{{ spec_dir }}/architecture.md` | engineers joining the project | shape of the system, main parts, data, key technical decisions |
 | `{{ spec_dir }}/rules.md` | everyone (humans and agents) | how we work, what is always/never allowed |
 
-## How to run it
+## Intro
 
-Play a **panel**, one voice at a time, each asking from its own angle. Announce who is
-speaking (`**Architect:**`). Use these roles; skip any that has nothing to ask:
+Your first message comes before any question. In at most 2 sentences, say what this
+conversation will do. Then show the current project state:
 
-- **Product/Business** — user, problem, value, competition, success metric
-- **Architect** — boundaries, scale, integrations, build-vs-buy
-- **Senior Engineer** — stack, data, failure modes, what we are *not* building
-- **Designer/UX** — who touches it, the one flow that must feel right
-- **Security/Ops** — data sensitivity, auth, deployment, who runs it
+- each of `{{ spec_dir }}/north_star.md`, `{{ spec_dir }}/architecture.md`,
+  `{{ spec_dir }}/rules.md`: **missing**, **empty** or **filled** (one-line gist if filled);
+- `{{ src_dir }}`: empty repo, or the cloned repo's stack and layout;
+- the workspace projects from `telos project`.
 
-Rules of the interview:
+## Business Analyst phase
 
-1. **One round at a time**, max ~5 questions per round; wait for answers.
-2. Never ask what you can read from the repo or from earlier answers.
-3. If `{{ src_dir }}` is not empty, it holds a cloned repo — look there first for
-   answers (stack, structure, existing conventions). Never assume a finding is
-   right just because you read it in code: always show what you found and ask
+One role, the **Business Analyst**, sits in the room with the user. Use whatever PM/BA
+method fits to pin down the idea, the problem, the users, the goals, the scope, the
+timeline/milestones and the success metric.
+
+Rules of the conversation:
+
+1. **One question per message.** Never batch questions. Wait for the answer. Ask it as one
+   `❓` block with options and `➡️ *recommended*` wherever the answer space is enumerable
+   (format below).
+2. Never ask what you can read from `{{ spec_dir }}`, from `{{ src_dir }}` or from earlier answers.
+3. If `{{ src_dir }}` is not empty, look there first (stack, structure, conventions). Never
+   assume a finding is right just because you read it in code: show what you found and ask
    the user to confirm or correct it before recording it as fact.
-4. Always offer **concrete options or a draft to react to** — reacting is easier than
-   inventing. "A or B, or something else?" beats an open question.
+4. Always offer **concrete options or a draft to react to**. "A or B, or something else?"
+   beats an open question.
 5. Challenge gently: vague scope, unbounded ambition, a metric that cannot be measured.
-6. When an answer is genuinely unknown, record it as an open question, do not invent it.
-7. Stop asking as soon as the three documents can be written honestly. Three rounds is
-   usually enough; more than five means you are gold-plating.
+6. When an answer is genuinely unknown, record it as an open question. Do not invent it.
 
-## Round 1 — the idea (Product/Business)
+When the business picture is clear, hand off with a short **business requirements
+summary** in chat: idea, problem, users, goals, out of scope, timeline/milestones and
+success metric. It becomes `{{ spec_dir }}/north_star.md`.
 
-- In one sentence: what is this and who is it for?
-- Who feels the pain today, and what do they do instead right now?
-- What changes for them once this exists?
-- How would we know in 6 months that this worked? (one number or one observable fact)
-- What is explicitly **out** of scope?
+## Hiring experts
 
-## Round 2 — the shape (Architect, Engineer, Designer)
+Propose **4–7 project-specific experts**, each with a one-line reason why this project
+needs them. Mark the recommended ones with `➡️ *recommended*`. The user picks any number
+of them or adds their own. There is no fixed panel: every expert is chosen for this project.
 
-- What kind of thing is it — CLI, service, library, app, pipeline?
-- Who or what talks to it, and what does it talk to?
-- What is the core data, and where does it live?
-- Scale and constraints: how many users/requests/records, how fast, offline?
-- What is the single flow that must feel effortless?
-- What do we buy/reuse instead of building?
-- Which technical choices are already fixed (language, hosting, existing systems)?
+```
+❓ **Which experts should join the interview?**
 
-## Round 3 — the rules (Security/Ops, Engineer)
+- **Architect** — boundaries, scale, integrations ➡️ *recommended*
+- **Payments engineer** — the money flow and its failure modes ➡️ *recommended*
+- **SRE** — deployment and who is on call
+- **Designer** — the one flow that must feel right
+```
 
-- What data is sensitive, and who may see it?
-- Who deploys and operates it? How does a change reach users?
-- What must never happen (data loss, downtime, cost blow-up)?
-- Conventions we adopt now: language/style, tests, reviews, commits, releases.
-- What decision would make us stop and rethink the whole project?
+## Question queue
+
+After the hand-off, each invited expert drafts its questions up front, with no count limit.
+
+- Give every question a **priority**: how much its answer changes the spec files.
+  Blocking decisions come first.
+- Keep the queue **internal**. Show the user only the remaining count per expert:
+  ```
+  Architect - 5
+  SRE - 18
+  Payments engineer - 3
+  ```
+- Ask the **highest-priority** question next, tagged with its expert, as one `❓` block
+  with options and `➡️ *recommended*` wherever the answer space is enumerable:
+  ```
+  ❓ **Architect:** What kind of thing is it?
+
+  - **A) CLI** ➡️ *recommended*
+  - **B) Service**
+  - **C) Library**
+  - **D) Other**
+  ```
+- The user may ask for the next question from a chosen expert.
+- An answer that settles other queued questions drops them. New questions found along the
+  way are added. Update the counts after each answer.
+- A question already answered by `{{ spec_dir }}`, `{{ src_dir }}` or an earlier answer is
+  never asked. Findings from code are shown for confirmation, as above.
+
+## Stop
+
+Stop asking as soon as the three documents can be written honestly. That happens when the
+queue is empty or the user says "enough". Any question still unanswered becomes an
+**Open question** in `{{ spec_dir }}/architecture.md`.
 
 ## Then write
 
-After the last round, show a draft summary and present this dialog:
+Once you stop, show a draft summary and present this dialog:
 
 ```
 ❓ **Write the spec files from this draft?**
@@ -89,7 +120,8 @@ Short enough to read aloud. In this order:
 3. **Solution** — 2–4 sentences: what we build, why it beats the alternative.
 4. **Definition of done** — 3–6 checkable finish-line criteria.
 5. **Not doing** — explicit non-goals.
-6. **Success metric** — the one number or observable fact from Round 1.
+6. **Success metric** — the one number or observable fact from the business phase.
+7. **Timeline / milestones** — the dated or ordered milestones the user gave, each with what "reached" means.
 
 ### `{{ spec_dir }}/architecture.md`
 1. **System in one paragraph**, plus an ASCII diagram of the main parts.
