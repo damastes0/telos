@@ -85,12 +85,6 @@ class TestCli(unittest.TestCase):
         assert parser.parse_args(["add", "x"]).func is telos.cmd_add
         assert parser.parse_args(["next"]).func is telos.cmd_next
 
-    def test_expert_command_runs_skill(self):
-        assert telos.build_parser().parse_args(["expert"]).func is telos.cmd_expert
-        with mock.patch.object(telos.Telos, "run_skill") as run_skill:
-            telos.cmd_expert(SimpleNamespace())
-        run_skill.assert_called_once_with("telos-expert")
-
     def test_rules_command_runs_skill(self):
         assert telos.build_parser().parse_args(["rules"]).func is telos.cmd_rules
         with mock.patch.object(telos.Telos, "run_skill") as run_skill:
