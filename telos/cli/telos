@@ -12,7 +12,9 @@ import sys
 import tempfile
 import textwrap
 import jinja2
-import yaml
+from ruamel.yaml import YAML
+from ruamel.yaml.constructor import DuplicateKeyError
+from ruamel.yaml.comments import CommentedMap
 from collections import Counter
 from copy import deepcopy
 from functools import cached_property
@@ -440,23 +442,22 @@ class Projects(dict):
         shutil.rmtree(name, ignore_errors=True)
 
 
-class DuplicateKeyError(yaml.constructor.ConstructorError):
-    pass
+def config_yaml() -> YAML:
+    """Round-trip YAML: keeps the comments and key order of `.telos.yaml`."""
+    yml = YAML()
+    yml.width = 4096
+    return yml
 
 
-class UniqueKeyLoader(yaml.SafeLoader):
-    """SafeLoader that rejects a repeated key in any mapping instead of keeping the last."""
-
-    def construct_mapping(self, node, deep=False):
-        seen = set()
-        for key_node, _ in node.value:
-            key = self.construct_object(key_node, deep=True)
-            if key in seen:
-                raise DuplicateKeyError(
-                    None, None, f"duplicate key {key!r}", key_node.start_mark
-                )
-            seen.add(key)
-        return super().construct_mapping(node, deep)
+def sync_mapping(target, source):
+    """Make `target` hold `source`, editing in place so comments and order stay."""
+    for key in [key for key in target if key not in source]:
+        del target[key]
+    for key, value in source.items():
+        if isinstance(value, dict) and isinstance(target.get(key), CommentedMap):
+            sync_mapping(target[key], value)
+        elif key not in target or target[key] != value:
+            target[key] = value
 
 
 def claude_cmd(prompt, model, headless, sandbox, root) -> list[str]:
@@ -516,13 +517,13 @@ class Telos:
         loaded = None
         if path.exists():
             try:
-                loaded = yaml.load(path.read_text(), Loader=UniqueKeyLoader)
+                loaded = config_yaml().load(path.read_text())
             except DuplicateKeyError as error:
-                line = error.problem_mark.line + 1
                 sys.exit(
-                    f"{CONFIG_PATH}: {error.problem} at line {line}; "
+                    f"{CONFIG_PATH}: {error.problem} at line {error.problem_mark.line + 1}; "
                     "merge the duplicate entries into one"
                 )
+        self.loaded = loaded
         # a hand-written config may leave out sections or keys: defaults fill them in
         self.config = deepcopy(CONFIG_DEFAULT)
         for section, values in (loaded or {}).items():
@@ -588,7 +589,10 @@ class Telos:
             key: value for key, value in config["agent"].items() if value != {}
         }
         config["project"] = dict(self.projects)
-        Path(CONFIG_PATH).write_text(yaml.safe_dump(config, indent=2))
+        document = self.loaded if self.loaded is not None else CommentedMap()
+        sync_mapping(document, config)
+        with open(CONFIG_PATH, "w") as file:
+            config_yaml().dump(document, file)
 
     def remove_skills(self):
         """Delete telos-* skills; update re-renders the current ones."""
