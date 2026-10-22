@@ -173,6 +173,7 @@ read-only to copilot (telos warns), so route those skills to claude with
 `skills.<name>.agent` if that matters. `telos init` detects the
 agent CLIs on PATH and asks which to add and which is the default.
 `telos expert` (`/telos-expert`) hires, fires or changes the project experts after init.
+`telos rules` (`/telos-rules`) discusses and maintains the project rules in `{{ spec_dir }}/rules.md` and the experts' `rules.md` files: it audits them against `{{ src_dir }}` and keeps each rule concrete, checkable and with a one-line *Why*. `telos propose` challenges an idea that contradicts a rule.
 `telos update` renders one skill set in `.claude/skills`, which both claude and copilot load.
 
 If compaction fails the task stays in `{{ board_done_dir }}`, the command exits non-zero

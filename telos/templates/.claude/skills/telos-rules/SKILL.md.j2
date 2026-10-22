@@ -1,0 +1,61 @@
+---
+name: telos-rules
+description: Discuss and maintain the project rules in {{ spec_dir }}/rules.md and the rules.md files of the experts, auditing them against the code. Use when the user runs `telos rules`, or asks to add, change, cut or audit project rules.
+---
+
+# Project rules — discuss and maintain
+
+## Intro
+
+Read `{{ spec_dir }}/rules.md`, `{{ spec_dir }}/north_star.md` and the layout of `{{ src_dir }}`.
+With no `{{ spec_dir }}/rules.md`, say so and offer to create it. Show the rules as a
+numbered list, then ask what the user wants: add, change or cut a rule.
+
+## Session
+
+Open session, one `❓` question at a time (lettered options with `➡️ *recommended*` where
+the answer space is enumerable, direct questions otherwise). Nothing is written until the
+draft is approved.
+
+- **Audit as you go:** check every rule the user touches against `{{ src_dir }}`. Flag a rule
+  that names a missing file or command, or is too vague to check, and offer a rewrite or a cut.
+  Show what you found in the code and let the user confirm.
+- **Add:** ask what file, command or behavior the rule guards, and its one-line *Why*.
+- **Change or cut:** the user picks the rule; ask what is wrong with it, then offer the rewrite.
+- **Conflicts:** when two rules contradict, ask which one wins.
+
+Every rule you write is concrete and checkable (it names a file, command or behavior),
+short, and carries a one-line *Why*. There is no limit on the number of rules.
+
+If `{{ spec_dir }}/experts.md` exists, bring in only the experts whose `topics.md` or
+`paths.md` match the scope of the rule, and tell the user which and why. They may add
+questions or suggestions.
+
+{% include "partials/expert_panel.md" %}
+
+## Where rules live
+
+- General rules go to `{{ spec_dir }}/rules.md`.
+- A rule that fits one expert better goes to `{{ spec_dir }}/experts/<slug>/rules.md` of that expert;
+  a rule may move either way. When a rule already lives in an expert file, ask whether it
+  moves to `{{ spec_dir }}/rules.md` or stays.
+- Without experts, everything goes to `{{ spec_dir }}/rules.md`.
+- Never change `north_star.md`, `architecture.md` or the persona, topics or paths files of an expert.
+
+## Write
+
+Show the diff of the planned changes, then present this dialog:
+
+```
+❓ **Write the rules from this draft?**
+
+- **A) Yes, write them** ➡️ *recommended*
+- **B) No, I want changes first**
+- **C) Other**
+```
+
+After A, write the files and report which ones changed.
+
+## Project-specific additions
+
+If the file `spec/steps/rules.md` exists in the project, read it and follow its instructions after completing the steps above. This file is optional and applies only to this step. If it does not exist, continue without it.

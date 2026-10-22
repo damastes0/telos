@@ -76,6 +76,12 @@ scratch:
    `{{ src_dir }}` changes through its source there; anything else outside
    goes under **Out of scope** as a manual step for the user.
 
+## Project rules
+
+If `{{ spec_dir }}/rules.md` exists, read it. When the idea contradicts a rule, call it
+out before pressing on: "*This idea would violate <rule>. The rule says <why>. Refine
+the idea or revisit the rule (`telos rules`)?*" The user decides.
+
 ## Expert panel
 
 If `{{ spec_dir }}/experts.md` exists, read it and bring in only the experts the idea
