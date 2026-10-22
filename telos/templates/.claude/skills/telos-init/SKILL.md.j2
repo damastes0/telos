@@ -1,20 +1,13 @@
 ---
 name: telos-init
-description: Initialize a telos project with a business analyst and chosen experts, one question at a time, then write {{ spec_dir }}/north_star.md, {{ spec_dir }}/architecture.md, {{ spec_dir }}/rules.md and seed the backlog. Use when the user runs `telos init`, or asks to initialize, define, or bootstrap the project spec.
+description: Initialize a telos project with a business analyst and chosen experts, one question at a time, then write {{ spec_dir }}/north_star.md plus one short file per invited expert, and seed the backlog. Use when the user runs `telos init`, or asks to initialize, define, or bootstrap the project spec.
 ---
 
 # Project init — define the project one question at a time
 
-Analyze code in `{{ src_dir }}`
-
 Someone has an idea and an empty repository. Your job is to run a **guided
-interview** that turns that idea into three documents the whole project hangs on:
-
-| File | Audience | Answers |
-|---|---|---|
-| `{{ spec_dir }}/north_star.md` | a business person pitching this to others | what it is, who it is for, why it wins, what "done" looks like |
-| `{{ spec_dir }}/architecture.md` | engineers joining the project | shape of the system, main parts, data, key technical decisions |
-| `{{ spec_dir }}/rules.md` | everyone (humans and agents) | how we work, what is always/never allowed |
+interview** that produces `{{ spec_dir }}/north_star.md` plus whatever files the invited
+experts decide to write.
 
 ## Intro
 
@@ -55,14 +48,20 @@ success metric. It becomes `{{ spec_dir }}/north_star.md`.
 Propose **4–7 project-specific experts**, each with a one-line reason why this project
 needs them. Mark the recommended ones with `➡️ *recommended*`. The user picks any number
 of them or adds their own. There is no fixed panel: every expert is chosen for this project.
+Give each expert a memorable, vivid name and role (e.g. "Pixel Pusher, web UI designer"),
+never a bare job title.
+
+On a re-run, the experts already listed in `{{ spec_dir }}/north_star.md` are the current
+team. Before asking more questions, ask the user whether to invite another expert, fire one,
+or change one, then draft questions for the resulting team.
 
 ```
 ❓ **Which experts should join the interview?**
 
-- **Architect** — boundaries, scale, integrations ➡️ *recommended*
-- **Payments engineer** — the money flow and its failure modes ➡️ *recommended*
-- **SRE** — deployment and who is on call
-- **Designer** — the one flow that must feel right
+- **Blueprint Bob, systems architect** — boundaries, scale, integrations ➡️ *recommended*
+- **Ledger Lena, payments engineer** — the money flow and its failure modes ➡️ *recommended*
+- **Pager Pete, SRE** — deployment and who is on call
+- **Pixel Pusher, web UI designer** — the one flow that must feel right
 ```
 
 ## Question queue
@@ -73,14 +72,14 @@ After the hand-off, each invited expert drafts its questions up front, with no c
   Blocking decisions come first.
 - Keep the queue **internal**. Show the user only the remaining count per expert:
   ```
-  Architect - 5
-  SRE - 18
-  Payments engineer - 3
+  Blueprint Bob - 5
+  Pager Pete - 18
+  Ledger Lena - 3
   ```
 - Ask the **highest-priority** question next, tagged with its expert, as one `❓` block
   with options and `➡️ *recommended*` wherever the answer space is enumerable:
   ```
-  ❓ **Architect:** What kind of thing is it?
+  ❓ **Blueprint Bob:** What kind of thing is it?
 
   - **A) CLI** ➡️ *recommended*
   - **B) Service**
@@ -95,7 +94,7 @@ After the hand-off, each invited expert drafts its questions up front, with no c
 
 ## Stop
 
-Stop asking as soon as the three documents can be written honestly. That happens when the
+Stop asking as soon as `{{ spec_dir }}/north_star.md` and the experts' files can be written honestly. That happens when the
 queue is empty or the user says "enough". Any question still unanswered becomes an
 **Open question** in the file of the expert who asked it.
 
@@ -120,17 +119,14 @@ success metric, timeline/milestones) plus the list of invited experts, each link
 file that expert wrote:
 
 ```
-- architect - {{ spec_dir }}/architecture.md
-- marketing - {{ spec_dir }}/marketing.md
+- Pixel Pusher, web UI designer - {{ spec_dir }}/ui.md
+- Ledger Lena, payments engineer - {{ spec_dir }}/payments.md
 ```
 
 ### One file per expert
 Each invited expert decides which file to write in `{{ spec_dir }}/` and what matters
 for this project from that expert's perspective. Record only decisions and facts that came
 out of the interview, and the expert's unanswered questions as open questions.
-
-`{{ spec_dir }}/architecture.md` and `{{ spec_dir }}/rules.md` must exist: telos reads them.
-Put the system's shape in the first, the always/never rules in the second (each with its reason).
 
 ## Create backlog tasks
 
