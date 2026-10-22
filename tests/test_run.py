@@ -45,6 +45,19 @@ class TestRun(InTempDir):
         assert result == 1
         assert len(calls) == telos.MAX_TASK_RUNS
 
+    def test_task_is_driven_to_done_before_the_next_starts(self):
+        Path("board/todo/second").mkdir(parents=True)
+
+        def advance(board, task):
+            target = {"inprogress": "review", "review": "done"}[board]
+            Path("board", board, task, "next").write_text(target)
+
+        result, calls = self.run_with_agent(advance)
+        assert result == 0
+        tasks = [task for _, task in calls]
+        assert tasks == [tasks[0]] * 2 + [tasks[2]] * 2, calls
+        assert tasks[0] != tasks[2]
+
     def test_force_retries_blocked_task(self):
         blocked = Path("board/todo/blocked")
         blocked.mkdir(parents=True)
