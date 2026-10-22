@@ -14,7 +14,7 @@ class TestUpdate(InTempDir):
     def test_expert_and_init_skills_share_experts_partial(self):
         telos.Telos().update()
         heading = "Which experts should join the interview?"
-        for name in ("telos-expert", "telos-init"):
+        for name in ("telos-expert", "telos-experts-hire", "telos-init"):
             text = Path(telos.SKILLS_DIR, name, "SKILL.md").read_text()
             assert heading in text
             assert "{{" not in text and "{%" not in text

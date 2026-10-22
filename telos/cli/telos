@@ -951,6 +951,8 @@ def read_experts() -> dict[str, str]:
 
 
 def cmd_experts(args):
+    if args.action == "hire":
+        return Telos().run_skill("telos-experts-hire")
     experts = read_experts()
     if args.action != "fire":
         for line in experts.values():
@@ -2392,12 +2394,12 @@ def build_parser():
 
     sub.add_parser("expert", help="hire, fire or change project experts")
 
-    p_experts = sub.add_parser("experts", help="list project experts, or fire some")
+    p_experts = sub.add_parser("experts", help="list project experts, hire or fire some")
     p_experts.add_argument(
         "action",
         nargs="?",
-        choices=["fire"],
-        help="fire: pick experts to remove; omit to list them",
+        choices=["hire", "fire"],
+        help="hire: add experts; fire: pick experts to remove; omit to list them",
     )
 
     p_idea = sub.add_parser("idea", help="run the agent on the ideas board prompt")
