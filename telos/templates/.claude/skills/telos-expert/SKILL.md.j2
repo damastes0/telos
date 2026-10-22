@@ -16,7 +16,7 @@ stop. If `{{ spec_dir }}/experts.md` is missing because init skipped experts, yo
 ## Changes
 
 Nothing is written until the draft is approved. Ask one `❓` question at a time, with
-`**A) Hire** / **B) Fire** / **C) Change** / **D) Done**`. Mark D `➡️ *recommended*`
+`**A) Hire** / **B) Fire** / **C) Change** / **X) Fire everyone** / **D) Done**`. Mark D `➡️ *recommended*`
 once at least one change has been made.
 
 - **Hire:** suggest experts that fit the project, read from `{{ spec_dir }}` and
@@ -24,10 +24,14 @@ once at least one change has been made.
   with the 4 files described below.
 - **Fire:** the user picks an expert. Note it in the draft for removal of its line from
   `{{ spec_dir }}/experts.md`. Its directory is kept; say so.
+- **X) Fire everyone:** every expert is fired. Note it in the draft: `{{ spec_dir }}/experts.md`
+  is wiped (emptied of all lines); the directories are kept.
 - **Change:** the user picks an expert and gives the new title or scope. Note the edit
   to that expert's files in the draft.
 
 {% include "partials/experts.md" %}
+
+{% include "partials/expert_panel.md" %}
 
 ## After Done
 
@@ -43,7 +47,7 @@ present this dialog:
 ```
 
 After A, write the new experts' directories, edit the changed experts' files in place,
-and update `{{ spec_dir }}/experts.md` (hires add a line, fires remove one).
+and update `{{ spec_dir }}/experts.md` (hires add a line, fires remove one, X wipes the file).
 `{{ spec_dir }}/north_star.md` keeps no team list; make sure it points to
 `{{ spec_dir }}/experts.md` and `{{ spec_dir }}/rules.md` (when each exists).
 

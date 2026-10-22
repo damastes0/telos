@@ -30,6 +30,12 @@ class TestUpdate(InTempDir):
                 assert name in text
             assert "experts.md" in text
         assert "no expert files" in init
+        assert "Business Analyst" in init and "too" in init
+        assert "Fire everyone" in expert
+        propose = Path(telos.SKILLS_DIR, "telos-propose", "SKILL.md").read_text()
+        assert "experts.md" in propose and "topics.md" in propose
+        for text in (init, expert, propose):
+            assert "Expert panel discussion" in text
         assert "old layout" in expert
 
     def test_update_merges_allowlist_on_new_file(self):
