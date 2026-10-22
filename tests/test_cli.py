@@ -9,6 +9,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
 
+import ruamel.yaml.error
 import yaml
 
 from telos_loader import telos, InTempDir, make_src, make_task
@@ -1000,19 +1001,31 @@ class TestConfigDuplicateKeys(InTempDir):
     def test_top_level_duplicate_exits_with_line(self):
         with self.assertRaises(SystemExit) as raised:
             self.load_config("env: {}\nproject: {}\nenv:\n  WEBCORE_PATH: ~/x\n")
-        assert "duplicate key 'env' at line 3" in str(raised.exception)
+        message = str(raised.exception)
+        assert 'duplicate key "env"' in message and "at line 3" in message
 
     def test_nested_duplicate_exits(self):
         with self.assertRaises(SystemExit):
             self.load_config("sandbox:\n  allow: []\n  allow: []\n")
 
     def test_other_yaml_errors_are_not_reported_as_duplicates(self):
-        with self.assertRaises(yaml.constructor.ConstructorError):
-            self.load_config("env: !!python/object:os.system {}\n")
+        with self.assertRaises(ruamel.yaml.error.YAMLError):
+            self.load_config("env: [\n")
 
     def test_config_without_duplicates_loads(self):
         loaded = self.load_config("env:\n  WEBCORE_PATH: ~/x\n")
         assert loaded.config["env"] == {"WEBCORE_PATH": "~/x"}
+
+
+class TestConfigSavePreserves(InTempDir):
+    def test_save_keeps_comments_and_key_order(self):
+        text = "# my config\nsandbox:\n  allow: []  # extra dirs\nagent:\n  default: claude\n"
+        Path(telos.CONFIG_PATH).write_text(text)
+        telos.Telos().save()
+        saved = Path(telos.CONFIG_PATH).read_text()
+        assert "# my config" in saved
+        assert "# extra dirs" in saved
+        assert saved.index("sandbox:") < saved.index("agent:")
 
 
 class TestNextHint(unittest.TestCase):
