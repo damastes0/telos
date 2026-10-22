@@ -17,6 +17,10 @@ and write:
 {{ board_backlog_dir }}/<slug>/implementation.md
 ```
 
+## Files and commands
+
+{% include "partials/single_commands.md" %}
+
 ## Steps
 
 1. Read `description.md`, `dependencies.md` if it exists, and anything
@@ -48,7 +52,8 @@ and write:
    `telos update`) is changed only through its source in the clone, never
    as the generated copy.
 3. Stack on tasks that change the same file. List the files named in the new
-   `implementation.md` (the `src/...` paths its steps touch). For every task
+   `implementation.md` (the `src/...` paths its steps touch). Check the boards
+   with separate `ls -d` commands, never in a chain or with `cd`. For every task
    in `{{ board_todo_dir }}`, `{{ board_inprogress_dir }}`,
    `{{ board_review_dir }}` and `{{ board_done_dir }}` that has an
    `implementation.md`, compare the files it names with that list. Any shared
@@ -88,9 +93,10 @@ processed above) to:
 {{ board_todo_dir }}/<slug>/
 ```
 
-Move = one `mv <from>/<task> <to>/` shell command. Never copy files or
-recreate the directory; afterwards the task must exist in exactly one
-board (check `ls -d {{ board_dir }}/*/<task>`).
+Move = one `mv <from>/<task> <to>/` shell command alone, with relative
+paths like `{{ board_backlog_dir }}/<task>`. Never copy files or recreate
+the directory; afterwards the task must exist in exactly one board (check
+with a single `ls -d {{ board_dir }}/*/<task>`, no pipe or chain).
 
 If the user does not agree with the plan, leave `implementation.md` in place
 for revision and do not move anything.

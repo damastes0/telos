@@ -15,7 +15,7 @@ Two arguments, in order:
 1. `task` — the task directory name, the task's `<slug>`.
 2. `base` — the branch the task is being rebased onto.
 
-The task can be on any board (`ls -d {{ board_dir }}/*/<task>`) — leave it
+The task can be on any board (find it with a single `ls -d {{ board_dir }}/*/<task>`, no pipes or chains) — leave it
 there, except when giving up (below). If an argument is missing or the task
 directory does not exist, say so and stop.
 

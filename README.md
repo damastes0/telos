@@ -89,8 +89,10 @@ source ~/venv/bin/activate
 telos run
 ```
 
-Interactive sessions are not sandboxed. telos no longer generates
-`.claude/settings.json`; delete an existing one by hand.
+Interactive sessions are not sandboxed. `telos update` merges a fixed
+board/spec allowlist into `permissions.allow` of `.claude/settings.json`: it
+adds only missing entries, and leaves a file with invalid JSON untouched with a
+warning.
 
 ## Environment variables
 

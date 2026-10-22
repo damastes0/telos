@@ -16,7 +16,7 @@ One argument: `task` — the task directory name,
 `<slug>`. `blocked.md` describes the problem.
 
 The task lives at `{{ board_dir }}/<board>/<task>/` with `<board>` one of
-`todo`, `inprogress` or `review` (`ls -d {{ board_dir }}/*/<task>`). If the
+`todo`, `inprogress` or `review` (find it with a single `ls -d {{ board_dir }}/*/<task>`, no pipes or chains). If the
 directory does not exist, say so and stop.
 
 Read `description.md`, `implementation.md`, `dependencies.md` (if present),
