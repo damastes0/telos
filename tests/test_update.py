@@ -19,6 +19,12 @@ class TestUpdate(InTempDir):
             assert heading in text
             assert "{{" not in text and "{%" not in text
 
+    def test_speak_skill_rendered(self):
+        telos.Telos().update()
+        text = Path(telos.SKILLS_DIR, "telos-experts-speak", "SKILL.md").read_text()
+        assert "{{" not in text and "{%" not in text
+        assert "idea.md" in text and "persona.md" in text
+
     def test_skills_describe_expert_layout(self):
         telos.Telos().update()
         init = Path(telos.SKILLS_DIR, "telos-init", "SKILL.md").read_text()
