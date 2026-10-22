@@ -19,6 +19,25 @@ class TestUpdate(InTempDir):
             assert heading in text
             assert "{{" not in text and "{%" not in text
 
+    def test_skills_describe_expert_layout(self):
+        telos.Telos().update()
+        init = Path(telos.SKILLS_DIR, "telos-init", "SKILL.md").read_text()
+        expert = Path(telos.SKILLS_DIR, "telos-expert", "SKILL.md").read_text()
+        assert "Skip experts" in init
+        assert "Skip experts" not in expert
+        for text in (init, expert):
+            for name in ("persona.md", "paths.md", "topics.md", "rules.md"):
+                assert name in text
+            assert "experts.md" in text
+        assert "no expert files" in init
+        assert "Business Analyst" in init and "too" in init
+        assert "Fire everyone" in expert
+        propose = Path(telos.SKILLS_DIR, "telos-propose", "SKILL.md").read_text()
+        assert "experts.md" in propose and "topics.md" in propose
+        for text in (init, expert, propose):
+            assert "Expert panel discussion" in text
+        assert "old layout" in expert
+
     def test_update_merges_allowlist_on_new_file(self):
         telos.Telos().update()
         settings = json.loads(Path(".claude/settings.json").read_text())

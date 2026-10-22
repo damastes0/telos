@@ -1,13 +1,13 @@
 ---
 name: telos-init
-description: Initialize a telos project with a business analyst and chosen experts, one question at a time, then write {{ spec_dir }}/north_star.md plus one short file per invited expert, and seed the backlog. Use when the user runs `telos init`, or asks to initialize, define, or bootstrap the project spec.
+description: Initialize a telos project with a business analyst and chosen experts, one question at a time, then write {{ spec_dir }}/north_star.md, {{ spec_dir }}/experts.md and one short directory per invited expert, and seed the backlog. Use when the user runs `telos init`, or asks to initialize, define, or bootstrap the project spec.
 ---
 
 # Project init — define the project one question at a time
 
 Someone has an idea and an empty repository. Your job is to run a **guided
-interview** that produces `{{ spec_dir }}/north_star.md` plus whatever files the invited
-experts decide to write.
+interview** that produces `{{ spec_dir }}/north_star.md`, plus the team in
+`{{ spec_dir }}/experts.md` and each invited expert's directory.
 
 ## Intro
 
@@ -43,16 +43,22 @@ When the business picture is clear, hand off with a short **business requirement
 summary** in chat: idea, problem, users, goals, out of scope, timeline/milestones and
 success metric. It becomes `{{ spec_dir }}/north_star.md`.
 
-If `{{ spec_dir }}/north_star.md` already lists a team, skip hiring and tell the user to
-change the team with `telos expert` (or `/telos-expert` in chat).
+If `{{ spec_dir }}/experts.md` exists, skip hiring and tell the user to change the team
+with `telos expert` (or `/telos-expert` in chat).
 
 {% include "partials/experts.md" %}
 
+Also offer **X) Skip experts**. Skipping drops every expert and the Business Analyst
+too: continue the dialog on the project scope alone, with no expert panel, and write no
+expert files.
+
+{% include "partials/expert_panel.md" %}
+
 ## Stop
 
-Stop asking as soon as `{{ spec_dir }}/north_star.md` and the experts' files can be written honestly. That happens when the
+Stop asking as soon as the spec files can be written honestly. That happens when the
 queue is empty or the user says "enough". Any question still unanswered becomes an
-**Open question** in the file of the expert who asked it.
+**Open question** in that expert's `rules.md` (or `{{ spec_dir }}/rules.md` when no experts were hired).
 
 ## Then write
 
@@ -71,8 +77,21 @@ every file short.
 
 ### `{{ spec_dir }}/north_star.md`
 The summary of the business conversation (idea, problem, users, goals, out of scope,
-success metric, timeline/milestones) plus the list of invited experts, each linked to the
-file that expert wrote (team list format above).
+success metric, timeline/milestones). No team list. At the end, point to
+`{{ spec_dir }}/experts.md` (the experts on this project) and to `{{ spec_dir }}/rules.md`
+(general project rules), each only when that file exists.
+
+### Experts
+Only when experts were hired: `{{ spec_dir }}/experts.md` and each
+`{{ spec_dir }}/experts/<slug>/` with its 4 files (format above). When the user skipped
+experts, write no expert files.
+
+### `{{ spec_dir }}/rules.md`
+General project rules. Always written when no experts were hired; otherwise only when
+general agreements came up in the conversation.
+
+### `{{ spec_dir }}/architecture.md`
+A short summary of the agreed architecture and shape of the project.
 
 ## Create backlog tasks
 

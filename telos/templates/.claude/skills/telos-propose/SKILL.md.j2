@@ -76,6 +76,20 @@ scratch:
    `{{ src_dir }}` changes through its source there; anything else outside
    goes under **Out of scope** as a manual step for the user.
 
+## Expert panel
+
+If `{{ spec_dir }}/experts.md` exists, read it and bring in only the experts the idea
+needs. An expert is relevant when the idea touches one of its `topics.md` entries or a
+path in its `paths.md` (also the paths of the code the idea would change). Tell the user
+which experts joined and why; skip the rest. Their `persona.md` and `rules.md` guide
+how they challenge the idea. Without `experts.md`, or with no relevant expert, press the
+idea alone.
+
+{% include "partials/expert_panel.md" %}
+
+Questions from the panel replace nothing in the rules above: still one question at a
+time, and the idea must still end up sharp.
+
 ## Files and commands
 
 {% include "partials/single_commands.md" %}
