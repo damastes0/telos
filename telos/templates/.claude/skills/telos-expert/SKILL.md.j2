@@ -1,15 +1,17 @@
 ---
 name: telos-expert
-description: Hire, fire or change the project's experts listed in {{ spec_dir }}/north_star.md, then interview only the new or changed experts and write their spec files. Use when the user runs `telos expert`, or asks to hire, fire, change or list project experts.
+description: Hire, fire or change the project's experts listed in {{ spec_dir }}/experts.md, then interview only the new or changed experts and write their expert files. Use when the user runs `telos expert`, or asks to hire, fire, change or list project experts.
 ---
 
 # Project experts — change the team after init
 
 ## Intro
 
-Show the current team from `{{ spec_dir }}/north_star.md`, each expert with its file.
-With no `north_star.md`, or no team listed in it, tell the user to run `telos init`
-first and stop.
+Show the current team from `{{ spec_dir }}/experts.md`, each expert with its directory.
+With no `{{ spec_dir }}/north_star.md`, tell the user to run `telos init` first and stop.
+If the team is listed in `north_star.md` or the experts are flat files in
+`{{ spec_dir }}/` (the old layout), tell the user to rerun the setup (`telos init`) and
+stop. If `{{ spec_dir }}/experts.md` is missing because init skipped experts, you may hire.
 
 ## Changes
 
@@ -18,11 +20,12 @@ Nothing is written until the draft is approved. Ask one `❓` question at a time
 once at least one change has been made.
 
 - **Hire:** suggest experts that fit the project, read from `{{ spec_dir }}` and
-  `{{ src_dir }}`, never anyone already on the team.
-- **Fire:** the user picks an expert. Note it in the draft for removal from the team
-  list in `{{ spec_dir }}/north_star.md`. Its spec file is kept; say so.
-- **Change:** the user picks an expert and gives the new title or scope. Note the change in the
-  draft.
+  `{{ src_dir }}`, never anyone already on the team. Each hire gets a new directory
+  with the 4 files described below.
+- **Fire:** the user picks an expert. Note it in the draft for removal of its line from
+  `{{ spec_dir }}/experts.md`. Its directory is kept; say so.
+- **Change:** the user picks an expert and gives the new title or scope. Note the edit
+  to that expert's files in the draft.
 
 {% include "partials/experts.md" %}
 
@@ -39,7 +42,9 @@ present this dialog:
 - **C) Other**
 ```
 
-After A, write the new and changed experts' files and the updated team list (hires,
-fires and changes) in `{{ spec_dir }}/north_star.md`.
+After A, write the new experts' directories, edit the changed experts' files in place,
+and update `{{ spec_dir }}/experts.md` (hires add a line, fires remove one).
+`{{ spec_dir }}/north_star.md` keeps no team list; make sure it points to
+`{{ spec_dir }}/experts.md` and `{{ spec_dir }}/rules.md` (when each exists).
 
 Finally: report the files created or updated and list any open questions in one place.

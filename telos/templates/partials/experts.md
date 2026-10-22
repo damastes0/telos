@@ -8,10 +8,10 @@ Refer to each expert by job title only (e.g. "Web UI designer"), never by a pers
 ```
 ❓ **Which experts should join the interview?**
 
-- **Systems architect** — boundaries, scale, integrations ➡️ *recommended*
-- **Payments engineer** — the money flow and its failure modes ➡️ *recommended*
-- **SRE** — deployment and who is on call
-- **Web UI designer** — the one flow that must feel right
+- **A) Systems architect** — boundaries, scale, integrations ➡️ *recommended*
+- **B) Payments engineer** — the money flow and its failure modes ➡️ *recommended*
+- **C) SRE** — deployment and who is on call
+- **D) Web UI designer** — the one flow that must feel right
 ```
 
 ## Question queue
@@ -44,13 +44,22 @@ Each new expert drafts its questions up front, with no count limit.
 
 ## Expert files and team list
 
-Each invited expert decides which file to write in `{{ spec_dir }}/` and what matters
-for this project from that expert's perspective. Record only decisions and facts that came
-out of the interview, and the expert's unanswered questions as open questions.
+Each hired expert gets a directory `{{ spec_dir }}/experts/<slug>/`. `<slug>` is the job
+title lowercased, words joined with `_` (e.g. `web_ui_designer`). Four short files, filled
+only with what came out of the interview (unanswered questions become open questions
+in `rules.md`):
 
-The team is listed in `{{ spec_dir }}/north_star.md`, each expert linked to its file:
+- `persona.md`: a short description of the persona's character.
+- `paths.md`: the source paths this persona cares about. Created empty; never filled now.
+- `topics.md`: the persona's topics of interest (e.g. db, security, backup).
+- `rules.md`: a short initial set of the persona's rules and work standards.
+
+The team is listed in `{{ spec_dir }}/experts.md`, one line per expert with its directory:
 
 ```
-- Web UI designer - {{ spec_dir }}/ui.md
-- Payments engineer - {{ spec_dir }}/payments.md
+systems_architect: {{ spec_dir }}/experts/systems_architect/
+web_ui_designer:   {{ spec_dir }}/experts/web_ui_designer/
 ```
+
+General project agreements that belong to no persona go in `{{ spec_dir }}/rules.md`; the
+agreed shape of the project goes in `{{ spec_dir }}/architecture.md`.
