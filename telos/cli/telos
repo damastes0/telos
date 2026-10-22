@@ -936,10 +936,6 @@ def cmd_init(args):
     telos.run_skill("telos-init")
 
 
-def cmd_expert(args):
-    return Telos().run_skill("telos-expert")
-
-
 def cmd_rules(args):
     return Telos().run_skill("telos-rules")
 
@@ -965,7 +961,7 @@ def cmd_experts(args):
         if name is None:
             if not experts:
                 print(
-                    "No experts yet; run `telos expert` or `telos experts hire` first",
+                    "No experts yet; run `telos experts hire` first",
                     file=sys.stderr,
                 )
                 return 1
@@ -2363,7 +2359,7 @@ def send_back_to_todo(task: Task, reason: str) -> None:
 
 
 COMMAND_SECTIONS = {
-    "setup": ["init", "update", "expert", "experts"],
+    "setup": ["init", "update", "experts"],
     "creation": ["idea", "propose", "rules", "plan"],
     "development": ["add", "pop", "drop", "revisit"],
     "execution": ["run", "unblock"],
@@ -2414,8 +2410,6 @@ def build_parser():
     )
 
     sub.add_parser("update", help="update telos templates")
-
-    sub.add_parser("expert", help="hire, fire or change project experts")
 
     sub.add_parser("rules", help="discuss and maintain project rules")
 

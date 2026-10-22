@@ -11,10 +11,10 @@ class TestUpdate(InTempDir):
         assert Path(telos.SKILLS_DIR, "telos-propose", "SKILL.md").exists()
         assert Path(telos.SKILLS_DIR, "telos-run", "SKILL.md").exists()
 
-    def test_expert_and_init_skills_share_experts_partial(self):
+    def test_hire_and_init_skills_share_experts_partial(self):
         telos.Telos().update()
         heading = "Which experts should join the interview?"
-        for name in ("telos-expert", "telos-experts-hire", "telos-init"):
+        for name in ("telos-experts-hire", "telos-init"):
             text = Path(telos.SKILLS_DIR, name, "SKILL.md").read_text()
             assert heading in text
             assert "{{" not in text and "{%" not in text
@@ -28,7 +28,7 @@ class TestUpdate(InTempDir):
     def test_skills_describe_expert_layout(self):
         telos.Telos().update()
         init = Path(telos.SKILLS_DIR, "telos-init", "SKILL.md").read_text()
-        expert = Path(telos.SKILLS_DIR, "telos-expert", "SKILL.md").read_text()
+        expert = Path(telos.SKILLS_DIR, "telos-experts-hire", "SKILL.md").read_text()
         assert "Skip experts" in init
         assert "Skip experts" not in expert
         for text in (init, expert):
@@ -37,12 +37,10 @@ class TestUpdate(InTempDir):
             assert "experts.md" in text
         assert "no expert files" in init
         assert "Business Analyst" in init and "too" in init
-        assert "Fire everyone" in expert
         propose = Path(telos.SKILLS_DIR, "telos-propose", "SKILL.md").read_text()
         assert "experts.md" in propose and "topics.md" in propose
         for text in (init, expert, propose):
             assert "Expert panel discussion" in text
-        assert "old layout" in expert
 
     def test_update_merges_allowlist_on_new_file(self):
         telos.Telos().update()
