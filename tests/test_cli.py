@@ -394,6 +394,11 @@ class TestExperts(InTempDir):
         self.experts("fire", ["4"])
         assert Path("spec/experts.md").read_text() == self.LINES
 
+    def test_hire_runs_skill(self):
+        with mock.patch.object(telos.Telos, "run_skill", return_value=0) as run_skill:
+            self.experts("hire")
+        run_skill.assert_called_once_with("telos-experts-hire")
+
     def test_no_experts_file(self):
         Path("spec/experts.md").unlink()
         assert self.experts(None) == ""
