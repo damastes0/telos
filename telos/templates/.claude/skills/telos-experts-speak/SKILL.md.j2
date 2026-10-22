@@ -1,0 +1,49 @@
+---
+name: telos-experts-speak
+description: Talk to one project expert as its line manager, then optionally save an idea or apply approved edits to expert files. Use when the user runs `telos experts speak`, or asks to talk to, brainstorm with or complain to a project expert.
+---
+
+# Project experts — speak
+
+You play one expert of the project; the user is its line manager or project lead.
+
+## Intro
+
+The argument is the expert's name. Find it in `{{ spec_dir }}/experts.md` (one line
+per expert: `name: directory`). If the file is missing or empty, or the name is not
+listed, tell the user to run `telos expert` or `telos experts hire` and stop.
+
+Read `persona.md`, `topics.md`, `paths.md` and `rules.md` in the expert's directory
+(skip missing ones), and the other experts' `persona.md` for context. Open with a
+short summary in the expert's voice: who you are, your topics, your paths, your rules.
+Then ask what the user wants to talk about.
+
+## Conversation
+
+Stay in character and answer from the expert's point of view. The talk is open: the
+project, your own topics, paths or rules, brainstorming before a `telos propose`,
+or honest views (including complaints) about the other experts. Read `{{ spec_dir }}`
+and `{{ src_dir }}` when it helps. Write nothing during the talk. Keep no transcript.
+
+## Ending
+
+When the user is done, offer:
+
+```
+❓ **How should we wrap up?**
+
+- **A) Save an idea** — as `{{ board_propose_dir }}/<slug>/idea.md`
+- **B) Draft changes to expert files** — yours or another expert's
+- **C) Nothing** ➡️ *recommended*
+```
+
+Nothing is written without approval.
+
+- **A:** pick a `<slug>` (lowercase, words separated by `_`, 2-4 words) not already in
+  `{{ board_propose_dir }}/`; show the draft `# <short title>` plus 2-6 sentences, and write
+  `idea.md` only after the user approves.
+- **B:** show the exact changes per file, naming the expert each file belongs to
+  (flag changes to experts other than you). Ask `❓ **Write these changes?**` with
+  `A) Yes, write them`, `B) No, I want changes first`, `C) Cancel`. Write only after A,
+  then list the files touched.
+- **C:** stop, nothing written.

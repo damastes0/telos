@@ -960,6 +960,23 @@ def cmd_experts(args):
     if args.action == "hr":
         return Telos().run_skill("telos-experts-hr")
     experts = read_experts()
+    if args.action == "speak":
+        name = args.expert
+        if name is None:
+            if not experts:
+                print(
+                    "No experts yet; run `telos expert` or `telos experts hire` first",
+                    file=sys.stderr,
+                )
+                return 1
+            name = select_menu(list(experts), "Choose an expert to talk to", allow_none=True)
+            if name is None:
+                return 0
+        elif name not in experts:
+            print(f"No expert `{name}`; known: {', '.join(experts) or 'none'}", file=sys.stderr)
+            return 1
+        Telos().run_skill("telos-experts-speak", name)
+        return 0
     if args.action != "fire":
         for line in experts.values():
             name, directory = line.split(":", 1)
@@ -2406,9 +2423,15 @@ def build_parser():
     p_experts.add_argument(
         "action",
         nargs="?",
-        choices=["hire", "fire", "hr"],
+        choices=["hire", "fire", "hr", "speak"],
         help="hire: add experts; fire: pick experts to remove; "
-        "hr: keep/fire/promote/demote verdicts; omit to list them",
+        "hr: keep/fire/promote/demote verdicts; "
+        "speak: talk to one expert; omit to list them",
+    )
+    p_experts.add_argument(
+        "expert",
+        nargs="?",
+        help="speak: the expert to talk to; omit to pick from a menu",
     )
 
     p_idea = sub.add_parser("idea", help="run the agent on the ideas board prompt")

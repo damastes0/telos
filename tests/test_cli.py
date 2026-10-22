@@ -396,6 +396,37 @@ class TestExperts(InTempDir):
         self.experts("fire", ["1"])
         assert Path("spec/experts.md").read_text() == ""
 
+    def speak(self, expert, answers=()):
+        args = SimpleNamespace(action="speak", expert=expert)
+        with mock.patch("builtins.input", side_effect=list(answers)), mock.patch.object(
+            telos.Telos, "run_skill"
+        ) as run, mock.patch.object(telos.Telos, "__init__", return_value=None):
+            code = telos.cmd_experts(args)
+        return code, run
+
+    def test_speak_named_expert(self):
+        code, run = self.speak("designer")
+        assert code == 0
+        run.assert_called_once_with("telos-experts-speak", "designer")
+
+    def test_speak_unknown_expert(self):
+        code, run = self.speak("nobody")
+        assert code == 1
+        run.assert_not_called()
+
+    def test_speak_menu_pick_and_none(self):
+        _, run = self.speak(None, ["2"])
+        run.assert_called_once_with("telos-experts-speak", "designer")
+        code, run = self.speak(None, ["3"])
+        assert code == 0
+        run.assert_not_called()
+
+    def test_speak_no_experts(self):
+        Path("spec/experts.md").write_text("")
+        code, run = self.speak(None)
+        assert code == 1
+        run.assert_not_called()
+
     def test_fire_none_does_nothing(self):
         self.experts("fire", ["4"])
         assert Path("spec/experts.md").read_text() == self.LINES
