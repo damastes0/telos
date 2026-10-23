@@ -1,6 +1,6 @@
 ---
 name: telos-init
-description: Initialize a telos project with a business analyst and chosen experts, one question at a time, then write {{ spec_dir }}/north_star.md, {{ spec_dir }}/experts.md and one short directory per invited expert, and seed the backlog. Use when the user runs `telos init`, or asks to initialize, define, or bootstrap the project spec.
+description: Initialize a telos project with a business analyst and chosen experts, one question at a time, then write {{ spec_dir }}/north_star.md, {{ spec_dir }}/experts.md and one short directory per invited expert, and seed proposal ideas. Use when the user runs `telos init`, or asks to initialize, define, or bootstrap the project spec.
 ---
 
 # Project init — define the project one question at a time
@@ -93,15 +93,20 @@ general agreements came up in the conversation.
 ### `{{ spec_dir }}/architecture.md`
 A short summary of the agreed architecture and shape of the project.
 
-## Create backlog tasks
+## Seed proposal ideas
 
-Add tasks to `{{ board_backlog_dir }}/`. Tasks to be done as a next step to quickly
-move the project forward. Suggestions:
+Write at most 5 ideas to `{{ board_propose_dir }}/<slug>/idea.md`, one directory each.
+They bootstrap the project (structure, how to run and test, first docs, first workflow),
+they do not build it. Features from `{{ spec_dir }}/north_star.md` are left for the user
+to capture later. Each `idea.md` has `# <title>`, `## Problem`, `## Smallest version` and
+`## Out of scope`, and nothing else. Never write `description.md`, `type.md` or anything
+under `{{ board_backlog_dir }}/`.
 
-- create project structure
-- create project initialization tasks
-- create project testing tasks
-- create project documentation tasks
-- etc.
+When `{{ src_dir }}` is empty or holds only a README, always add a `project_hello_world`
+idea: one entry point that prints or serves hello world, the stack's standard manifest
+(e.g. `pyproject.toml`, `package.json`), one passing test, and a README with run and test
+commands. No CI, linters, Docker or extra layers unless the user asked for them during init.
+When `{{ src_dir }}` already has code, add no hello-world idea.
 
-Finally: report the files created/updated and list any open questions in one place.
+Finally: report the spec files written and the seeded ideas, list any open questions in
+one place, and end with `next: telos propose <slug>`.
