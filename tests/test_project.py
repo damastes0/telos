@@ -6,9 +6,7 @@ from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from unittest import mock
 
-import yaml
-
-from telos_loader import telos, InTempDir, make_src, make_task, git
+from telos_loader import load_yaml, telos, InTempDir, make_src, make_task, git
 
 
 def make_remote(name, tag=None):
@@ -47,7 +45,7 @@ class TestProjectConfig(InTempDir):
     def test_save_writes_project_only(self):
         Path(".telos.yaml").write_text("src: {repo: a, branch: main}\n")
         telos.Telos().save()
-        saved = yaml.safe_load(Path(".telos.yaml").read_text())
+        saved = load_yaml(Path(".telos.yaml").read_text())
         self.assertNotIn("src", saved)
         self.assertEqual(saved["project"]["src"]["branch"], "main")
 
