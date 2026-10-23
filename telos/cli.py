@@ -45,8 +45,11 @@ from .config import (
     CONFIG_DEFAULT,
     CONFIG_PATH,
     PROJECT_DEFAULT,
+    Config,
     Projects,
+    SkillSettings,
     config_yaml,
+    migrate_agent_model,
     sync_mapping,
 )
 from .vcs import Repo
@@ -129,7 +132,11 @@ def select_menu(
 
 
 class Telos:
-    def __init__(self):
+    def __init__(self, agents: dict | None = None, vcs=Repo):
+        """`agents` (name -> Agent) and `vcs` (path -> Vcs) are the seams tests
+        replace with fakes."""
+        self.agents = AGENTS if agents is None else agents
+        self.vcs = vcs
         path = Path(CONFIG_PATH)
         loaded = None
         if path.exists():
@@ -150,12 +157,7 @@ class Telos:
         projects = self.config.setdefault("project", {})
         projects.setdefault("src", legacy)
         # the legacy `agent.model` is the claude model
-        legacy_model = self.config["agent"].pop("model", None)
-        if legacy_model and not self.agent_settings("claude").get("model"):
-            self.config["agent"]["claude"] = {
-                **self.agent_settings("claude"),
-                "model": legacy_model,
-            }
+        migrate_agent_model(self.config)
         self.projects = Projects(
             self,
             {
@@ -175,28 +177,30 @@ class Telos:
 
     def repo(self, name: str) -> "Repo":
         """The checkout of project `name`: `src/` or `<name>/`."""
-        return Repo(name)
+        return self.vcs(name)
+
+    @property
+    def settings(self) -> Config:
+        """The typed view of `self.config`, read by the callers below."""
+        return Config.from_dict({**self.config, "project": dict(self.projects)})
 
     def base_branch(self, project: str) -> str:
-        return self.projects[project]["branch"]
+        return self.settings.projects[project].branch
 
     def agent(self, skill: str) -> str:
         """Agent for `skill`: its `skills.<skill>.agent`, else `agent.default`,
         else claude."""
-        configured = self.config["skills"].get(skill, {}).get("agent")
-        return configured or self.config["agent"].get("default") or "claude"
-
-    def agent_settings(self, agent: str) -> dict:
-        """The `agent.<name>` stanza, empty when absent or not a mapping."""
-        settings = self.config["agent"].get(agent)
-        return settings if isinstance(settings, dict) else {}
+        settings = self.settings
+        configured = settings.skills.get(skill, SkillSettings()).agent
+        return configured or settings.default_agent or "claude"
 
     def model(self, skill: str) -> str | None:
         """Model for `skill`: its `skills.<skill>.model`, else the model of its
         agent (`agent.<name>.model`), else None (the agent's own default
         model)."""
-        configured = self.config["skills"].get(skill, {}).get("model")
-        agent_model = self.agent_settings(self.agent(skill)).get("model")
+        settings = self.settings
+        configured = settings.skills.get(skill, SkillSettings()).model
+        agent_model = settings.agent_settings(self.agent(skill)).model
         return configured or agent_model
 
     def save(self):
@@ -254,8 +258,10 @@ class Telos:
         prompt = " ".join([f"/{name}", *filter(None, args)])
         skill = name.removeprefix("telos-")
         agent = self.agent(skill)
-        if agent not in AGENTS:
-            sys.exit(f"Unknown agent '{agent}' for {name}; known: {', '.join(AGENTS)}")
+        if agent not in self.agents:
+            sys.exit(
+                f"Unknown agent '{agent}' for {name}; known: {', '.join(self.agents)}"
+            )
         # task runs (allowed_dirs) get a sandbox limiting writes only;
         # interactive runs get no sandbox
         cwd = sandbox = None
@@ -264,25 +270,26 @@ class Telos:
             cwd, settings, dirs = task_sandbox(allowed_dirs, extra_allow)
             sandbox = (settings, dirs, extra_allow)
         headless = not interactive or not sys.stdin.isatty()
-        cmd = AGENTS[agent](prompt, self.model(skill), headless, sandbox, os.getcwd())
-        cli = self.agent_settings(agent).get("cli")
+        cmd = self.agents[agent].argv(
+            prompt, self.model(skill), headless, sandbox, os.getcwd()
+        )
+        cli = self.settings.agent_settings(agent).cli
         if cli:
             cmd[0] = cli
         subprocess.run(cmd, check=True, env=self.skill_env(), cwd=cwd)
 
     def sandbox_allow(self) -> list[str]:
         """Extra writable dirs, `sandbox.allow` in .telos.yaml."""
-        allow = self.config.get("sandbox", {}).get("allow", [])
-        return [os.path.expanduser(d) for d in allow]
+        return [os.path.expanduser(d) for d in self.settings.sandbox_allow]
 
     def skill_env(self) -> dict[str, str]:
         """os.environ plus the git author/committer read here: the agent's
         sandbox may hide the global git config, so its `git rebase --continue`
         could not commit. The `env:` config entries are added too; the shell wins."""
         env = dict(os.environ)
-        for key, value in self.config["env"].items():
+        for key, value in self.settings.env.items():
             env.setdefault(key, os.path.expanduser(str(value)))
-        project = Repo(".")
+        project = self.repo(".")
         for key, role in (("name", "NAME"), ("email", "EMAIL")):
             value = project.config(f"user.{key}")
             if value:
@@ -642,9 +649,8 @@ def cmd_project(args):
         telos.projects.remove(args.name)
         telos.save()
     else:
-        for name, project in telos.projects.items():
-            repo, branch, mode = project["repo"], project["branch"], project["mode"]
-            print(f"{name}  {repo}  {branch}  {mode}")
+        for name, project in telos.settings.projects.items():
+            print(f"{name}  {project.repo}  {project.branch}  {project.mode}")
     return 0
 
 
@@ -862,9 +868,8 @@ def pop_task(telos: "Telos", task: Task) -> int:
     if already_in("pop", task, [moved.name for moved in moves], backlog.path):
         return 1
 
-    os.makedirs(backlog.path, exist_ok=True)
     for moved in moves:
-        shutil.move(moved.path, backlog.path)
+        backlog.move(moved)
         print(f"{moved.name}: todo -> {backlog.name}")
     return 0
 
@@ -923,13 +928,13 @@ def move_tasks(
     delete_branches: bool = False,
 ) -> None:
     """Remove each task's src clone (and branch), then move it to `target`."""
-    os.makedirs(target, exist_ok=True)
+    target_board = Board(label, target)
     for from_board, moved in moves:
         moved.src.remove()
         repo = telos.repo(moved.project)
         if delete_branches and repo.exists() and repo.has_branch(moved.name):
             repo.git("branch", "-D", moved.name, check=True)
-        shutil.move(moved.path, target)
+        target_board.move(moved)
         print(f"{moved.name}: {from_board.name} -> {label}")
 
 
@@ -1292,8 +1297,8 @@ def cmd_status(args):
     pending_note = f" ({pending} pending compaction)" if pending else ""
     print(f"archived     {len(archived)}{pending_note}")
 
-    for name, project in telos.projects.items():
-        if project["mode"] != "rw":
+    for name, project in telos.settings.projects.items():
+        if project.mode != "rw":
             continue
         if steps := settle_steps(telos, name):
             print(f"{name:<12} needs attention:")
@@ -1307,10 +1312,10 @@ def cmd_status(args):
 def check_target(telos: "Telos", task: Task, verb: str) -> str | None:
     """Why `task` cannot `verb` - its project is unknown or read-only - or
     None when it targets a writable project."""
-    project = telos.projects.get(task.project)
+    project = telos.settings.projects.get(task.project)
     if project is None:
         return f"cannot {verb} {task.name}: project {task.project} is unknown"
-    if project["mode"] != "rw":
+    if project.mode != "rw":
         return f"cannot {verb} {task.name}: project {task.project} is read-only"
     return None
 
@@ -1427,7 +1432,7 @@ def sync_src(telos: "Telos", task: Task, base: str) -> bool:
     """Bring the task's src/ clone up to date with `base`; False when the
     rebase hit conflicts and is left in progress."""
     repo = telos.repo(task.project)
-    if telos.projects[task.project]["repo"] and repo.is_clean():
+    if telos.settings.projects[task.project].repo and repo.is_clean():
         # bring the project up to date with the remote before branching off it
         repo.git("pull", "--ff-only")
     # no remote configured: branch off the local checkout
@@ -1508,9 +1513,8 @@ def run_task(
             return False
 
     if board.name == telos.board.todo.name:
-        os.makedirs(telos.board.inprogress.path, exist_ok=True)
-        shutil.move(task.path, telos.board.inprogress.path)
         board = telos.board.inprogress
+        board.move(task)
         task = board.task(task.name)
 
     action = {"inprogress": "implementing", "review": "reviewing"}[board.name]
@@ -1565,8 +1569,7 @@ def move_task(telos: "Telos", task: Task) -> tuple[Board, Task]:
         return board, task
     target = getattr(telos.board, target_name)
     if target is not board:
-        os.makedirs(target.path, exist_ok=True)
-        shutil.move(task.path, target.path)
+        target.move(task)
         if board.name == "review" and target.name == "inprogress":
             review_md = os.path.join(target.path, task.name, "review.md")
             say("back", f"{task.name}: sent back to inprogress, see {review_md}")
@@ -1888,16 +1891,15 @@ def compact_task(telos: "Telos", task: Task) -> bool:
 def archive_task(telos: "Telos", task: Task) -> bool:
     """Compact, then archive (or delete) a finished task. False when the
     compaction failed: the task stays in done."""
-    archive = telos.config["archive"]
-    compact = archive.get("compact")
-    defer = compact and not archive.get("compact_on_accept", False)
+    archive = telos.settings.archive
+    compact = archive.compact
+    defer = compact and not archive.compact_on_accept
     if compact and not defer and not compact_task(telos, task):
         return False
 
     task.src.remove()
-    if defer or archive.get("keep", True):
-        os.makedirs(BOARD_ARCHIVE_DIR, exist_ok=True)
-        shutil.move(task.path, BOARD_ARCHIVE_DIR)
+    if defer or archive.keep:
+        Board("archive", BOARD_ARCHIVE_DIR).move(task)
         if defer:
             Path(BOARD_ARCHIVE_DIR, task.name, COMPACT_PENDING_MARKER).touch()
         hint = " (compaction pending: run telos compact)" if defer else ""
@@ -1932,7 +1934,7 @@ def cmd_compact(args):
             failed = True
             continue
         for task in tasks:
-            if telos.config["archive"].get("keep", True):
+            if telos.settings.archive.keep:
                 Path(task.path, COMPACT_PENDING_MARKER).unlink()
             else:
                 shutil.rmtree(task.path)
@@ -2015,9 +2017,7 @@ def send_back_to_todo(task: Task, reason: str) -> None:
     # appended, so a second reject before the task is reworked keeps the first
     with open(os.path.join(task.path, REJECT_FILE), "a") as f:
         f.write(f"# Rejected at merge\n\n{reason}\n\n")
-    # a missing todo dir would make the move rename the task to board/todo
-    os.makedirs(STAGES["todo"], exist_ok=True)
-    shutil.move(task.path, STAGES["todo"])
+    Board("todo", STAGES["todo"]).move(task)
     print(f"rejected {task.name}: moved back to {STAGES['todo']}")
 
 
