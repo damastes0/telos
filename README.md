@@ -6,18 +6,19 @@ inprogress → review → done.
 
 ## Install
 
-Needs Python 3.11+, `jinja2` and `ruamel.yaml`, and an agent binary (`claude`) on
-your `PATH`. Put `telos/cli/telos` on your `PATH`:
+Needs Python 3.11+ and an agent binary (`claude`) on your `PATH`:
 
 ```bash
-pip install jinja2 ruamel.yaml
-ln -s "$PWD/telos/cli/telos" ~/.local/bin/telos
+pip install telos-board
 ```
+
+From a checkout, run `pip install .`. Check the install with `telos --version`.
 
 ## Use
 
 ```bash
 telos                             # print help
+telos --version                   # print the installed version
 telos init [<repo> [<branch>]]    # write config, spec and skills; optionally clone <repo> into src/ (branch defaults to develop)
 telos update                      # re-render templates
 telos experts [hire|fire|hr]      # list project experts, or hire, fire or review them

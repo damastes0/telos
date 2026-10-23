@@ -6,13 +6,18 @@ from telos_loader import telos, InTempDir
 
 class TestUpdate(InTempDir):
     def test_every_skill_template_renders_into_claude_skills(self):
-        templates = Path(telos.SCRIPT_LOCATION, "..", "templates", "skills")
+        templates = Path(telos.TEMPLATES_DIR, "skills")
         names = [p.parent.name for p in templates.glob("*/SKILL.md.j2")]
         assert names
         telos.Telos().update()
         for name in names:
             assert Path(telos.SKILLS_DIR, name, "SKILL.md").exists()
         assert not Path("skills").exists()
+
+    def test_templates_are_found_inside_the_package(self):
+        package_dir = Path(telos.__file__).parent
+        assert Path(telos.TEMPLATES_DIR) == package_dir / "templates"
+        assert telos.TEMPLATES.get_template("AGENTS.md.j2").filename.startswith(str(package_dir))
 
     def test_update_writes_skills(self):
         assert telos.Telos().update() == 0

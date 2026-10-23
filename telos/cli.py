@@ -1,8 +1,7 @@
-#!/usr/bin/env python
-
 import argparse
 import glob
 import graphlib
+import importlib.metadata
 import json
 import os
 import shlex
@@ -21,8 +20,7 @@ from functools import cached_property
 from pathlib import Path
 from types import SimpleNamespace
 
-SCRIPT_LOCATION = os.path.dirname(os.path.realpath(__file__))
-TEMPLATES_DIR = os.path.join(SCRIPT_LOCATION, "..", "templates")
+TEMPLATES_DIR = os.path.join(os.path.dirname(os.path.realpath(__file__)), "templates")
 TEMPLATES = jinja2.Environment(loader=jinja2.FileSystemLoader(TEMPLATES_DIR))
 
 CONFIG_PATH = ".telos.yaml"
@@ -2437,12 +2435,21 @@ def format_command_sections(sub):
     return "\n".join(lines)
 
 
+def installed_version():
+    try:
+        return importlib.metadata.version("telos-board")
+    except importlib.metadata.PackageNotFoundError:
+        # run from a source checkout (tests), not pip-installed
+        return "unknown"
+
+
 def build_parser():
     parser = argparse.ArgumentParser(
         prog="telos",
         usage="telos [-h] <command> ...",
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
+    parser.add_argument("--version", action="version", version=f"telos {installed_version()}")
     # the default flat command list is hidden; format_command_sections prints it grouped
     sub = parser.add_subparsers(
         dest="command", required=True, help=argparse.SUPPRESS, prog="telos"
