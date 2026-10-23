@@ -41,6 +41,7 @@ class TestUpdate(InTempDir):
         assert "experts.md" in propose and "topics.md" in propose
         for text in (init, expert, propose):
             assert "Expert panel discussion" in text
+        assert "## Affects" in propose
 
     def test_update_merges_allowlist_on_new_file(self):
         telos.Telos().update()
