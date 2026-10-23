@@ -114,6 +114,9 @@ env:
 The shell wins over the config value. `.telos.yaml` is committed, so prefer
 `~/` paths over absolute home paths.
 
+Errors print `error:`, an optional `why:` and a `fix:` line, then exit 1.
+`TELOS_DEBUG=1 telos ...` re-raises unexpected errors with the full traceback.
+
 ## Test
 
 From the repo root:
