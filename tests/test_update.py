@@ -5,6 +5,15 @@ from telos_loader import telos, InTempDir
 
 
 class TestUpdate(InTempDir):
+    def test_every_skill_template_renders_into_claude_skills(self):
+        templates = Path(telos.SCRIPT_LOCATION, "..", "templates", "skills")
+        names = [p.parent.name for p in templates.glob("*/SKILL.md.j2")]
+        assert names
+        telos.Telos().update()
+        for name in names:
+            assert Path(telos.SKILLS_DIR, name, "SKILL.md").exists()
+        assert not Path("skills").exists()
+
     def test_update_writes_skills(self):
         assert telos.Telos().update() == 0
         assert Path(telos.SKILLS_DIR, "telos-idea", "SKILL.md").exists()
