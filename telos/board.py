@@ -1,4 +1,6 @@
 import os
+import shutil
+import sys
 from functools import cached_property
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -157,6 +159,18 @@ class Board:
     def __init__(self, name: str, path: str):
         self.name = name
         self.path = path
+
+    def move(self, task: Task) -> Task:
+        """Move `task` into this board; the moved task."""
+        moved = Task(os.path.join(self.path, task.name))
+        if moved.exists():
+            sys.exit(
+                f"cannot move {task.name} to {self.path}: {moved.path} already exists\n"
+                f"fix: rename or remove {moved.path}, then retry"
+            )
+        os.makedirs(self.path, exist_ok=True)
+        shutil.move(task.path, self.path)
+        return moved
 
     def tasks(self) -> list[Task]:
         if not os.path.isdir(self.path):

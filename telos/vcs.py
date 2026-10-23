@@ -3,7 +3,9 @@ import shutil
 import subprocess
 
 
-class Repo:
+class Vcs:
+    """Seam for git: one checkout at `path`, git run through subprocess."""
+
     def __init__(self, path: str):
         self.path = path
         # output of the last failed git command, the reason a task is blocked
@@ -113,3 +115,7 @@ class Repo:
     def remove(self) -> None:
         if os.path.isdir(self.path):
             shutil.rmtree(self.path)
+
+
+# the name the CLI and the tests have always used
+Repo = Vcs

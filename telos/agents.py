@@ -49,6 +49,23 @@ def copilot_cmd(prompt, model, headless, sandbox, root) -> list[str]:
     return cmd
 
 
-# agent name -> builder of its argv (prompt, model, headless, sandbox, root);
-# adding an agent is one entry here, init detects the CLIs from these keys
-AGENTS = {"claude": claude_cmd, "copilot": copilot_cmd}
+class Agent:
+    """Seam for an agent CLI: builds its argv. Launching stays in `run_skill`."""
+
+    def argv(self, prompt, model, headless, sandbox, root) -> list[str]:
+        raise NotImplementedError
+
+
+class ClaudeAgent(Agent):
+    def argv(self, prompt, model, headless, sandbox, root) -> list[str]:
+        return claude_cmd(prompt, model, headless, sandbox, root)
+
+
+class CopilotAgent(Agent):
+    def argv(self, prompt, model, headless, sandbox, root) -> list[str]:
+        return copilot_cmd(prompt, model, headless, sandbox, root)
+
+
+# agent name -> Agent; adding an agent is one entry here, init detects the CLIs
+# from these keys
+AGENTS = {"claude": ClaudeAgent(), "copilot": CopilotAgent()}

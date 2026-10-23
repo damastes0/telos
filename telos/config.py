@@ -1,4 +1,5 @@
 import os
+from dataclasses import dataclass, field
 import shutil
 import subprocess
 
@@ -17,6 +18,88 @@ CONFIG_DEFAULT = {
     "skills": {},
     "archive": {"compact": True, "compact_on_accept": False, "keep": True},
 }
+
+
+@dataclass
+class SkillSettings:
+    agent: str | None = None
+    model: str | None = None
+
+
+@dataclass
+class AgentSettings:
+    model: str | None = None
+    cli: str | None = None
+
+
+@dataclass
+class ArchiveSettings:
+    compact: bool
+    compact_on_accept: bool
+    keep: bool
+
+
+@dataclass
+class Project:
+    repo: str
+    branch: str
+    mode: str
+
+
+@dataclass
+class Config:
+    """Typed view of the loaded `.telos.yaml` dict; absent keys take defaults."""
+
+    archive: ArchiveSettings
+    projects: dict[str, Project]
+    default_agent: str | None = None
+    agents: dict[str, AgentSettings] = field(default_factory=dict)
+    skills: dict[str, SkillSettings] = field(default_factory=dict)
+    sandbox_allow: list[str] = field(default_factory=list)
+    env: dict[str, str] = field(default_factory=dict)
+
+    def agent_settings(self, name: str) -> AgentSettings:
+        return self.agents.get(name, AgentSettings())
+
+    @classmethod
+    def from_dict(cls, config: dict) -> "Config":
+        def fields_of(kind, values):
+            known = kind.__dataclass_fields__
+            return kind(**{k: v for k, v in (values or {}).items() if k in known})
+
+        def mappings(section):
+            """The mapping entries of `section`; a stanza that is not a
+            mapping is ignored."""
+            return {
+                name: values
+                for name, values in config.get(section, {}).items()
+                if isinstance(values, dict)
+            }
+
+        agent = config.get("agent", {})
+        return cls(
+            default_agent=agent.get("default"),
+            agents={n: fields_of(AgentSettings, v) for n, v in mappings("agent").items()},
+            skills={n: fields_of(SkillSettings, v) for n, v in mappings("skills").items()},
+            sandbox_allow=list(config.get("sandbox", {}).get("allow") or []),
+            env=dict(config.get("env") or {}),
+            archive=fields_of(
+                ArchiveSettings, {**CONFIG_DEFAULT["archive"], **(config.get("archive") or {})}
+            ),
+            projects={
+                n: fields_of(Project, {**PROJECT_DEFAULT, **v})
+                for n, v in mappings("project").items()
+            },
+        )
+
+
+def migrate_agent_model(config: dict) -> None:
+    """The legacy `agent.model` is the claude model."""
+    legacy_model = config["agent"].pop("model", None)
+    claude = config["agent"].get("claude")
+    claude = claude if isinstance(claude, dict) else {}
+    if legacy_model and not claude.get("model"):
+        config["agent"]["claude"] = {**claude, "model": legacy_model}
 
 
 class Projects(dict):
