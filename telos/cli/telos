@@ -615,6 +615,9 @@ class Telos:
         }
         for name in TEMPLATES.list_templates(filter_func=lambda n: n.endswith(".j2")):
             output = Path(name[:-3])
+            if output.parts[0] == "skills":
+                # skill templates live outside .claude/ so agents can edit them
+                output = Path(".claude", output)
             output.parent.mkdir(parents=True, exist_ok=True)
             output.write_text(TEMPLATES.get_template(name).render(**variables))
         for path in STAGES.values():
