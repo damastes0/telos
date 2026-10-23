@@ -876,7 +876,8 @@ def print_dependency_tree(
         details = f"  [{details}]" if details else ""
         board = f" [{board_name}]" if board_name != shown_board else ""
         blocked = " (blocked)" if tasks[task_name].is_blocked else ""
-        print(f"{prefix}{task_name}{details}{board}{blocked}")
+        state = f" ({tasks[task_name].proposal_state})" if board_name == "propose" else ""
+        print(f"{prefix}{task_name}{details}{board}{blocked}{state}")
         deps = dependencies_tree.get(board_name, {}).get(task_name, {})
         for dep in sorted_slugs(deps):
             print_tree(deps[dep], dep, shown_board, prefix + "    ")

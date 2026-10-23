@@ -75,5 +75,24 @@ class TestTree(InTempDir):
         make_task("propose", "third")
 
         assert tree_output() == (
-            "done\n    first\n\ntodo\n    second\n\npropose\n    third\n"
+            "done\n    first\n\ntodo\n    second\n\npropose\n    third (idea)\n"
+        )
+
+    def test_proposal_state_tags(self):
+        make_task("propose", "raw")
+        proposed = make_task("propose", "ready")
+        (proposed / telos.DESCRIPTION_FILE).write_text("# Ready\n")
+        revisited = make_task("propose", "again")
+        (revisited / telos.DESCRIPTION_FILE).write_text("# Again\n")
+        (revisited / "implementation.md").write_text("# Plan\n")
+        make_task("todo", "plain")
+
+        assert tree_output() == (
+            "todo\n"
+            "    plain\n"
+            "\n"
+            "propose\n"
+            "    again (revisited)\n"
+            "    raw (idea)\n"
+            "    ready (proposed)\n"
         )
