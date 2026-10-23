@@ -34,7 +34,7 @@ telos add [<slug>|<text...>]      # write implementation steps into board/todo; 
 telos pop [<slug>]                 # move a todo task and the todo tasks depending on it back to board/backlog; refused while a dependent is in inprogress/review
 telos drop [<slug>]                # move a task and every task depending on it to board/dropped, after a y/N prompt
 telos revisit [<slug>]            # move a task and the tasks depending on it back to board/propose, deleting their src clones and branches (y/N first); subtasks of one proposal merge back into it
-telos tree                        # show task dependencies across done/review/inprogress/todo/backlog/propose
+telos tree                        # show task dependencies across done/review/inprogress/todo/backlog/propose (propose tasks tagged idea/proposed/revisited)
 telos next                        # show the next task `telos run` will pick
 telos status                      # count tasks per stage and check every rw project
 telos project                     # list projects: name, repo, branch, mode
