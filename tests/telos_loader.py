@@ -1,7 +1,5 @@
-"""Shared test helpers: load the extensionless CLI as a module, run tests in a temp dir."""
+"""Shared test helpers: expose the CLI module as `telos`, run tests in a temp dir."""
 
-import importlib.machinery
-import importlib.util
 import io
 import os
 import subprocess
@@ -11,12 +9,7 @@ from pathlib import Path
 
 from ruamel.yaml import YAML
 
-# Absolute path: tests chdir into temp dirs.
-TELOS_PATH = Path(__file__).resolve().parent.parent / "telos" / "cli" / "telos"
-
-spec = importlib.util.spec_from_loader("telos", importlib.machinery.SourceFileLoader("telos", str(TELOS_PATH)))
-telos = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(telos)
+from telos import cli as telos
 
 
 def load_yaml(text):

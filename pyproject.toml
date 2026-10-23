@@ -1,0 +1,20 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "telos-board"
+version = "0.4.0"
+description = "A board-driven workflow for projects run with an AI coding agent"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = ["jinja2", "ruamel.yaml"]
+
+[project.scripts]
+telos = "telos.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["telos*"]
+
+[tool.setuptools.package-data]
+telos = ["templates/**/*"]
