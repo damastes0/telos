@@ -1672,6 +1672,11 @@ def cmd_status(args):
     print(f"active       {sum(map(count, active))} ({active_details})")
     print(f"done         {count(b.done)}")
 
+    archived = Board("archive", BOARD_ARCHIVE_DIR).tasks()
+    pending = sum(1 for task in archived if os.path.exists(os.path.join(task.path, COMPACT_PENDING_MARKER)))
+    pending_note = f" ({pending} pending compaction)" if pending else ""
+    print(f"archived     {len(archived)}{pending_note}")
+
     for name, project in telos.projects.items():
         if project["mode"] != "rw":
             continue
