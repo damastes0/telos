@@ -2613,6 +2613,13 @@ def main():
         parser.print_help()
         return 2
     args = parser.parse_args()
+    if args.command != "init" and not Path(CONFIG_PATH).exists():
+        # board/ or spec/telos.md: made before the config existed, so `init` would redo the interview
+        if Path("board").exists() or Path("spec/telos.md").exists():
+            hint = f"run touch {CONFIG_PATH} and then telos update"
+        else:
+            hint = "run telos init to create one"
+        sys.exit(f"not a telos project: no {CONFIG_PATH} in {os.getcwd()}; {hint}")
     try:
         return args.func(args)
     except KeyboardInterrupt:

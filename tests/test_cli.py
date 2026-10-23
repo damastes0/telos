@@ -52,7 +52,7 @@ class TestMenu(InTempDir):
         assert labels["bug_fix"] == "bug_fix  [P1 bug]"
 
 
-class TestCli(unittest.TestCase):
+class TestCli(InTempDir):
     def test_select_menu(self):
         assert _menu([""]) == "a"
         assert _menu(["2"]) == "b"
@@ -85,6 +85,33 @@ class TestCli(unittest.TestCase):
         assert parser.parse_args(["add", "x"]).func is telos.cmd_add
         assert parser.parse_args(["next"]).func is telos.cmd_next
 
+    def run_main(self, *argv):
+        """Run main() with `argv`; return the SystemExit message, or None when it returns."""
+        with mock.patch.object(sys, "argv", ["telos", *argv]), \
+                mock.patch.object(telos, "cmd_next", return_value=0), \
+                mock.patch.object(telos, "cmd_init", return_value=0):
+            try:
+                telos.main()
+            except SystemExit as exit:
+                return exit.code
+        return None
+
+    def test_refuses_outside_project(self):
+        message = self.run_main("next")
+        assert message == f"not a telos project: no .telos.yaml in {os.getcwd()}; run telos init to create one"
+        assert os.listdir(".") == []
+
+    def test_old_project_hint(self):
+        Path("board").mkdir()
+        assert "touch .telos.yaml and then telos update" in self.run_main("next")
+
+    def test_empty_config_is_a_project(self):
+        Path(telos.CONFIG_PATH).touch()
+        assert self.run_main("next") is None
+
+    def test_init_runs_without_config(self):
+        assert self.run_main("init") is None
+
     def test_rules_command_runs_skill(self):
         assert telos.build_parser().parse_args(["rules"]).func is telos.cmd_rules
         with mock.patch.object(telos.Telos, "run_skill") as run_skill:
@@ -93,6 +120,7 @@ class TestCli(unittest.TestCase):
 
     def run_main_raising(self, error):
         """Run `telos next` with cmd_next raising `error`; return (exit code, stderr)."""
+        Path(telos.CONFIG_PATH).touch()
         buf = io.StringIO()
         with mock.patch.object(sys, "argv", ["telos", "next"]), \
                 mock.patch.object(telos, "cmd_next", side_effect=error), \

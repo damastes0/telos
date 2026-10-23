@@ -50,6 +50,8 @@ telos compact                     # fold the archived tasks pending since `archi
 telos reject [<reason>]           # abort that merge and send the task back to todo; no reason opens $EDITOR
 ```
 
+Every command except `init` needs a `.telos.yaml` in the current directory (an empty one is fine) and exits 1 without it; `-h` always works.
+
 `telos init` writes `spec/telos.md`, which explains the workflow in full.
 
 ## Customizing steps
