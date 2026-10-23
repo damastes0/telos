@@ -32,7 +32,7 @@ CONFIG_DEFAULT = {
     "sandbox": {"allow": []},
     "env": {},
     "skills": {},
-    "archive": {"compact": True, "compact_on_accept": True, "keep": True},
+    "archive": {"compact": True, "compact_on_accept": False, "keep": True},
 }
 
 # permissions.allow rules `telos update` merges into .claude/settings.json
@@ -2232,7 +2232,7 @@ def cmd_done(args):
     return 0
 
 
-def run_compaction(telos: "Telos", project: str, *skill_args: str) -> bool:
+def run_compaction(telos: "Telos", project: str, what: str, *skill_args: str) -> bool:
     """Run telos-compact on the project's features dir; True when it changed."""
     target = features_dir(telos, project)
     os.makedirs(target, exist_ok=True)
@@ -2245,6 +2245,10 @@ def run_compaction(telos: "Telos", project: str, *skill_args: str) -> bool:
         }
 
     before = snapshot()
+    print(
+        f"compacting {what} into {target}/ "
+        "(telos-compact agent run, may take a few minutes)..."
+    )
     try:
         telos.run_skill(
             "telos-compact",
@@ -2260,7 +2264,7 @@ def run_compaction(telos: "Telos", project: str, *skill_args: str) -> bool:
 
 def compact_task(telos: "Telos", task: Task) -> bool:
     """Fold the task's requirements into its project's features dir. False on failure."""
-    if run_compaction(telos, task.project, task.name):
+    if run_compaction(telos, task.project, task.name, task.name):
         return True
     print(f"compaction of {task.name} failed: rerun telos done {task.name}")
     return False
@@ -2271,7 +2275,7 @@ def archive_task(telos: "Telos", task: Task) -> bool:
     compaction failed: the task stays in done."""
     archive = telos.config["archive"]
     compact = archive.get("compact")
-    defer = compact and not archive.get("compact_on_accept", True)
+    defer = compact and not archive.get("compact_on_accept", False)
     if compact and not defer and not compact_task(telos, task):
         return False
 
@@ -2281,7 +2285,8 @@ def archive_task(telos: "Telos", task: Task) -> bool:
         shutil.move(task.path, BOARD_ARCHIVE_DIR)
         if defer:
             Path(BOARD_ARCHIVE_DIR, task.name, COMPACT_PENDING_MARKER).touch()
-        print(f"archived {task.name} to {BOARD_ARCHIVE_DIR}")
+        hint = " (compaction pending: run telos compact)" if defer else ""
+        print(f"archived {task.name} to {BOARD_ARCHIVE_DIR}{hint}")
     else:
         shutil.rmtree(task.path)
         print(f"removed {task.name}")
@@ -2307,7 +2312,7 @@ def cmd_compact(args):
     failed = False
     for project, tasks in by_project.items():
         names = ", ".join(task.name for task in tasks)
-        if not run_compaction(telos, project):
+        if not run_compaction(telos, project, names):
             print(f"compaction of {project} failed ({names}): rerun telos compact")
             failed = True
             continue

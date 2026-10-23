@@ -155,7 +155,7 @@ Configured in `.telos.yaml`:
 ```yaml
 archive:
   compact: true   # false: archive without compacting (never writes compact_pending)
-  compact_on_accept: true   # false: archive without compacting, `telos compact` folds the pending tasks in later
+  compact_on_accept: false  # true: `telos accept`/`done` run the compaction agent at once; false: archive and let `telos compact` fold the pending tasks in later
   keep: true      # false: delete the task directory instead of moving it to board/archive
 agent:
   default: claude        # agent for skills without an override; claude when omitted
@@ -177,7 +177,7 @@ agent CLIs on PATH and asks which to add and which is the default.
 `telos rules` (`/telos-rules`) discusses and maintains the project rules in `{{ spec_dir }}/rules.md` and the experts' `rules.md` files: it audits them against `{{ src_dir }}` and keeps each rule concrete, checkable and with a one-line *Why*. `telos propose` challenges an idea that contradicts a rule.
 `telos update` renders one skill set in `.claude/skills`, which both claude and copilot load.
 
-With `archive.compact_on_accept: false` (and `compact: true`) `telos accept` and
+With `archive.compact_on_accept: false` (the default, with `compact: true`) `telos accept` and
 `telos done` skip the skill: the task always moves to `{{ board_dir }}/archive/<task>/`
 (even with `keep: false`) with an empty `compact_pending` file. `telos compact` then
 runs `telos-compact` once per project over all its pending archived tasks; on success

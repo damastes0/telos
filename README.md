@@ -45,8 +45,8 @@ telos run [-i] [-f] [task]        # advance active tasks until all are done; -i 
 telos blocked                     # list active tasks with a blocked.md and how to unblock them
 telos unblock [task]              # run an interactive agent session on one blocked task (picked from a list if omitted) to diagnose and fix it, so you can step in; the stage stays
 telos done [<task>]               # start merging a done task's branch into src (archive it if it has none)
-telos accept                      # commit the merge started by `telos done` and archive the task (its requirements are first compacted into `spec/features/`; see `archive` in `.telos.yaml`; with `archive.compact_on_accept: false` it is archived with a `compact_pending` marker instead)
-telos compact                     # fold the archived tasks pending since `archive.compact_on_accept: false` into `spec/features/`, one skill run per project
+telos accept                      # commit the merge started by `telos done` and archive the task (by default it is archived with a `compact_pending` marker, to be folded into `spec/features/` by `telos compact`; see `archive` in `.telos.yaml`; with `archive.compact_on_accept: true` its requirements are compacted immediately)
+telos compact                     # fold the archived tasks pending (the default, `archive.compact_on_accept: false`) into `spec/features/`, one skill run per project
 telos reject [<reason>]           # abort that merge and send the task back to todo; no reason opens $EDITOR
 ```
 

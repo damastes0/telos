@@ -258,16 +258,21 @@ class TestCompact(InTempDir):
                     return telos.cmd_done(SimpleNamespace(task="x")), calls
 
     def test_compact_writes_feature_and_archives(self):
-        code, calls = self.run_done()
+        code, calls = self.run_done({"compact_on_accept": True})
         assert code == 0 and calls == [("telos-compact", "x", "spec/features")]
         assert "from x" in Path("spec/features/f.md").read_text()
         assert Path("board/archive/x").is_dir()
 
     def test_keep_false_deletes(self):
-        code, _ = self.run_done({"keep": False})
+        code, _ = self.run_done({"compact_on_accept": True, "keep": False})
         assert code == 0
         assert not Path("board/done/x").exists()
         assert not Path(telos.BOARD_ARCHIVE_DIR, "x").exists()
+
+    def test_default_defers_compaction(self):
+        code, calls = self.run_done()
+        assert code == 0 and calls == []
+        assert Path(telos.BOARD_ARCHIVE_DIR, "x", telos.COMPACT_PENDING_MARKER).exists()
 
     def test_compact_false_skips_skill(self):
         code, calls = self.run_done({"compact": False})
@@ -278,12 +283,12 @@ class TestCompact(InTempDir):
         def failing(self, *args, **kwargs):
             raise subprocess.CalledProcessError(1, "claude")
 
-        code, _ = self.run_done(skill=failing)
+        code, _ = self.run_done({"compact_on_accept": True}, skill=failing)
         assert code == 1
         assert Path("board/done/x").is_dir()
 
     def test_unchanged_features_count_as_failure(self):
-        code, _ = self.run_done(skill=lambda *a, **k: None)
+        code, _ = self.run_done({"compact_on_accept": True}, skill=lambda *a, **k: None)
         assert code == 1 and Path("board/done/x").is_dir()
 
     def test_done_retries_archive_after_failed_accept(self):
