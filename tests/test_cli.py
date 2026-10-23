@@ -10,9 +10,8 @@ from types import SimpleNamespace
 from unittest import mock
 
 import ruamel.yaml.error
-import yaml
 
-from telos_loader import telos, InTempDir, make_src, make_task
+from telos_loader import dump_yaml, load_yaml, telos, InTempDir, make_src, make_task
 
 
 def _menu(answers, **kw):
@@ -271,7 +270,7 @@ class TestRunSkillModel(InTempDir):
         config = telos.Telos().config
         assert config["agent"]["default"] == "copilot"
         assert not config["skills"]
-        saved = yaml.safe_load(Path(".telos.yaml").read_text())["agent"]
+        saved = load_yaml(Path(".telos.yaml").read_text())["agent"]
         assert saved["claude"]["cli"] == "claude"
         assert saved["copilot"]["cli"] == "copilot"
 
@@ -280,11 +279,11 @@ class TestRunSkillModel(InTempDir):
         with mock.patch.object(telos, "detect_agents", return_value=both):
             telos.cmd_update(SimpleNamespace())
             assert telos.Telos().config["agent"]["default"] == "claude"
-            config = yaml.safe_load(Path(".telos.yaml").read_text())
+            config = load_yaml(Path(".telos.yaml").read_text())
             assert config["agent"]["claude"]["cli"] == "claude"
             assert config["agent"]["copilot"]["cli"] == "copilot"
             config["agent"]["default"] = "copilot"
-            Path(".telos.yaml").write_text(yaml.safe_dump(config))
+            Path(".telos.yaml").write_text(dump_yaml(config))
             telos.cmd_update(SimpleNamespace())
         assert telos.Telos().config["agent"]["default"] == "copilot"
 

@@ -2,11 +2,14 @@
 
 import importlib.machinery
 import importlib.util
+import io
 import os
 import subprocess
 import tempfile
 import unittest
 from pathlib import Path
+
+from ruamel.yaml import YAML
 
 # Absolute path: tests chdir into temp dirs.
 TELOS_PATH = Path(__file__).resolve().parent.parent / "telos" / "cli" / "telos"
@@ -14,6 +17,16 @@ TELOS_PATH = Path(__file__).resolve().parent.parent / "telos" / "cli" / "telos"
 spec = importlib.util.spec_from_loader("telos", importlib.machinery.SourceFileLoader("telos", str(TELOS_PATH)))
 telos = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(telos)
+
+
+def load_yaml(text):
+    return YAML(typ="safe").load(text)
+
+
+def dump_yaml(data):
+    stream = io.StringIO()
+    YAML(typ="safe").dump(data, stream)
+    return stream.getvalue()
 
 
 class InTempDir(unittest.TestCase):

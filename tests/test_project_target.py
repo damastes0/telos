@@ -6,9 +6,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
 
-import yaml
-
-from telos_loader import telos, InTempDir, git, make_src, make_task
+from telos_loader import dump_yaml, telos, InTempDir, git, make_src, make_task
 
 
 def make_repo(name):
@@ -27,7 +25,7 @@ class TestProjectTarget(InTempDir):
             "lib": {"repo": "", "branch": "develop", "mode": "rw"},
             "docs": {"repo": "", "branch": "develop", "mode": "ro"},
         }
-        Path(".telos.yaml").write_text(yaml.safe_dump({"project": projects}))
+        Path(".telos.yaml").write_text(dump_yaml({"project": projects}))
         telos.Telos().update()
 
     def make_task(self, board, slug, project=None):
@@ -126,7 +124,7 @@ class TestProjectTarget(InTempDir):
 class TestProjectsRendered(InTempDir):
     def render(self, config):
         make_src()
-        Path(".telos.yaml").write_text(yaml.safe_dump(config))
+        Path(".telos.yaml").write_text(dump_yaml(config))
         telos.Telos().update()
         return [
             Path("spec/telos.md").read_text(),
