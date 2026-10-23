@@ -11,27 +11,50 @@ import sys
 import tempfile
 import textwrap
 import jinja2
-from ruamel.yaml import YAML
 from ruamel.yaml.constructor import DuplicateKeyError
 from ruamel.yaml.comments import CommentedMap
 from collections import Counter
 from copy import deepcopy
-from functools import cached_property
 from pathlib import Path
 from types import SimpleNamespace
+
+from .agents import AGENTS
+from .board import (
+    ARCHIVED_FILE,
+    BLOCKED_FILE,
+    BOARD_ARCHIVE_DIR,
+    BOARD_DIR,
+    BOARD_DROPPED_DIR,
+    DEPENDENCIES_FILE,
+    DESCRIPTION_FILE,
+    IDEA_FILE,
+    ORIGIN_DIR,
+    PRIORITIES,
+    PRIORITY_FILE,
+    PROJECT_FILE,
+    REJECT_FILE,
+    SRC_DIR,
+    STAGES,
+    TYPE_FILE,
+    TYPES,
+    Board,
+    Task,
+    all_boards,
+)
+from .config import (
+    CONFIG_DEFAULT,
+    CONFIG_PATH,
+    PROJECT_DEFAULT,
+    Projects,
+    config_yaml,
+    sync_mapping,
+)
+from .vcs import Repo
 
 TEMPLATES_DIR = os.path.join(os.path.dirname(os.path.realpath(__file__)), "templates")
 TEMPLATES = jinja2.Environment(loader=jinja2.FileSystemLoader(TEMPLATES_DIR))
 
-CONFIG_PATH = ".telos.yaml"
-PROJECT_DEFAULT = {"repo": "", "branch": "develop", "mode": "rw"}
-CONFIG_DEFAULT = {
-    "agent": {},
-    "sandbox": {"allow": []},
-    "env": {},
-    "skills": {},
-    "archive": {"compact": True, "compact_on_accept": False, "keep": True},
-}
+SPEC_DIR = "spec"
 
 # permissions.allow rules `telos update` merges into .claude/settings.json
 CLAUDE_ALLOW = [
@@ -54,15 +77,6 @@ MAX_TASK_RUNS = 6
 # ANSI codes for telos run's own status lines, by kind
 COLORS = {"start": "1;36", "forward": "32", "back": "33", "stop": "31"}
 
-BOARD_DIR = "board"
-BOARD_ARCHIVE_DIR = os.path.join(BOARD_DIR, "archive")
-# not a stage: `telos drop` parks tasks here and nothing else reads it
-BOARD_DROPPED_DIR = os.path.join(BOARD_DIR, "dropped")
-STAGE_NAMES = ("propose", "backlog", "todo", "inprogress", "review", "done")
-STAGES = {name: os.path.join(BOARD_DIR, name) for name in STAGE_NAMES}
-
-SPEC_DIR = "spec"
-SRC_DIR = "src"
 # commands that also exist as chat skills, named in `next:` hints
 SKILL_COMMANDS = {"propose", "plan", "add", "run", "unblock"}
 # written by `telos accept` once the branch is merged: `telos done` then only archives
@@ -77,32 +91,6 @@ def next_hint(cmd, arg):
     if cmd in SKILL_COMMANDS:
         hint += f"  (or /telos-{cmd} {arg} in chat)"
     return hint
-
-
-IDEA_FILE = "idea.md"
-DESCRIPTION_FILE = "description.md"
-DEPENDENCIES_FILE = "dependencies.md"
-TYPE_FILE = "type.md"
-PRIORITY_FILE = "priority.md"
-PROJECT_FILE = "project.md"
-REJECT_FILE = "reject.md"
-BLOCKED_FILE = "blocked.md"
-ARCHIVED_FILE = "archived.md"
-PLAN_FILE = "plan.md"
-# A task in propose with anything else beside these files has been revisited.
-PROPOSAL_FILES = (IDEA_FILE, DESCRIPTION_FILE, TYPE_FILE, PLAN_FILE)
-ORIGIN_DIR = "origin"
-
-PRIORITIES = [0, 1, 2, 3]
-TYPES = {
-    "security": "security issue",
-    "bug": "defect",
-    "performance": "performance issue",
-    "test": "testing",
-    "refactor": "refactor",
-    "feature": "feature to build",
-    "docs": "documentation",
-}
 
 
 def select_menu(
@@ -138,377 +126,6 @@ def select_menu(
             idx = int(choice) - 1
             return None if allow_none and idx == len(options) else options[idx]
         print(f"Invalid choice, enter a number between 1 and {len(names)}.")
-
-
-class Repo:
-    def __init__(self, path: str):
-        self.path = path
-        # output of the last failed git command, the reason a task is blocked
-        self.failure = ""
-
-    def exists(self) -> bool:
-        # a bare dir is not enough: git -C on it would act on the repo above
-        return os.path.exists(os.path.join(self.path, ".git"))
-
-    def git(
-        self, *args: str, check: bool = False, **kwargs
-    ) -> subprocess.CompletedProcess:
-        """Run git here with its output captured, never printed. A failure is
-        kept in `self.failure`, and raised when `check` is set."""
-        kwargs.setdefault("capture_output", True)
-        kwargs.setdefault("text", True)
-        result = subprocess.run(["git", "-C", self.path, *args], **kwargs)
-        if result.returncode:
-            self.failure = f"{result.stderr or ''}{result.stdout or ''}".strip()
-            if check:
-                raise subprocess.CalledProcessError(
-                    result.returncode, result.args, result.stdout, result.stderr
-                )
-        return result
-
-    def config(self, key: str) -> str:
-        """Value of git config `key`, or "" when it is unset."""
-        return self.git("config", key).stdout.strip()
-
-    def clone(self, repo: str, branch: str, new_branch: str) -> None:
-        """Clone `branch` of `repo` here and start `new_branch` from it."""
-        if not self.exists():
-            # cloning into an existing empty directory is fine
-            os.makedirs(self.path, exist_ok=True)
-            # -C changes directory first: a relative `repo` must be made absolute
-            self.git("clone", "-b", branch, os.path.abspath(repo), ".", check=True)
-            self.git("checkout", "-b", new_branch, check=True)
-
-    def commit(self, message: str) -> bool:
-        if self.exists():
-            self.git("add", ".", check=True)
-            if self.git("diff", "--cached", "--quiet").returncode:
-                self.git("commit", "-m", message, check=True)
-                return True
-        return False
-
-    def unpushed(self) -> bool:
-        """Whether HEAD has commits that no remote branch has yet."""
-        out = self.git(
-            "rev-list",
-            "-n1",
-            "HEAD",
-            "--not",
-            "--remotes",
-            check=True,
-        )
-        return bool(out.stdout.strip())
-
-    def push(self, branch: str) -> None:
-        # the agent may have rebuilt the task branch from the base
-        self.git("push", "--force-with-lease", "-u", "origin", branch, check=True)
-
-    def refresh(self, branch: str) -> bool:
-        """Fetch origin and rebase the current branch onto the latest
-        `branch`; on a conflict the rebase is left in progress for the agent
-        to resolve and False returned."""
-        self.git("fetch", "--prune", "origin", check=True)
-        return self.git("rebase", "--autostash", f"origin/{branch}").returncode == 0
-
-    def rebasing(self) -> bool:
-        git_dir = os.path.join(self.path, ".git")
-        return any(
-            os.path.isdir(os.path.join(git_dir, state))
-            for state in ("rebase-merge", "rebase-apply")
-        )
-
-    def conflicted(self) -> bool:
-        """Whether files with unresolved merge conflicts are left."""
-        result = self.git("diff", "--name-only", "--diff-filter=U")
-        return bool(result.stdout.strip())
-
-    def contains(self, ref: str) -> bool:
-        """Whether the checked-out branch is built on top of `ref`."""
-        return self.git("merge-base", "--is-ancestor", ref, "HEAD").returncode == 0
-
-    def has_branch(self, name: str) -> bool:
-        return self.rev(f"refs/heads/{name}") is not None
-
-    def unmerged_branches(self, base: str) -> list[str]:
-        unmerged = self.git(
-            "branch",
-            "--no-merged",
-            base,
-            "--format=%(refname:short)",
-            check=True,
-        )
-        return unmerged.stdout.split()
-
-    def is_clean(self) -> bool:
-        status = self.git("status", "--porcelain", check=True)
-        return not status.stdout
-
-    def rev(self, ref: str) -> str | None:
-        result = self.git("rev-parse", "-q", "--verify", ref)
-        return result.stdout.strip() if result.returncode == 0 else None
-
-    def remove(self) -> None:
-        if os.path.isdir(self.path):
-            shutil.rmtree(self.path)
-
-
-class Task:
-    def __init__(self, path: str):
-        self.path = path
-
-    @cached_property
-    def type(self) -> str | None:
-        value = self._read(TYPE_FILE).strip()
-        return value if value in TYPES else None
-
-    @cached_property
-    def priority(self) -> int | None:
-        value = self._read(PRIORITY_FILE).strip()
-        return int(value) if value.isdigit() and int(value) in PRIORITIES else None
-
-    @cached_property
-    def project(self) -> str:
-        """The project this task changes; `src` when project.md is missing."""
-        return self._read(PROJECT_FILE).strip() or "src"
-
-    def exists(self) -> bool:
-        return os.path.isdir(self.path)
-
-    def _read(self, filename: str) -> str:
-        path = Path(self.path, filename)
-        return path.read_text() if path.is_file() else ""
-
-    @property
-    def name(self) -> str:
-        return os.path.basename(self.path)
-
-    @property
-    def blocked_md(self) -> str:
-        return os.path.join(self.path, BLOCKED_FILE)
-
-    @property
-    def is_blocked(self) -> bool:
-        return os.path.isfile(self.blocked_md)
-
-    @property
-    def is_proposal(self) -> bool:
-        return Path(self.path, DESCRIPTION_FILE).is_file()
-
-    @property
-    def is_idea(self) -> bool:
-        return Path(self.path, IDEA_FILE).is_file() and not self.is_proposal
-
-    @property
-    def proposal_state(self) -> str:
-        """`idea`, `proposed` or `revisited`, for a task in propose."""
-        if not self.is_proposal:
-            return "idea"
-        extras = [
-            p
-            for p in Path(self.path).iterdir()
-            if p.name not in PROPOSAL_FILES and not p.name.startswith(".")
-        ]
-        if extras:
-            return "revisited"
-        return "proposed"
-
-    @cached_property
-    def origin(self) -> str | None:
-        """Slug of the proposal this task was planned from, if recorded."""
-        path = Path(self.path, ORIGIN_DIR)
-        names = (
-            sorted(p.name for p in path.iterdir() if p.is_dir())
-            if path.is_dir()
-            else []
-        )
-        return names[0] if names else None
-
-    @cached_property
-    def dependencies(self) -> list[str]:
-        return [
-            line.strip() for line in self._read(DEPENDENCIES_FILE).splitlines() if line
-        ]
-
-    def remove_dependency(self, name: str) -> None:
-        """Drop `name` from dependencies.md; delete the file once it is empty."""
-        if name not in self.dependencies:
-            return
-        remaining = [d for d in self.dependencies if d != name]
-        path = Path(self.path, DEPENDENCIES_FILE)
-        if remaining:
-            path.write_text("\n".join(remaining) + "\n")
-        else:
-            path.unlink()
-        del self.dependencies
-
-    def add_dependencies(self, names: list[str]) -> None:
-        """Append the names not yet listed to dependencies.md."""
-        missing = [n for n in names if n not in self.dependencies]
-        if not missing:
-            return
-        with open(os.path.join(self.path, DEPENDENCIES_FILE), "a") as f:
-            f.write("".join(f"{n}\n" for n in missing))
-        del self.dependencies
-
-    @cached_property
-    def src(self) -> "Repo":
-        return Repo(os.path.join(self.path, SRC_DIR))
-
-    def src_land(self) -> None:
-        """Commit the task's src/ work and push it as the task branch - also
-        commits the agent made itself, though it is told not to."""
-        self.src.commit(self.name)
-        if self.src.exists() and self.src.unpushed():
-            self.src.push(self.name)
-
-
-class Board:
-    def __init__(self, name: str, path: str):
-        self.name = name
-        self.path = path
-
-    def tasks(self) -> list[Task]:
-        if not os.path.isdir(self.path):
-            return []
-        tasks = (
-            Task(os.path.join(self.path, d))
-            for d in sorted(os.listdir(self.path))
-            if not d.startswith(".")
-        )
-        return [task for task in tasks if task.exists()]
-
-    def task(self, slug: str) -> Task | None:
-        # `..`, `a/b` or "" would point at a dir outside this board, e.g. a whole board
-        if not slug or "/" in slug or slug.startswith("."):
-            return None
-        task = Task(os.path.join(self.path, slug))
-        return task if task.exists() else None
-
-    def ideas(self) -> list[Task]:
-        return [task for task in self.tasks() if task.is_idea]
-
-    def proposals(self) -> list[Task]:
-        return [task for task in self.tasks() if task.is_proposal]
-
-
-class Projects(dict):
-    """The configured projects, `name -> {repo, branch, mode}`, and the
-    operations that change them and their clones."""
-
-    def __init__(self, telos: "Telos", projects: dict):
-        super().__init__(projects)
-        self.telos = telos
-
-    @staticmethod
-    def default_name(url: str) -> str:
-        return os.path.basename(url.rstrip("/")).removesuffix(".git")
-
-    def taken(self, name: str) -> bool:
-        return not name or name in self or os.path.exists(name)
-
-    def add(self, name: str, url: str, branch: str | None, ro: bool = False) -> None:
-        if self.taken(name):
-            raise ValueError(f"Project name `{name}` is taken")
-        # an ro project without a branch keeps the remote HEAD
-        branch = branch or (None if ro else PROJECT_DEFAULT["branch"])
-        clone = ["git", "clone", *(["-b", branch] if branch else []), url, name]
-        subprocess.run(clone, check=True)
-        if branch is None:
-            branch = Repo(name).git("rev-parse", "--abbrev-ref", "HEAD").stdout.strip()
-        self[name] = {"repo": url, "branch": branch, "mode": "ro" if ro else "rw"}
-
-    def has_extra_rw(self) -> bool:
-        """True when a writable project besides `src` exists."""
-        return any(
-            project["mode"] == "rw" for name, project in self.items() if name != "src"
-        )
-
-    def check_removable(self, name: str) -> None:
-        """Raise ValueError unless `name` is a project nothing targets."""
-        if name == "src" or name not in self:
-            raise ValueError(f"`{name}` is not a removable project")
-        targeting = [
-            task.name
-            for board in all_boards(self.telos)
-            for task in board.tasks()
-            if task.project == name
-        ]
-        if targeting:
-            raise ValueError(f"{name} is targeted by: {', '.join(targeting)}")
-
-    def remove(self, name: str) -> None:
-        self.check_removable(name)
-        del self[name]
-        shutil.rmtree(name, ignore_errors=True)
-
-
-def config_yaml() -> YAML:
-    """Round-trip YAML: keeps the comments and key order of `.telos.yaml`."""
-    yml = YAML()
-    yml.width = 4096
-    return yml
-
-
-def sync_mapping(target, source):
-    """Make `target` hold `source`, editing in place so comments and order stay."""
-    for key in [key for key in target if key not in source]:
-        del target[key]
-    for key, value in source.items():
-        if isinstance(value, dict) and isinstance(target.get(key), CommentedMap):
-            sync_mapping(target[key], value)
-        elif key not in target or target[key] != value:
-            target[key] = value
-
-
-def claude_cmd(prompt, model, headless, sandbox, root) -> list[str]:
-    cmd = ["claude"]
-    if headless:
-        cmd += ["-p"]
-    cmd += [prompt]
-    if model:
-        cmd += ["--model", model]
-    if sandbox:
-        settings, allowed_dirs, _ = sandbox
-        # cwd is a task dir: skills and spec files name paths from the root
-        note = (
-            f"Project root: {root}. Paths in skills and spec files "
-            "(board/..., spec/...) are relative to it, not to your cwd."
-        )
-        cmd += ["--settings", json.dumps(settings), "--add-dir", root]
-        cmd += ["--append-system-prompt", note]
-        # absolute (`//path`): relative rules follow the agent's cwd, so
-        # they stop matching once it cds into a task's src clone
-        rules = [f"Edit(/{os.path.abspath(d)}/**)" for d in allowed_dirs]
-        cmd += ["--allowedTools", ",".join(rules)]
-    return cmd
-
-
-def copilot_cmd(prompt, model, headless, sandbox, root) -> list[str]:
-    cmd = ["copilot", "-p" if headless else "-i", prompt, "--add-dir", root]
-    if sandbox:
-        settings, allowed_dirs, extra_allow = sandbox
-        # --sandbox: writes only in cwd (the task dir), everything else read-only
-        cmd += ["--sandbox"]
-        # copilot's sandbox keeps the extra dirs read-only, unlike claude
-        extra = allowed_dirs[1:] + extra_allow
-        if extra:
-            print(
-                "warning: copilot's sandbox only allows writes to the task dir; "
-                f"{', '.join(extra)} stay read-only (unlike claude)",
-                file=sys.stderr,
-            )
-        for allowed in allowed_dirs:
-            cmd += ["--add-dir", os.path.abspath(allowed)]
-        # a task run is unattended: without this it stops at each tool prompt
-        cmd += ["--allow-all-tools"]
-    if model:
-        cmd += ["--model", model]
-    return cmd
-
-
-# agent name -> builder of its argv (prompt, model, headless, sandbox, root);
-# adding an agent is one entry here, init detects the CLIs from these keys
-AGENTS = {"claude": claude_cmd, "copilot": copilot_cmd}
 
 
 class Telos:
@@ -2074,11 +1691,6 @@ def cmd_run(args):
 def active_boards(telos: "Telos") -> list[Board]:
     b = telos.board
     return [b.todo, b.inprogress, b.review]
-
-
-def all_boards(telos: "Telos") -> list[Board]:
-    """Every stage board, propose to done (not archive or dropped)."""
-    return list(vars(telos.board).values())
 
 
 def run_summary(
