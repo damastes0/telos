@@ -12,6 +12,7 @@ import tempfile
 import textwrap
 import jinja2
 from ruamel.yaml.constructor import DuplicateKeyError
+from ruamel.yaml.error import YAMLError
 from ruamel.yaml.comments import CommentedMap
 from collections import Counter
 from copy import deepcopy
@@ -19,6 +20,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 from .agents import AGENTS
+from .error import fail
 from .board import (
     ARCHIVED_FILE,
     BLOCKED_FILE,
@@ -143,9 +145,21 @@ class Telos:
             try:
                 loaded = config_yaml().load(path.read_text())
             except DuplicateKeyError as error:
-                sys.exit(
-                    f"{CONFIG_PATH}: {error.problem} at line {error.problem_mark.line + 1}; "
-                    "merge the duplicate entries into one"
+                fail(
+                    f"{CONFIG_PATH}: {error.problem} at line {error.problem_mark.line + 1}",
+                    f"merge the duplicate entries in {CONFIG_PATH} into one",
+                )
+            except YAMLError as error:
+                fail(
+                    f"{CONFIG_PATH} is not valid YAML",
+                    f"fix the syntax in {CONFIG_PATH}",
+                    why=str(error),
+                )
+            except OSError as error:
+                fail(
+                    f"cannot read {CONFIG_PATH}",
+                    f"check that {CONFIG_PATH} exists and is readable: chmod u+r {CONFIG_PATH}",
+                    why=str(error),
                 )
         self.loaded = loaded
         # a hand-written config may leave out sections or keys: defaults fill them in
@@ -2263,7 +2277,15 @@ def main():
         print(f"error: {cmd} failed (exit {e.returncode})", file=sys.stderr)
         if e.stderr:
             print(e.stderr, end="", file=sys.stderr)
-        return e.returncode
+        print("fix: run the command above by hand to see why it failed", file=sys.stderr)
+        return 1
+    except Exception as e:
+        if os.environ.get("TELOS_DEBUG") == "1":
+            raise
+        fail(
+            f"unexpected {type(e).__name__}: {e}",
+            "rerun with TELOS_DEBUG=1 and report the traceback",
+        )
 
 
 if __name__ == "__main__":

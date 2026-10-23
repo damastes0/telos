@@ -9,8 +9,6 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
 
-import ruamel.yaml.error
-
 from telos_loader import dump_yaml, load_yaml, telos, InTempDir, make_src, make_task
 
 
@@ -136,9 +134,29 @@ class TestCli(InTempDir):
     def test_failed_subprocess_prints_one_line(self):
         error = telos.subprocess.CalledProcessError(3, ["git", "push"], stderr="boom")
         code, err = self.run_main_raising(error)
-        assert code == 3
+        assert code == 1
         assert "error: git push failed (exit 3)" in err
         assert "boom" in err
+        assert "fix: run the command above by hand to see why it failed" in err
+
+    def test_unexpected_exception_message(self):
+        buf = io.StringIO()
+        Path(telos.CONFIG_PATH).touch()
+        with mock.patch.object(sys, "argv", ["telos", "next"]), \
+                mock.patch.object(telos, "cmd_next", side_effect=ValueError("bad")), \
+                contextlib.redirect_stderr(buf), self.assertRaises(SystemExit) as raised:
+            telos.main()
+        assert raised.exception.code == 1
+        assert "error: unexpected ValueError: bad" in buf.getvalue()
+        assert "fix: rerun with TELOS_DEBUG=1 and report the traceback" in buf.getvalue()
+
+    def test_unexpected_exception_reraises_with_telos_debug(self):
+        Path(telos.CONFIG_PATH).touch()
+        with mock.patch.object(sys, "argv", ["telos", "next"]), \
+                mock.patch.object(telos, "cmd_next", side_effect=ValueError("bad")), \
+                mock.patch.dict(os.environ, {"TELOS_DEBUG": "1"}), \
+                self.assertRaises(ValueError):
+            telos.main()
 
 
 class TestRunSkillModel(InTempDir):
@@ -1111,18 +1129,39 @@ class TestConfigDuplicateKeys(InTempDir):
         return telos.Telos()
 
     def test_top_level_duplicate_exits_with_line(self):
-        with self.assertRaises(SystemExit) as raised:
-            self.load_config("env: {}\nproject: {}\nenv:\n  WEBCORE_PATH: ~/x\n")
-        message = str(raised.exception)
-        assert 'duplicate key "env"' in message and "at line 3" in message
+        err = self.fail_message("env: {}\nproject: {}\nenv:\n  WEBCORE_PATH: ~/x\n")
+        assert 'duplicate key "env"' in err and "at line 3" in err
 
     def test_nested_duplicate_exits(self):
         with self.assertRaises(SystemExit):
             self.load_config("sandbox:\n  allow: []\n  allow: []\n")
 
-    def test_other_yaml_errors_are_not_reported_as_duplicates(self):
-        with self.assertRaises(ruamel.yaml.error.YAMLError):
-            self.load_config("env: [\n")
+    def fail_message(self, text):
+        buf = io.StringIO()
+        with contextlib.redirect_stderr(buf), self.assertRaises(SystemExit) as raised:
+            self.load_config(text)
+        assert raised.exception.code == 1
+        return buf.getvalue()
+
+    def test_duplicate_prints_fix_line(self):
+        err = self.fail_message("env: {}\nenv: {}\n")
+        assert f"error: {telos.CONFIG_PATH}:" in err
+        assert f"fix: merge the duplicate entries in {telos.CONFIG_PATH} into one" in err
+
+    def test_other_yaml_errors_exit_with_fix(self):
+        err = self.fail_message("env: [\n")
+        assert f"error: {telos.CONFIG_PATH} is not valid YAML" in err
+        assert f"fix: fix the syntax in {telos.CONFIG_PATH}" in err
+
+    def test_unreadable_config_exits_with_fix(self):
+        Path(telos.CONFIG_PATH).write_text("")
+        buf = io.StringIO()
+        with mock.patch.object(Path, "read_text", side_effect=PermissionError("denied")), \
+                contextlib.redirect_stderr(buf), self.assertRaises(SystemExit) as raised:
+            telos.Telos()
+        assert raised.exception.code == 1
+        assert f"error: cannot read {telos.CONFIG_PATH}" in buf.getvalue()
+        assert f"fix: check that {telos.CONFIG_PATH} exists and is readable: chmod u+r {telos.CONFIG_PATH}" in buf.getvalue()
 
     def test_config_without_duplicates_loads(self):
         loaded = self.load_config("env:\n  WEBCORE_PATH: ~/x\n")
