@@ -89,7 +89,7 @@ class TestRun(InTempDir):
         text = self.run_captured(lambda board, task: None)
 
         assert "A, B are unmerged" in text
-        assert "`telos done <task>`" in text
+        assert "`telos merge <task>`" in text
         assert "waiting for its dependencies" not in text
 
     def test_task_argument_runs_only_that_task(self):
@@ -289,7 +289,7 @@ class TestRunHint(InTempDir):
         Path("board/backlog/example").mkdir(parents=True)
         out = self.run_output()
         assert "no tasks available for execution" in out
-        assert "`telos add`" in out
+        assert "`telos ready`" in out
 
     def test_empty_board_hints_idea_and_propose(self):
         out = self.run_output()

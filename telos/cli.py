@@ -84,8 +84,8 @@ MAX_TASK_RUNS = 6
 COLORS = {"start": "1;36", "forward": "32", "back": "33", "stop": "31"}
 
 # commands that also exist as chat skills, named in `next:` hints
-SKILL_COMMANDS = {"propose", "plan", "add", "run", "unblock"}
-# written by `telos accept` once the branch is merged: `telos done` then only archives
+SKILL_COMMANDS = {"propose", "plan", "ready", "run", "unblock"}
+# written by `telos accept` once the branch is merged: `telos merge` then only archives
 MERGED_MARKER = "merged"
 # an archived task whose requirements `telos compact` has yet to fold in
 COMPACT_PENDING_MARKER = "compact_pending"
@@ -910,14 +910,14 @@ def pop_task(telos: "Telos", task: Task) -> int:
     if past_todo:
         blockers = ", ".join(f"{other.name} ({board.name})" for board, other in past_todo)
         fail(
-            f"cannot pop {task.name}: {blockers} depend on it and are past todo",
+            f"cannot unready {task.name}: {blockers} depend on it and are past todo",
             f"telos drop {past_todo[0][1].name}",
             why="moving it back would strand tasks that already started",
         )
 
     backlog = telos.board.backlog
     moves = [other for _, other in found] + [task]
-    check_not_in("pop", task, [moved.name for moved in moves], backlog.path)
+    check_not_in("unready", task, [moved.name for moved in moves], backlog.path)
 
     for moved in moves:
         backlog.move(moved)
@@ -925,12 +925,12 @@ def pop_task(telos: "Telos", task: Task) -> int:
     return 0
 
 
-def cmd_pop(args):
+def cmd_unready(args):
     telos = Telos()
 
     slug = args.slug or ""
     if not slug and (slug := choose_task(telos.board.todo, allow_none=True)) is None:
-        no_selection("telos pop <slug>")
+        no_selection("telos unready <slug>")
 
     return pop_task(telos, get_task(telos.board.todo, slug))
 
@@ -1090,7 +1090,7 @@ def revisit_origin(telos: "Telos", task: Task) -> int:
     if in_done:
         fail(
             f"cannot revisit {task.name}: tasks of {origin} are done: {', '.join(in_done)}",
-            f"run telos done {in_done[0]}",
+            f"run telos merge {in_done[0]}",
         )
 
     names = [origin] + [t.name for _, t in separate]
@@ -1215,15 +1215,15 @@ def settle_steps(
     for branch in repo.unmerged_branches(base):
         if merging and merging.name == branch:
             continue
-        # a todo task just waits, `telos-add` stacks the new task on it
+        # a todo task just waits, `telos-ready` stacks the new task on it
         if allow_todo and telos.board.todo.task(branch):
             continue
         if telos.board.done.task(branch):
-            steps.append(f"branch {branch}: run `telos done {branch}`")
+            steps.append(f"branch {branch}: run `telos merge {branch}`")
         elif any(board.task(branch) for board in active):
             steps.append(
                 f"branch {branch}: task is still active, run `telos run` "
-                f"until it is done, then `telos done {branch}`"
+                f"until it is done, then `telos merge {branch}`"
             )
         else:
             steps.append(
@@ -1233,12 +1233,12 @@ def settle_steps(
     return steps
 
 
-def cmd_add(args):
+def cmd_ready(args):
     telos = Telos()
 
     if steps := settle_steps(telos, allow_todo=True):
         fail(
-            "cannot add a new task to todo: not everything is done, merged and clean",
+            "cannot move a new task to todo: not everything is done, merged and clean",
             "; ".join(steps),
         )
 
@@ -1246,9 +1246,9 @@ def cmd_add(args):
         backlog = telos.board.backlog
         named = backlog.tasks() if slug == "all" else [get_task(backlog, slug)]
         for task in named:
-            if problem := check_target(telos, task, "add"):
+            if problem := check_target(telos, task, "ready"):
                 fail(*problem)
-        return telos.run_skill("telos-add", slug)
+        return telos.run_skill("telos-ready", slug)
 
     text = " ".join(args.slug or [])
     if text and not telos.board.backlog.task(text):
@@ -1259,7 +1259,7 @@ def cmd_add(args):
             if task.name.lower().removesuffix("s") == stem
         ]
         if len(near) == 1:
-            fail(f"no backlog task {text}", f"run telos add {near[0]}")
+            fail(f"no backlog task {text}", f"run telos ready {near[0]}")
         return add_from_description(telos, text)
     if text:
         return run_add(text)
@@ -1278,7 +1278,7 @@ def cmd_add(args):
 
 
 def add_from_description(telos: "Telos", description: str) -> int:
-    """Chain propose, plan and add for a new task described in words."""
+    """Chain propose, plan and ready for a new task described in words."""
     board = telos.board
     backlogged = chain_to_plan(telos, description)
     if not backlogged:
@@ -1287,13 +1287,13 @@ def add_from_description(telos: "Telos", description: str) -> int:
     for slug in backlogged:
         if not board.backlog.task(slug):
             continue  # already moved as a dependency of an earlier task
-        if problem := check_target(telos, board.backlog.task(slug), "add"):
+        if problem := check_target(telos, board.backlog.task(slug), "ready"):
             report(*problem)
-            report(f"plan stopped, task left in board/backlog/{slug}", f"telos add {slug}")
+            report(f"plan stopped, task left in board/backlog/{slug}", f"telos ready {slug}")
             return 1
-        planned = run_skill_for_new_tasks(telos, board.todo, "telos-add", slug)
+        planned = run_skill_for_new_tasks(telos, board.todo, "telos-ready", slug)
         if not planned:
-            report(f"plan stopped, task left in board/backlog/{slug}", f"telos add {slug}")
+            report(f"plan stopped, task left in board/backlog/{slug}", f"telos ready {slug}")
             return 1
     return 0
 
@@ -1521,7 +1521,7 @@ def run_task(
                     "stop",
                     f"skipping {task.name}: it can build on only one unmerged "
                     f"dependency branch, but {', '.join(unmerged)} are unmerged; "
-                    "merge all but one with `telos done <task>`",
+                    "merge all but one with `telos merge <task>`",
                 )
             else:
                 for dependency in task.dependencies:
@@ -1623,7 +1623,7 @@ def next_step_hint(telos: "Telos") -> str | None:
     if any(board.tasks() for board in active_boards(telos)):
         return None
     if telos.board.backlog.tasks():
-        return "backlog has tasks: add them to todo with `telos add`"
+        return "backlog has tasks: add them to todo with `telos ready`"
     return "backlog is empty: define new tasks with `telos idea` / `telos propose`"
 
 
@@ -1842,7 +1842,7 @@ def cmd_unblock(args):
     return 0
 
 
-def cmd_done(args):
+def cmd_merge(args):
     telos = Telos()
     name = args.task or choose_task(telos.board.done, allow_none=True)
     if not name:
@@ -1862,7 +1862,7 @@ def cmd_done(args):
     if merge and not repo.is_clean():
         fail(
             f"{repo.path} has uncommitted changes or a merge in progress",
-            f"commit or discard them in {repo.path}, then rerun telos done {task.name}",
+            f"commit or discard them in {repo.path}, then rerun telos merge {task.name}",
         )
 
     # the task clone's origin is the project: this pushes the task branch into it
@@ -1937,7 +1937,7 @@ def compact_task(telos: "Telos", task: Task) -> bool:
     """Fold the task's requirements into its project's features dir. False on failure."""
     if run_compaction(telos, task.project, task.name, task.name):
         return True
-    report(f"compaction of {task.name} failed", f"telos done {task.name}")
+    report(f"compaction of {task.name} failed", f"telos merge {task.name}")
     return False
 
 
@@ -1996,7 +1996,7 @@ def cmd_compact(args):
 
 
 def merging_task(telos: "Telos") -> Task | None:
-    """The done task whose branch `telos done` is merging in its project."""
+    """The done task whose branch `telos merge` is merging in its project."""
     for task in telos.board.done.tasks():
         repo = telos.repo(task.project)
         if not repo.exists() or not (head := repo.rev("MERGE_HEAD")):
@@ -2009,7 +2009,7 @@ def merging_task(telos: "Telos") -> Task | None:
 def cmd_accept(args):
     telos = Telos()
     if not (task := merging_task(telos)):
-        fail("no task is being merged", "run telos done <task>")
+        fail("no task is being merged", "run telos merge <task>")
 
     repo = telos.repo(task.project)
     if repo.git("commit", "--no-edit").returncode:
@@ -2037,7 +2037,7 @@ def editor_text() -> str:
 def cmd_reject(args):
     telos = Telos()
     if not (task := merging_task(telos)):
-        fail("no task is being merged", "run telos done <task>")
+        fail("no task is being merged", "run telos merge <task>")
 
     reason = args.reason or editor_text()
     if not reason:
@@ -2071,13 +2071,15 @@ def send_back_to_todo(task: Task, reason: str) -> None:
     print(f"rejected {task.name}: moved back to {STAGES['todo']}")
 
 
+HAPPY_PATH = "init → idea → propose → plan → ready → run → merge / accept"
+
 COMMAND_SECTIONS = {
     "setup": ["init", "update", "experts"],
     "creation": ["idea", "propose", "rules", "plan"],
-    "development": ["add", "pop", "drop", "revisit"],
+    "development": ["ready", "unready", "drop", "revisit"],
     "execution": ["run", "unblock"],
     "status": ["tree", "next", "status", "blocked", "project"],
-    "finishing": ["done", "accept", "reject", "compact"],
+    "finishing": ["merge", "accept", "reject", "compact"],
 }
 
 
@@ -2178,20 +2180,20 @@ def build_parser():
         help="a proposed task slug, or a task description; " "omit to pick from a list",
     )
 
-    p_add = sub.add_parser(
-        "add", help="write implementation steps for a backlog task and move it to todo"
+    p_ready = sub.add_parser(
+        "ready", help="write implementation steps for a backlog task and move it to todo"
     )
-    p_add.add_argument(
+    p_ready.add_argument(
         "slug",
         nargs="*",
         help="a backlog task slug, or a task description; omit to pick from a list",
     )
 
-    p_pop = sub.add_parser(
-        "pop",
+    p_unready = sub.add_parser(
+        "unready",
         help="move a todo task and the todo tasks depending on it back to backlog",
     )
-    p_pop.add_argument(
+    p_unready.add_argument(
         "slug", nargs="?", help="a todo task slug; omit to pick from a list"
     )
 
@@ -2253,18 +2255,18 @@ def build_parser():
         help="a blocked task in todo, inprogress or review; omit to pick from a list",
     )
 
-    p_done = sub.add_parser(
-        "done",
+    p_merge = sub.add_parser(
+        "merge",
         help="start merging a done task's branch into src, or archive it when it has none",
     )
-    p_done.add_argument(
+    p_merge.add_argument(
         "task",
         nargs="?",
         help="a task in the done board; omit to pick from a list",
     )
 
     sub.add_parser(
-        "accept", help="commit the merge started by `telos done` and archive the task"
+        "accept", help="commit the merge started by `telos merge` and archive the task"
     )
 
     sub.add_parser(
@@ -2274,7 +2276,7 @@ def build_parser():
 
     p_reject = sub.add_parser(
         "reject",
-        help="abort the merge started by `telos done` and send the task back to todo",
+        help="abort the merge started by `telos merge` and send the task back to todo",
     )
     p_reject.add_argument(
         "reason",
@@ -2286,7 +2288,9 @@ def build_parser():
     for name, command_parser in sub.choices.items():
         command_parser.set_defaults(func=globals()[f"cmd_{name}"])
 
-    parser.description = format_command_sections(sub)
+    parser.description = (
+        f"{HAPPY_PATH}\n\nmore:\n{format_command_sections(sub)}"
+    )
     return parser
 
 

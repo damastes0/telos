@@ -88,12 +88,12 @@ class TestErrorPaths(InTempDir):
             self.assert_error(
                 lambda: telos.cmd_accept(SimpleNamespace()),
                 "no task is being merged",
-                "telos done <task>",
+                "telos merge <task>",
             )
             self.assert_error(
                 lambda: telos.cmd_reject(SimpleNamespace(reason="x")),
                 "no task is being merged",
-                "telos done <task>",
+                "telos merge <task>",
             )
 
     def test_board_move_onto_existing_task(self):
@@ -109,8 +109,8 @@ class TestErrorPaths(InTempDir):
     def test_add_refused_by_settle_steps(self):
         with mock.patch.object(telos, "settle_steps", return_value=["commit src"]):
             self.assert_error(
-                lambda: telos.cmd_add(SimpleNamespace(slug=[])),
-                "cannot add a new task to todo",
+                lambda: telos.cmd_ready(SimpleNamespace(slug=[])),
+                "cannot move a new task to todo",
                 "commit src",
             )
 
@@ -121,7 +121,7 @@ class TestErrorPaths(InTempDir):
             ok, err = self.stderr_of(lambda: telos.compact_task(t, t.board.done.task("A")))
         assert ok is False
         assert "error: compaction of A failed" in err
-        assert "fix: telos done A" in err
+        assert "fix: telos merge A" in err
 
     def test_compact_command_failure_is_reported(self):
         make_task("archive", "A")
@@ -155,7 +155,7 @@ class TestErrorPaths(InTempDir):
             mock.patch.object(telos, "send_back_to_todo"),
         ):
             self.assert_error(
-                lambda: telos.cmd_done(SimpleNamespace(task="A")),
+                lambda: telos.cmd_merge(SimpleNamespace(task="A")),
                 "task A reached done with no change in its src clone",
                 "telos run A",
             )

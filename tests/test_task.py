@@ -52,7 +52,7 @@ class TestTask(InTempDir):
         make_task("todo", "y", dependencies=[name])
         make_task("todo", "z", dependencies=[name, "y"])
         t.save()
-        assert telos.cmd_done(SimpleNamespace(task=name)) == 0
+        assert telos.cmd_merge(SimpleNamespace(task=name)) == 0
         assert t.src.rev("MERGE_HEAD")
         staged = git("src", "diff", "--cached", "--name-only")
         assert staged.split() == ["feature.txt"], staged
@@ -78,7 +78,7 @@ class TestTask(InTempDir):
 
         # reworked: rerun lands it again, then it is accepted
         shutil.move(f"board/todo/{name}", "board/done/")
-        assert telos.cmd_done(SimpleNamespace(task=name)) == 0
+        assert telos.cmd_merge(SimpleNamespace(task=name)) == 0
         assert telos.cmd_accept(SimpleNamespace()) == 0
         assert not t.src.has_branch(name)
         log = git("src", "log", "-1", "--format=%s")
@@ -106,7 +106,7 @@ class TestTask(InTempDir):
 
         # nothing changed in the clone: sent back to todo, not archived
         with self.assertRaises(SystemExit) as raised:
-            telos.cmd_done(SimpleNamespace(task=name))
+            telos.cmd_merge(SimpleNamespace(task=name))
         assert raised.exception.code == 1
         assert "without any change" in Path("board/todo", name, "reject.md").read_text()
         assert Path("board/todo", name, "src").is_dir()
@@ -117,7 +117,7 @@ class TestTask(InTempDir):
         Path(clone, "feature.txt").write_text("done\n")
         git(clone, "add", ".")
         git(clone, "commit", "-q", "-m", "agent")
-        assert telos.cmd_done(SimpleNamespace(task=name)) == 0
+        assert telos.cmd_merge(SimpleNamespace(task=name)) == 0
         staged = git("src", "diff", "--cached", "--name-only")
         assert staged.split() == ["feature.txt"], staged
 
@@ -228,7 +228,7 @@ class TestPop(InTempDir):
         t = telos.Telos()
         self.assert_error(
             lambda: telos.pop_task(t, t.board.todo.task("base")),
-            "cannot pop base: top (review) depend on it",
+            "cannot unready base: top (review) depend on it",
             "telos drop top",
         )
         assert [task.name for task in t.board.todo.tasks()] == ["base", "mid"]
@@ -262,7 +262,7 @@ class TestCompact(InTempDir):
         with mock.patch.object(telos.Telos, "run_skill", run_skill):
             with mock.patch.object(telos, "Telos", return_value=t):
                 with contextlib.redirect_stdout(io.StringIO()):
-                    return telos.cmd_done(SimpleNamespace(task="x")), calls
+                    return telos.cmd_merge(SimpleNamespace(task="x")), calls
 
     def test_compact_writes_feature_and_archives(self):
         code, calls = self.run_done({"compact_on_accept": True})
@@ -305,7 +305,7 @@ class TestCompact(InTempDir):
         t = telos.Telos()
         with mock.patch.object(telos.Telos, "run_skill", write_feature):
             with contextlib.redirect_stdout(io.StringIO()):
-                assert telos.cmd_done(SimpleNamespace(task="x")) == 0
+                assert telos.cmd_merge(SimpleNamespace(task="x")) == 0
         assert Path(telos.BOARD_ARCHIVE_DIR, "x").is_dir()
         assert not Path("board/todo/x").exists()
 

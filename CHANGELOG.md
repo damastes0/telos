@@ -11,6 +11,15 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - A failed git command exits 1 instead of git's exit code.
 - `telos add <description>` stops with `error: plan stopped, task left in board/backlog/<slug>`
   and `fix: telos add <slug>` instead of `stopped:` / `next:`.
+- `telos add` is now `telos ready`, `telos done` is `telos merge` and `telos pop` is
+  `telos unready`; the skill `telos-add` is `telos-ready`, and its step file is
+  `spec/steps/ready.md`.
+- `telos --help` leads with the happy path, then lists the other commands under "more".
+
+### Removed
+- The commands `telos add`, `telos done` and `telos pop`, and the config key `skills.add`
+  (no alias, no fallback). To migrate: rename `skills.add` to `skills.ready` in `.telos.yaml`
+  and `spec/steps/add.md` to `spec/steps/ready.md`, then run `telos update`.
 
 ## [0.4.0] - 2026-10-23
 

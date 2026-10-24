@@ -105,7 +105,7 @@ class TestUpdate(InTempDir):
 
     def test_update_writes_add_overlap_rule(self):
         telos.Telos().update()
-        text = Path(telos.SKILLS_DIR, "telos-add", "SKILL.md").read_text()
+        text = Path(telos.SKILLS_DIR, "telos-ready", "SKILL.md").read_text()
         assert "shared file" in text
         assert "dependencies.md" in text
         for board in ("todo", "inprogress", "review", "done"):
