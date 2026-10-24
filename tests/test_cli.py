@@ -73,13 +73,22 @@ class TestCli(InTempDir):
             assert telos.main() == 2
         out = buf.getvalue()
         assert "usage: telos" in out
-        for cmd in ("init", "update", "idea", "propose", "plan", "add", "next", "tree", "run"):
+        for cmd in ("init", "update", "idea", "propose", "plan", "ready", "next", "tree", "run"):
             assert cmd in out
+
+    def test_help_leads_with_happy_path(self):
+        description = telos.build_parser().description
+        assert description.startswith(telos.HAPPY_PATH + "\n\nmore:\n")
+
+    def test_old_command_names_are_gone(self):
+        for old in ("add", "done", "pop"):
+            with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+                telos.build_parser().parse_args([old])
 
     def test_new_commands_parse(self):
         parser = telos.build_parser()
         assert parser.parse_args(["plan", "x"]).func is telos.cmd_plan
-        assert parser.parse_args(["add", "x"]).func is telos.cmd_add
+        assert parser.parse_args(["ready", "x"]).func is telos.cmd_ready
         assert parser.parse_args(["next"]).func is telos.cmd_next
 
     def run_main(self, *argv):
@@ -176,31 +185,31 @@ class TestRunSkillModel(InTempDir):
     def test_agent_model_is_default_for_skills_not_listed(self):
         Path(telos.CONFIG_PATH).write_text("agent:\n  claude:\n    model: haiku\n")
         assert self.model_for("telos-rebase") == "haiku"
-        assert self.model_for("telos-add") == "haiku"
+        assert self.model_for("telos-ready") == "haiku"
 
     def test_skill_model_beats_agent_model(self):
         Path(telos.CONFIG_PATH).write_text(
             "agent:\n  claude:\n    model: haiku\nskills:\n  review:\n    model: sonnet\n"
         )
         assert self.model_for("telos-review") == "sonnet"
-        assert self.model_for("telos-add") == "haiku"
+        assert self.model_for("telos-ready") == "haiku"
 
     def test_skill_agent_beats_default_agent(self):
         Path(telos.CONFIG_PATH).write_text(
             "agent:\n  default: claude\n  copilot:\n    model: sonnet\n"
-            "skills:\n  add:\n    agent: copilot\n"
+            "skills:\n  ready:\n    agent: copilot\n"
         )
         with mock.patch.object(telos.subprocess, "run") as run:
-            telos.Telos().run_skill("telos-add", interactive=False)
+            telos.Telos().run_skill("telos-ready", interactive=False)
             assert run.call_args.args[0][0] == "copilot"
             telos.Telos().run_skill("telos-idea", interactive=False)
             assert run.call_args.args[0][0] == "claude"
-        assert self.model_for("telos-add") == "sonnet"
+        assert self.model_for("telos-ready") == "sonnet"
 
     def test_copilot_argv_has_no_claude_only_flags(self):
         Path(telos.CONFIG_PATH).write_text("agent:\n  default: copilot\n")
         with mock.patch.object(telos.subprocess, "run") as run:
-            telos.Telos().run_skill("telos-add", interactive=False)
+            telos.Telos().run_skill("telos-ready", interactive=False)
         cmd = run.call_args.args[0]
         assert cmd[:2] == ["copilot", "-p"]
         for flag in ("--settings", "--append-system-prompt", "--allowedTools"):
@@ -212,7 +221,7 @@ class TestRunSkillModel(InTempDir):
         err = io.StringIO()
         with mock.patch.object(telos.subprocess, "run") as run, \
                 contextlib.redirect_stderr(err):
-            telos.Telos().run_skill("telos-add", allowed_dirs=["task"], interactive=False)
+            telos.Telos().run_skill("telos-ready", allowed_dirs=["task"], interactive=False)
         cmd = run.call_args.args[0]
         assert cmd[0] == "copilot" and os.path.abspath("task") in cmd
         assert "--sandbox" in cmd and "--allow-all-tools" in cmd
@@ -229,7 +238,7 @@ class TestRunSkillModel(InTempDir):
         with mock.patch.object(telos.subprocess, "run") as run, \
                 contextlib.redirect_stderr(err):
             telos.Telos().run_skill(
-                "telos-add", allowed_dirs=["board/*/t"], interactive=False
+                "telos-ready", allowed_dirs=["board/*/t"], interactive=False
             )
         cmd = run.call_args.args[0]
         add_dirs = [cmd[i + 1] for i, arg in enumerate(cmd) if arg == "--add-dir"]
@@ -245,32 +254,32 @@ class TestRunSkillModel(InTempDir):
         err = io.StringIO()
         with mock.patch.object(telos.subprocess, "run"), \
                 contextlib.redirect_stderr(err):
-            telos.Telos().run_skill("telos-add", allowed_dirs=["task"], interactive=False)
+            telos.Telos().run_skill("telos-ready", allowed_dirs=["task"], interactive=False)
         assert "/venv stay read-only" in err.getvalue()
 
     def test_unknown_agent_exits(self):
         Path(telos.CONFIG_PATH).write_text("agent:\n  default: nope\n")
         self.assert_error(
-            lambda: telos.Telos().run_skill("telos-add", interactive=False),
+            lambda: telos.Telos().run_skill("telos-ready", interactive=False),
             "unknown agent nope",
             telos.CONFIG_PATH,
         )
 
     def test_agent_model_is_per_agent(self):
         Path(telos.CONFIG_PATH).write_text(
-            "agent:\n  claude:\n    model: haiku\nskills:\n  add:\n    agent: copilot\n"
+            "agent:\n  claude:\n    model: haiku\nskills:\n  ready:\n    agent: copilot\n"
         )
-        assert self.model_for("telos-add") is None
+        assert self.model_for("telos-ready") is None
         assert self.model_for("telos-idea") == "haiku"
 
     def test_legacy_agent_model_becomes_claude_model(self):
         Path(telos.CONFIG_PATH).write_text(
-            "agent:\n  model: haiku\nskills:\n  add:\n    agent: copilot\n"
+            "agent:\n  model: haiku\nskills:\n  ready:\n    agent: copilot\n"
         )
         config = telos.Telos().config
         assert config["agent"]["claude"]["model"] == "haiku"
         assert "model" not in config["agent"]
-        assert self.model_for("telos-add") is None
+        assert self.model_for("telos-ready") is None
         assert self.model_for("telos-idea") == "haiku"
 
     def test_choose_agents_branches(self):
@@ -324,8 +333,8 @@ class TestRunSkillModel(InTempDir):
         assert "claude" not in agent and agent["copilot"] == {"model": "x"}
 
     def test_skill_model_alone_leaves_other_skills_unset(self):
-        Path(telos.CONFIG_PATH).write_text("skills:\n  add:\n    model: opus\n")
-        assert self.model_for("telos-add") == "opus"
+        Path(telos.CONFIG_PATH).write_text("skills:\n  ready:\n    model: opus\n")
+        assert self.model_for("telos-ready") == "opus"
         assert self.model_for("telos-idea") is None
 
     def test_partial_config_falls_back_to_defaults(self):
@@ -718,7 +727,7 @@ class TestAdd(InTempDir):
             mock.patch.object(telos.Telos, "run_skill", run_skill), \
             mock.patch("builtins.input", return_value=answer), \
             contextlib.redirect_stdout(io.StringIO()):
-            return telos.cmd_add(SimpleNamespace(slug=words))
+            return telos.cmd_ready(SimpleNamespace(slug=words))
 
     def recorder(self, calls, results=None):
         """Fake run_skill: record (skill name, slug) and return the
@@ -733,18 +742,18 @@ class TestAdd(InTempDir):
     def test_all_runs_one_session(self):
         calls = []
         assert self.todo(self.recorder(calls, {"all": 3}), answer="") == 3
-        assert calls == [("telos-add", "all")]
+        assert calls == [("telos-ready", "all")]
 
     def test_pick_one(self):
         calls = []
         assert self.todo(self.recorder(calls), answer="3") == 0
-        assert calls == [("telos-add", "b")]
+        assert calls == [("telos-ready", "b")]
 
     def test_single_task_shows_menu(self):
         Path("board/backlog/b").rmdir()
         calls = []
         assert self.todo(self.recorder(calls), answer="") == 0
-        assert calls == [("telos-add", "a")]
+        assert calls == [("telos-ready", "a")]
         calls.clear()
         assert self.todo(self.recorder(calls), answer="2") == 0
         assert calls == []
@@ -755,7 +764,7 @@ class TestAdd(InTempDir):
         assert calls == []
 
     def chain(self, creates, **kwargs):
-        """Run `telos add "add caching"`; `creates` maps skill -> dirs to make."""
+        """Run `telos ready "add caching"`; `creates` maps skill -> dirs to make."""
         calls = []
 
         def fake_run_skill(self, name, *args, **kw):
@@ -771,32 +780,32 @@ class TestAdd(InTempDir):
         with mock.patch.object(telos, "settle_steps", return_value=kwargs.get("settle", [])), \
             mock.patch.object(telos.Telos, "run_skill", fake_run_skill), \
             contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
-            code = telos.cmd_add(SimpleNamespace(slug=["add", "caching"]))
+            code = telos.cmd_ready(SimpleNamespace(slug=["add", "caching"]))
         return code, calls, out.getvalue()
 
     def test_description_chains_to_todo(self):
         code, calls, out = self.chain({
             "telos-propose": ["board/propose/x"],
             "telos-plan": ["board/backlog/x"],
-            "telos-add": ["board/todo/x"],
+            "telos-ready": ["board/todo/x"],
         })
         assert code == 0
         assert calls == [
             ("telos-propose", "add caching"),
             ("telos-plan", "x"),
-            ("telos-add", "x"),
+            ("telos-ready", "x"),
         ]
 
     def test_description_split_runs_todo_per_task(self):
         code, calls, out = self.chain({
             "telos-propose": ["board/propose/x"],
             "telos-plan": ["board/backlog/x1", "board/backlog/x2"],
-            "telos-add": "each",
+            "telos-ready": "each",
         })
         assert code == 0
-        assert [c[:2] for c in calls if c[0] == "telos-add"] == [
-            ("telos-add", "x1"),
-            ("telos-add", "x2"),
+        assert [c[:2] for c in calls if c[0] == "telos-ready"] == [
+            ("telos-ready", "x1"),
+            ("telos-ready", "x2"),
         ]
 
     def test_stops_at_each_stage(self):
@@ -818,7 +827,7 @@ class TestAdd(InTempDir):
         })
         assert code == 1
         assert "error: plan stopped, task left in board/backlog/x" in err
-        assert "fix: telos add x" in err
+        assert "fix: telos ready x" in err
 
     def test_settle_steps_block_before_any_skill(self):
         with self.assertRaises(SystemExit) as raised:
@@ -828,7 +837,7 @@ class TestAdd(InTempDir):
     def test_known_slug_runs_todo_only(self):
         calls = []
         assert self.todo(self.recorder(calls), words=["a"]) == 0
-        assert calls == [("telos-add", "a")]
+        assert calls == [("telos-ready", "a")]
 
     def test_near_miss_suggests_backlog_task(self):
         Path("board/backlog/caches").mkdir(parents=True)
@@ -837,9 +846,9 @@ class TestAdd(InTempDir):
             mock.patch.object(telos.Telos, "run_skill", self.recorder(calls)), \
             contextlib.redirect_stdout(out):
             self.assert_error(
-                lambda: telos.cmd_add(SimpleNamespace(slug=["cache"])),
+                lambda: telos.cmd_ready(SimpleNamespace(slug=["cache"])),
                 "no backlog task cache",
-                "telos add caches",
+                "telos ready caches",
             )
         assert calls == []
 
@@ -850,7 +859,7 @@ class TestAdd(InTempDir):
         with mock.patch.object(telos, "settle_steps", return_value=[]), \
             mock.patch.object(telos.Telos, "run_skill", self.recorder(calls)), \
             contextlib.redirect_stdout(io.StringIO()):
-            telos.cmd_add(SimpleNamespace(slug=["CACHE"]))
+            telos.cmd_ready(SimpleNamespace(slug=["CACHE"]))
         assert [c[0] for c in calls] == ["telos-propose"]
 
 
@@ -926,7 +935,7 @@ class TestPop(InTempDir):
     def pop(self, slug):
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
-            code = telos.cmd_pop(SimpleNamespace(slug=slug))
+            code = telos.cmd_unready(SimpleNamespace(slug=slug))
         return code, out.getvalue()
 
     def test_moves_transitive_dependents(self):
@@ -1092,7 +1101,7 @@ class TestRevisit(InTempDir):
     def test_done_sibling_refuses(self):
         self.make_origin_task("backlog", "A")
         self.make_origin_task("done", "B")
-        self.assert_error(lambda: self.revisit("A"), "tasks of O are done: B", "telos done B")
+        self.assert_error(lambda: self.revisit("A"), "tasks of O are done: B", "telos merge B")
         assert Path("board/backlog/A").is_dir() and Path("board/done/B").is_dir()
         assert not Path("board/propose/O").exists()
 
@@ -1181,4 +1190,4 @@ class TestNextHint(unittest.TestCase):
         assert telos.next_hint("plan", "x") == "next: telos plan x  (or /telos-plan x in chat)"
 
     def test_command_without_skill_has_no_suffix(self):
-        assert telos.next_hint("done", "x") == "next: telos done x"
+        assert telos.next_hint("merge", "x") == "next: telos merge x"

@@ -55,7 +55,7 @@ and print `next: telos propose <slug>  (or /telos-propose <slug> in chat)`)
    - **slug** — lowercase, words separated by `_`, 2-4 words. Unique across
      every board in `board/`, `board/archive` and `board/dropped` (check
      with `ls` alone, never with `cd` or in a chain), and
-     never `all`: `telos add all` means every backlog task.
+     never `all`: `telos ready all` means every backlog task.
    - **project** — the one project the unit changes. It must be an `rw`
      project, never an `ro` one; `telos project` lists them with their modes.
      A unit changes exactly one project, so a proposal touching several
@@ -147,7 +147,7 @@ Show the written subtasks (slugs, priorities, dependencies) and present this dia
 An adjustment is applied by editing the files in `{{ board_backlog_dir }}/` directly. A or no answer means done.
 
 Report the paths you wrote, then print the final line and stop:
-`next: telos add <slug>  (or /telos-add <slug> in chat)`
+`next: telos ready <slug>  (or /telos-ready <slug> in chat)`
 
 ## Arguments
 

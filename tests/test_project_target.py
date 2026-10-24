@@ -76,7 +76,7 @@ class TestProjectTarget(InTempDir):
         src_head = git("src", "rev-parse", "HEAD")
 
         with redirect_stdout(StringIO()), mock.patch.object(telos, "compact_task", return_value=True):
-            self.assertEqual(telos.cmd_done(SimpleNamespace(task="a")), 0)
+            self.assertEqual(telos.cmd_merge(SimpleNamespace(task="a")), 0)
             self.assertEqual(telos.cmd_accept(SimpleNamespace()), 0)
 
         self.assertEqual(git("lib", "show", "develop:f.txt"), "x")
@@ -86,8 +86,8 @@ class TestProjectTarget(InTempDir):
         self.make_task("backlog", "a", "docs")
         with mock.patch.object(telos.Telos, "run_skill") as skill:
             self.assert_error(
-                lambda: telos.cmd_add(SimpleNamespace(slug=["a"])),
-                "cannot add a: project docs is read-only",
+                lambda: telos.cmd_ready(SimpleNamespace(slug=["a"])),
+                "cannot ready a: project docs is read-only",
                 "edit board/backlog/a/project.md",
             )
         skill.assert_not_called()
@@ -100,15 +100,15 @@ class TestProjectTarget(InTempDir):
         ), mock.patch.object(telos.Telos, "run_skill") as skill:
             code = telos.add_from_description(telos.Telos(), "words")
         self.assertEqual(code, 1)
-        self.assertIn("error: cannot add a: project docs is read-only", err.getvalue())
+        self.assertIn("error: cannot ready a: project docs is read-only", err.getvalue())
         self.assertIn("error: plan stopped, task left in board/backlog/a", err.getvalue())
-        self.assertIn("fix: telos add a", err.getvalue())
+        self.assertIn("fix: telos ready a", err.getvalue())
         skill.assert_not_called()
 
     def test_done_refuses_ro_target(self):
         self.make_task("done", "a", "docs")
         self.assert_error(
-            lambda: telos.cmd_done(SimpleNamespace(task="a")),
+            lambda: telos.cmd_merge(SimpleNamespace(task="a")),
             "cannot finish a: project docs is read-only",
             "edit board/done/a/project.md",
         )

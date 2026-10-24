@@ -82,9 +82,9 @@ class TestRunEndToEnd(InTempDir):
 
 class TestConfig(InTempDir):
     def test_skill_model_without_agent_section_loads(self):
-        Path(telos.CONFIG_PATH).write_text("skills:\n  add:\n    model: haiku\n")
-        assert telos.Telos().settings.skills["add"].model == "haiku"
-        assert telos.Telos().model("add") == "haiku"
+        Path(telos.CONFIG_PATH).write_text("skills:\n  ready:\n    model: haiku\n")
+        assert telos.Telos().settings.skills["ready"].model == "haiku"
+        assert telos.Telos().model("ready") == "haiku"
 
     def test_legacy_agent_model_is_the_claude_model(self):
         Path(telos.CONFIG_PATH).write_text("agent:\n  model: haiku\n")
