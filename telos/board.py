@@ -1,10 +1,10 @@
 import os
 import shutil
-import sys
 from functools import cached_property
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from .error import fail
 from .vcs import Repo
 
 if TYPE_CHECKING:
@@ -164,9 +164,9 @@ class Board:
         """Move `task` into this board; the moved task."""
         moved = Task(os.path.join(self.path, task.name))
         if moved.exists():
-            sys.exit(
-                f"cannot move {task.name} to {self.path}: {moved.path} already exists\n"
-                f"fix: rename or remove {moved.path}, then retry"
+            fail(
+                f"cannot move {task.name} to {self.path}: {moved.path} already exists",
+                f"rename or remove {moved.path}, then retry",
             )
         os.makedirs(self.path, exist_ok=True)
         shutil.move(task.path, self.path)

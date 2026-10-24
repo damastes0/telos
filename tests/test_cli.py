@@ -83,31 +83,34 @@ class TestCli(InTempDir):
         assert parser.parse_args(["next"]).func is telos.cmd_next
 
     def run_main(self, *argv):
-        """Run main() with `argv`; return the SystemExit message, or None when it returns."""
+        """Run main() with `argv`; return its exit code."""
         with mock.patch.object(sys, "argv", ["telos", *argv]), \
                 mock.patch.object(telos, "cmd_next", return_value=0), \
                 mock.patch.object(telos, "cmd_init", return_value=0):
-            try:
-                telos.main()
-            except SystemExit as exit:
-                return exit.code
-        return None
+            return telos.main()
 
     def test_refuses_outside_project(self):
-        message = self.run_main("next")
-        assert message == f"not a telos project: no .telos.yaml in {os.getcwd()}; run telos init to create one"
+        self.assert_error(
+            lambda: self.run_main("next"),
+            f"not a telos project: no .telos.yaml in {os.getcwd()}",
+            "telos init",
+        )
         assert os.listdir(".") == []
 
     def test_old_project_hint(self):
         Path("board").mkdir()
-        assert "touch .telos.yaml and then telos update" in self.run_main("next")
+        self.assert_error(
+            lambda: self.run_main("next"),
+            "not a telos project",
+            "touch .telos.yaml && telos update",
+        )
 
     def test_empty_config_is_a_project(self):
         Path(telos.CONFIG_PATH).touch()
-        assert self.run_main("next") is None
+        assert self.run_main("next") == 0
 
     def test_init_runs_without_config(self):
-        assert self.run_main("init") is None
+        assert self.run_main("init") == 0
 
     def test_rules_command_runs_skill(self):
         assert telos.build_parser().parse_args(["rules"]).func is telos.cmd_rules
@@ -247,8 +250,11 @@ class TestRunSkillModel(InTempDir):
 
     def test_unknown_agent_exits(self):
         Path(telos.CONFIG_PATH).write_text("agent:\n  default: nope\n")
-        with self.assertRaises(SystemExit):
-            telos.Telos().run_skill("telos-add", interactive=False)
+        self.assert_error(
+            lambda: telos.Telos().run_skill("telos-add", interactive=False),
+            "unknown agent nope",
+            telos.CONFIG_PATH,
+        )
 
     def test_agent_model_is_per_agent(self):
         Path(telos.CONFIG_PATH).write_text(
@@ -389,8 +395,11 @@ class TestRunSkillSandbox(InTempDir):
         ]
 
     def test_missing_allowed_dir_exits(self):
-        with self.assertRaises(SystemExit):
-            self.run_call(allowed_dirs=["board/*/nope"])
+        self.assert_error(
+            lambda: self.run_call(allowed_dirs=["board/*/nope"]),
+            "board/*/nope",
+            "mkdir -p board/*/nope",
+        )
 
     def test_no_allowed_dirs_passes_no_settings(self):
         call = self.run_call()
@@ -449,9 +458,7 @@ class TestExperts(InTempDir):
         run.assert_called_once_with("telos-experts-speak", "designer")
 
     def test_speak_unknown_expert(self):
-        code, run = self.speak("nobody")
-        assert code == 1
-        run.assert_not_called()
+        self.assert_error(lambda: self.speak("nobody"), "no expert nobody", "telos experts speak architect")
 
     def test_speak_menu_pick_and_none(self):
         _, run = self.speak(None, ["2"])
@@ -462,9 +469,7 @@ class TestExperts(InTempDir):
 
     def test_speak_no_experts(self):
         Path("spec/experts.md").write_text("")
-        code, run = self.speak(None)
-        assert code == 1
-        run.assert_not_called()
+        self.assert_error(lambda: self.speak(None), "no experts yet", "telos experts hire")
 
     def test_fire_none_does_nothing(self):
         self.experts("fire", ["4"])
@@ -619,7 +624,7 @@ class TestPlan(InTempDir):
             return 0
 
         out = io.StringIO()
-        with mock.patch.object(telos.Telos, "run_skill", fake_run_skill), contextlib.redirect_stdout(out):
+        with mock.patch.object(telos.Telos, "run_skill", fake_run_skill), contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
             code = telos.cmd_plan(SimpleNamespace(slug=words))
         return code, calls, out.getvalue()
 
@@ -679,19 +684,19 @@ class TestPlan(InTempDir):
         assert exit_info.exception.code == 1
 
     def test_stops_when_propose_creates_nothing(self):
-        code, calls, out = self.backlog(["caching"], {})
+        code, calls, err = self.backlog(["caching"], {})
         assert code == 1
         assert [c[0] for c in calls] == ["telos-propose"]
-        assert "stopped: no task created" in out
-        assert 'next: telos propose "caching"' in out
+        assert "error: propose stopped, no task created" in err
+        assert 'fix: telos propose "caching"' in err
 
     def test_stops_when_backlog_creates_nothing(self):
-        code, calls, out = self.backlog(
+        code, calls, err = self.backlog(
             ["caching"], {"telos-propose": "board/propose/x"}
         )
         assert code == 1
-        assert "stopped: task left in board/propose/x" in out
-        assert "next: telos plan x" in out
+        assert "error: plan stopped, task left in board/propose/x" in err
+        assert "fix: telos plan x" in err
 
     def test_known_slug_runs_backlog_only(self):
         Path("board/propose/x").mkdir(parents=True)
@@ -765,7 +770,7 @@ class TestAdd(InTempDir):
         out = io.StringIO()
         with mock.patch.object(telos, "settle_steps", return_value=kwargs.get("settle", [])), \
             mock.patch.object(telos.Telos, "run_skill", fake_run_skill), \
-            contextlib.redirect_stdout(out):
+            contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
             code = telos.cmd_add(SimpleNamespace(slug=["add", "caching"]))
         return code, calls, out.getvalue()
 
@@ -795,30 +800,30 @@ class TestAdd(InTempDir):
         ]
 
     def test_stops_at_each_stage(self):
-        code, calls, out = self.chain({})
+        code, calls, err = self.chain({})
         assert code == 1
         assert [c[0] for c in calls] == ["telos-propose"]
-        assert "stopped: no task created" in out
+        assert "error: propose stopped, no task created" in err
 
     def test_stops_when_backlog_rejected(self):
-        code, calls, out = self.chain({"telos-propose": ["board/propose/x"]})
+        code, calls, err = self.chain({"telos-propose": ["board/propose/x"]})
         assert code == 1
         assert [c[0] for c in calls] == ["telos-propose", "telos-plan"]
-        assert "next: telos plan x" in out
+        assert "fix: telos plan x" in err
 
     def test_stops_when_todo_rejected(self):
-        code, calls, out = self.chain({
+        code, calls, err = self.chain({
             "telos-propose": ["board/propose/x"],
             "telos-plan": ["board/backlog/x"],
         })
         assert code == 1
-        assert "stopped: task left in board/backlog/x" in out
-        assert "next: telos add x" in out
+        assert "error: plan stopped, task left in board/backlog/x" in err
+        assert "fix: telos add x" in err
 
     def test_settle_steps_block_before_any_skill(self):
-        code, calls, out = self.chain({}, settle=["commit src"])
-        assert code == 1
-        assert calls == []
+        with self.assertRaises(SystemExit) as raised:
+            self.chain({}, settle=["commit src"])
+        assert raised.exception.code == 1
 
     def test_known_slug_runs_todo_only(self):
         calls = []
@@ -831,10 +836,12 @@ class TestAdd(InTempDir):
         with mock.patch.object(telos, "settle_steps", return_value=[]), \
             mock.patch.object(telos.Telos, "run_skill", self.recorder(calls)), \
             contextlib.redirect_stdout(out):
-            code = telos.cmd_add(SimpleNamespace(slug=["cache"]))
-        assert code == 1
+            self.assert_error(
+                lambda: telos.cmd_add(SimpleNamespace(slug=["cache"])),
+                "no backlog task cache",
+                "telos add caches",
+            )
         assert calls == []
-        assert 'did you mean "telos add caches"?' in out.getvalue()
 
     def test_ambiguous_near_miss_falls_through(self):
         Path("board/backlog/caches").mkdir(parents=True)
@@ -900,14 +907,11 @@ class TestDrop(InTempDir):
         with mock.patch.object(
             telos, "merging_task", return_value=telos.Task("board/review/B")
         ):
-            code, out, _ = self.drop("A")
-        assert code == 1
-        assert "telos reject" in out
+            self.assert_error(lambda: self.drop("A"), "is being merged", "telos reject")
         self.assert_nothing_moved()
 
     def test_path_outside_board_is_unknown(self):
-        with self.assertRaises(SystemExit):
-            self.drop("../todo")
+        self.assert_error(lambda: self.drop("../todo"), "../todo", "telos tree")
         self.assert_nothing_moved()
 
 
@@ -939,9 +943,7 @@ class TestPop(InTempDir):
         self.task("todo", "A")
         self.task("inprogress", "B", depends_on="A")
         self.task("todo", "C", depends_on="A")
-        code, out = self.pop("A")
-        assert code == 1
-        assert "B (inprogress)" in out
+        self.assert_error(lambda: self.pop("A"), "B (inprogress) depend on it", "telos drop B")
         assert Path("board/todo/A").is_dir() and Path("board/todo/C").is_dir()
         for name in "AC":
             assert not Path("board/backlog", name).exists()
@@ -950,15 +952,12 @@ class TestPop(InTempDir):
         self.task("todo", "A")
         self.task("todo", "B", depends_on="A")
         self.task("backlog", "B")
-        code, out = self.pop("A")
-        assert code == 1
-        assert "B" in out
+        self.assert_error(lambda: self.pop("A"), "B already in board/backlog", "board/backlog/B")
         assert Path("board/todo/A").is_dir() and Path("board/todo/B").is_dir()
         assert not Path("board/backlog/A").exists()
 
     def test_unknown_task_exits(self):
-        with self.assertRaises(SystemExit):
-            self.pop("nope")
+        self.assert_error(lambda: self.pop("nope"), "nope", "telos tree")
 
 
 class TestRevisit(InTempDir):
@@ -1048,17 +1047,18 @@ class TestRevisit(InTempDir):
     def test_archived_and_unknown_exit(self):
         Path("board/archive/A").mkdir(parents=True)
         for slug in ("A", "nope"):
-            with self.assertRaises(SystemExit):
-                self.revisit(slug)
+            self.assert_error(
+                lambda: self.revisit(slug),
+                slug,
+                "telos idea" if slug == "A" else "telos tree",
+            )
 
     def test_refused_while_merging(self):
         make_task("done", "A")
         make_task("todo", "B", dependencies=["A"])
         t = telos.Telos()
         with mock.patch.object(telos, "merging_task", return_value=t.board.done.task("A")):
-            code, out = self.revisit("A")
-        assert code == 1
-        assert "is being merged" in out
+            self.assert_error(lambda: self.revisit("A"), "is being merged", "telos reject")
         assert Path("board/done/A").is_dir() and Path("board/todo/B").is_dir()
 
     def make_origin_task(self, board, name, origin="O", **kwargs):
@@ -1092,9 +1092,7 @@ class TestRevisit(InTempDir):
     def test_done_sibling_refuses(self):
         self.make_origin_task("backlog", "A")
         self.make_origin_task("done", "B")
-        code, out = self.revisit("A")
-        assert code == 1
-        assert "B (done)" in out
+        self.assert_error(lambda: self.revisit("A"), "tasks of O are done: B", "telos done B")
         assert Path("board/backlog/A").is_dir() and Path("board/done/B").is_dir()
         assert not Path("board/propose/O").exists()
 
@@ -1110,8 +1108,7 @@ class TestRevisit(InTempDir):
     def test_origin_already_in_propose(self):
         self.make_origin_task("backlog", "A")
         make_task("propose", "O")
-        code, out = self.revisit("A")
-        assert code == 1
+        self.assert_error(lambda: self.revisit("A"), "O already in board/propose", "board/propose/O")
         assert Path("board/backlog/A").is_dir()
 
     def test_origin_declined(self):

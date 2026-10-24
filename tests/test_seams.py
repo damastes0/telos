@@ -21,8 +21,11 @@ class TestAgentSeam(InTempDir):
         ]
 
     def test_unknown_agent_exits(self):
-        with self.assertRaises(SystemExit):
-            telos.Telos(agents={}).run_skill("telos-idea", interactive=False)
+        self.assert_error(
+            lambda: telos.Telos(agents={}).run_skill("telos-idea", interactive=False),
+            "unknown agent",
+            telos.CONFIG_PATH,
+        )
 
 
 class TestVcsSeam(InTempDir):
@@ -48,10 +51,11 @@ class TestBoardSeam(InTempDir):
         Path("board/inprogress/example").mkdir(parents=True)
         todo = FakeBoard("todo", "board/todo")
         inprogress = FakeBoard("inprogress", "board/inprogress")
-        with self.assertRaises(SystemExit) as raised:
-            inprogress.move(todo.task("example"))
-        assert "already exists" in str(raised.exception)
-        assert "fix:" in str(raised.exception)
+        self.assert_error(
+            lambda: inprogress.move(todo.task("example")),
+            "already exists",
+            "rename or remove board/inprogress/example",
+        )
         assert Path("board/todo/example").is_dir()
         assert not Path("board/inprogress/example/example").exists()
 
