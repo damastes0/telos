@@ -3,6 +3,15 @@
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) and the project
 follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+- Every error is an `error:` line, an optional `why:` line and a `fix:` line on stderr, exit 1.
+  Scripts that read errors from stdout now see them on stderr.
+- A failed git command exits 1 instead of git's exit code.
+- `telos add <description>` stops with `error: plan stopped, task left in board/backlog/<slug>`
+  and `fix: telos add <slug>` instead of `stopped:` / `next:`.
+
 ## [0.4.0] - 2026-10-23
 
 ### Added

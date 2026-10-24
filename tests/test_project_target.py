@@ -1,6 +1,6 @@
 import os
 import subprocess
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 from io import StringIO
 from pathlib import Path
 from types import SimpleNamespace
@@ -53,7 +53,9 @@ class TestProjectTarget(InTempDir):
 
     def test_unknown_target_is_refused(self):
         task = self.make_task("todo", "a", "nope")
-        self.assertIn("unknown", telos.check_target(telos.Telos(), task, "run"))
+        what, fix = telos.check_target(telos.Telos(), task, "run")
+        self.assertIn("unknown", what)
+        self.assertEqual(fix, "edit board/todo/a/project.md")
 
     def test_run_clones_from_the_project(self):
         task = self.make_task("todo", "a", "lib")
@@ -82,43 +84,47 @@ class TestProjectTarget(InTempDir):
 
     def test_add_refuses_ro_target(self):
         self.make_task("backlog", "a", "docs")
-        out = StringIO()
-        with redirect_stdout(out), mock.patch.object(telos.Telos, "run_skill") as skill:
-            code = telos.cmd_add(SimpleNamespace(slug=["a"]))
-        self.assertEqual(code, 1)
-        self.assertIn("read-only", out.getvalue())
+        with mock.patch.object(telos.Telos, "run_skill") as skill:
+            self.assert_error(
+                lambda: telos.cmd_add(SimpleNamespace(slug=["a"])),
+                "cannot add a: project docs is read-only",
+                "edit board/backlog/a/project.md",
+            )
         skill.assert_not_called()
 
     def test_add_description_refuses_ro_target(self):
         self.make_task("backlog", "a", "docs")
-        out = StringIO()
-        with redirect_stdout(out), mock.patch.object(
+        err = StringIO()
+        with redirect_stderr(err), mock.patch.object(
             telos, "chain_to_plan", return_value=["a"]
         ), mock.patch.object(telos.Telos, "run_skill") as skill:
             code = telos.add_from_description(telos.Telos(), "words")
         self.assertEqual(code, 1)
-        self.assertIn("read-only", out.getvalue())
+        self.assertIn("error: cannot add a: project docs is read-only", err.getvalue())
+        self.assertIn("error: plan stopped, task left in board/backlog/a", err.getvalue())
+        self.assertIn("fix: telos add a", err.getvalue())
         skill.assert_not_called()
 
     def test_done_refuses_ro_target(self):
         self.make_task("done", "a", "docs")
-        out = StringIO()
-        with redirect_stdout(out):
-            code = telos.cmd_done(SimpleNamespace(task="a"))
-        self.assertEqual(code, 1)
-        self.assertIn("read-only", out.getvalue())
+        self.assert_error(
+            lambda: telos.cmd_done(SimpleNamespace(task="a")),
+            "cannot finish a: project docs is read-only",
+            "edit board/done/a/project.md",
+        )
 
     def test_plan_refuses_ro_subtask(self):
         os.makedirs("board/propose/p")
         Path("board/propose/p/description.md").write_text("# p\n")
         self.make_task("backlog", "a", "docs")
-        out = StringIO()
-        with redirect_stdout(out), mock.patch.object(
+        err = StringIO()
+        with redirect_stderr(err), mock.patch.object(
             telos.Telos, "run_skill", return_value=0
         ):
             code = telos.cmd_plan(SimpleNamespace(slug=["p"]))
         self.assertEqual(code, 1)
-        self.assertIn("cannot plan a: project docs is read-only", out.getvalue())
+        self.assertIn("error: cannot plan a: project docs is read-only", err.getvalue())
+        self.assertIn("fix: edit board/backlog/a/project.md", err.getvalue())
 
 
 class TestProjectsRendered(InTempDir):

@@ -59,14 +59,14 @@ class TestUnblock(InTempDir):
     def test_unknown_and_backlog_tasks_are_refused(self):
         self.make_task("backlog", "e", blocked=True)
         for name in ("missing", "e"):
-            with self.assertRaises(SystemExit):
-                self.unblock(name)
+            self.assert_error(
+                lambda: self.unblock(name), f"task {name} is not in", "telos blocked"
+            )
         assert self.calls == []
 
     def test_needs_blocked_file(self):
         self.make_task("inprogress", "a")
-        with self.assertRaises(SystemExit):
-            self.unblock("a")
+        self.assert_error(lambda: self.unblock("a"), "task a is not blocked", "telos blocked")
         assert self.calls == []
 
     def test_runs_skill_and_keeps_stage(self):

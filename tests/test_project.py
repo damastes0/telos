@@ -26,7 +26,10 @@ def run(*argv, answers=()):
     args = telos.build_parser().parse_args(argv)
     out, err = io.StringIO(), io.StringIO()
     with redirect_stdout(out), redirect_stderr(err), mock.patch("builtins.input", side_effect=list(answers)):
-        code = args.func(args)
+        try:
+            code = args.func(args)
+        except SystemExit as exit:
+            code = exit.code
     return code, out.getvalue(), err.getvalue()
 
 
@@ -51,8 +54,7 @@ class TestProjectConfig(InTempDir):
 
     def test_bad_mode_exits(self):
         Path(".telos.yaml").write_text("project:\n  src: {mode: rx}\n")
-        with self.assertRaises(SystemExit):
-            telos.Telos()
+        self.assert_error(telos.Telos, "project src: mode 'rx'", "project.src.mode")
 
 
 class TestProjectCommand(InTempDir):
@@ -78,9 +80,11 @@ class TestProjectCommand(InTempDir):
 
     def test_taken_name_flag_exits_1(self):
         run("project", "add", make_remote("lib"))
-        code, _, err = run("project", "add", make_remote("other"), "--name", "lib")
+        other = make_remote("other")
+        code, _, err = run("project", "add", other, "--name", "lib")
         self.assertEqual(code, 1)
-        self.assertIn("Project name `lib` is taken", err)
+        self.assertIn("error: project name lib is taken", err)
+        self.assertIn(f"fix: telos project add {other} --name <other-name>", err)
         self.assertFalse(os.path.exists("other"))
 
     def test_ro_is_pinned_to_a_tag(self):
@@ -100,7 +104,8 @@ class TestProjectCommand(InTempDir):
         (task / "project.md").write_text("lib\n")
         code, _, err = run("project", "remove", "lib", answers=["y"])
         self.assertEqual(code, 1)
-        self.assertIn("t", err)
+        self.assertIn("error: lib is targeted by: t", err)
+        self.assertIn("fix: telos drop t", err)
         self.assertTrue(os.path.isdir("lib"))
 
     def test_remove(self):
@@ -110,7 +115,10 @@ class TestProjectCommand(InTempDir):
         self.assertNotIn("lib", telos.Telos().projects)
 
     def test_remove_refuses_src(self):
-        self.assertEqual(run("project", "remove", "src")[0], 1)
+        code, _, err = run("project", "remove", "src")
+        self.assertEqual(code, 1)
+        self.assertIn("error: `src` is not a removable project", err)
+        self.assertIn("fix:", err)
 
     def test_status_lists_rw_projects_only(self):
         make_src()

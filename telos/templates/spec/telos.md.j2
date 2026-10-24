@@ -86,7 +86,7 @@ If user accepts the implementation plan, the task is moved to the todo stage to 
 
 `telos add` also adds to the new task's `dependencies.md` every task in `{{ board_todo_dir }}`, `{{ board_inprogress_dir }}`, `{{ board_review_dir }}` or `{{ board_done_dir }}` whose `implementation.md` names a file the new plan touches; the plan shows each such dependency with the shared files and the user can drop it. In All mode the check also covers the batch (priority first, then slug order). Existing `start_branch` stacking is unchanged.
 
-`telos add <description...>` (an argument that is not a task in `{{ board_backlog_dir }}`) runs the `telos plan <description...>` chain, then `telos-add` on each new backlog task, so one command takes a description to `{{ board_todo_dir }}`. Each stage is a separate skill run (only `telos-add` asks for approval); the chain stops with `stopped:` / `next:` lines if a stage creates no task. The description goes only to propose.
+`telos add <description...>` (an argument that is not a task in `{{ board_backlog_dir }}`) runs the `telos plan <description...>` chain, then `telos-add` on each new backlog task, so one command takes a description to `{{ board_todo_dir }}`. Each stage is a separate skill run (only `telos-add` asks for approval); the chain stops with `error:` / `fix:` lines if a stage creates no task. The description goes only to propose.
 
 ### Inprogress -> Review -> Done
 Tasks in this phase are actively worked on by the agent. Task are chosen automatically based on priority and dependencies and based on the phase they are in.

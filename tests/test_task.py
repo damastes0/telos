@@ -105,7 +105,9 @@ class TestTask(InTempDir):
         task.src.clone("src", "develop", name)
 
         # nothing changed in the clone: sent back to todo, not archived
-        assert telos.cmd_done(SimpleNamespace(task=name)) == 1
+        with self.assertRaises(SystemExit) as raised:
+            telos.cmd_done(SimpleNamespace(task=name))
+        assert raised.exception.code == 1
         assert "without any change" in Path("board/todo", name, "reject.md").read_text()
         assert Path("board/todo", name, "src").is_dir()
 
@@ -224,7 +226,11 @@ class TestPop(InTempDir):
         make_task("todo", "mid", dependencies=["base"])
         make_task("review", "top", dependencies=["mid"])
         t = telos.Telos()
-        assert telos.pop_task(t, t.board.todo.task("base")) == 1
+        self.assert_error(
+            lambda: telos.pop_task(t, t.board.todo.task("base")),
+            "cannot pop base: top (review) depend on it",
+            "telos drop top",
+        )
         assert [task.name for task in t.board.todo.tasks()] == ["base", "mid"]
 
     def test_accept_prints_git_error_on_commit_failure(self):
@@ -232,13 +238,14 @@ class TestPop(InTempDir):
             repo.failure = "fatal: unresolved conflicts"
             return SimpleNamespace(returncode=1)
 
-        out = io.StringIO()
         with mock.patch.object(telos, "merging_task", return_value=SimpleNamespace(project="src")):
             with mock.patch.object(telos.Repo, "git", autospec=True, side_effect=failing_git):
-                with contextlib.redirect_stdout(out):
-                    assert telos.cmd_accept(SimpleNamespace()) == 1
-        assert "commit failed" in out.getvalue()
-        assert "fatal: unresolved conflicts" in out.getvalue()
+                err = self.assert_error(
+                    lambda: telos.cmd_accept(SimpleNamespace()),
+                    "commit failed",
+                    "telos accept",
+                )
+        assert "why: fatal: unresolved conflicts" in err
 
 
 class TestCompact(InTempDir):

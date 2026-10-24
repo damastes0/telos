@@ -1,5 +1,6 @@
 """Shared test helpers: expose the CLI module as `telos`, run tests in a temp dir."""
 
+import contextlib
 import io
 import os
 import subprocess
@@ -30,6 +31,18 @@ class InTempDir(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.addCleanup(os.chdir, os.getcwd())
         os.chdir(tmp.name)
+
+    def assert_error(self, call, what, fix):
+        """`call()` exits 1 with an `error:` line holding `what` and a `fix:`
+        line holding `fix` on stderr; returns the stderr."""
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err), self.assertRaises(SystemExit) as raised:
+            call()
+        assert raised.exception.code == 1
+        lines = err.getvalue().splitlines()
+        assert any(l.startswith("error:") and what in l for l in lines), err.getvalue()
+        assert any(l.startswith("fix:") and fix in l for l in lines), err.getvalue()
+        return err.getvalue()
 
 
 def make_task(board, slug, type=None, priority=None, dependencies=()):

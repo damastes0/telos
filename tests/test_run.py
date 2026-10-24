@@ -101,17 +101,21 @@ class TestRun(InTempDir):
 
     def test_task_argument_unknown_task(self):
         self.args.task = "missing"
-        result, calls = self.run_with_agent(lambda board, task: None)
-        assert result == 1
-        assert calls == []
+        self.assert_error(
+            lambda: self.run_with_agent(lambda board, task: None),
+            "task missing is not in todo, inprogress or review",
+            "telos status",
+        )
 
     def test_task_argument_with_unfinished_dependency(self):
         Path("board/todo/dep").mkdir()
-        Path("board/todo/example/dependencies.md").write_text("- dep\n")
+        Path("board/todo/example/dependencies.md").write_text("dep\n")
         self.args.task = "example"
-        result, calls = self.run_with_agent(lambda board, task: None)
-        assert result == 1
-        assert calls == []
+        self.assert_error(
+            lambda: self.run_with_agent(lambda board, task: None),
+            "task example is waiting for: dep",
+            "telos run dep",
+        )
 
     def test_blocked_task_is_skipped(self):
         blocked = Path("board/todo/blocked")

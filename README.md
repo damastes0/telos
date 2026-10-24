@@ -114,7 +114,19 @@ env:
 The shell wins over the config value. `.telos.yaml` is committed, so prefer
 `~/` paths over absolute home paths.
 
-Errors print `error:`, an optional `why:` and a `fix:` line, then exit 1.
+## Errors
+
+Every failure prints to stderr an `error:` line naming the file, task or key, an
+optional `why:` line and a last `fix:` line with the command or edit that
+recovers, then exits 1:
+
+```
+error: task nope does not exist
+fix: list the tasks with telos tree
+```
+
+Usage errors, Ctrl-C and answering no to a confirmation (`nothing removed`,
+`nothing dropped`, `reject cancelled`) keep their plain message.
 `TELOS_DEBUG=1 telos ...` re-raises unexpected errors with the full traceback.
 
 ## Test
