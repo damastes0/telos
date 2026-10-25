@@ -7,7 +7,18 @@ import shutil
 import subprocess
 import sys
 from ..agents import AGENTS
-from ..board import BOARD_DIR, Board, PRIORITIES, SRC_DIR, STAGES, TYPES, Task
+from ..board import (
+    BOARD_ARCHIVE_DIR,
+    BOARD_DIR,
+    Board,
+    PRIORITIES,
+    REJECT_FILE,
+    SRC_DIR,
+    STAGES,
+    TYPES,
+    Task,
+    all_boards,
+)
 from ..config import (
     CONFIG_DEFAULT,
     CONFIG_PATH,
@@ -773,3 +784,108 @@ def settle_steps(
                 f"in {repo.path}/ (git branch -D {branch})"
             )
     return steps
+
+
+# written by `telos accept` once the branch is merged: `telos merge` then only archives
+MERGED_MARKER = "merged"
+
+
+def start_branch(telos: "Telos", task: Task) -> str | None:
+    """The src branch a todo task starts from, or None while it must wait.
+    Every dependency has to be done, and at most one of them may have left
+    an unmerged branch in src/ - the task then builds on top of it."""
+    if not all(dependency_met(telos, task, d) for d in task.dependencies):
+        return None
+
+    repo = telos.repo(task.project)
+    branches = [d for d in task.dependencies if repo.has_branch(d)]
+    if len(branches) > 1:
+        return None
+    if branches:
+        return branches[0]
+    return telos.base_branch(task.project)
+
+
+def sync_src(telos: "Telos", task: Task, base: str) -> bool:
+    """Bring the task's src/ clone up to date with `base`; False when the
+    rebase hit conflicts and is left in progress."""
+    repo = telos.repo(task.project)
+    if telos.settings.projects[task.project].repo and repo.is_clean():
+        # bring the project up to date with the remote before branching off it
+        repo.git("pull", "--ff-only")
+    # no remote configured: branch off the local checkout
+    task.src.clone(repo.path, base, task.name)
+    # an existing clone may be behind: a dependency was reworked or merged
+    return task.src.refresh(base)
+
+
+def run_compaction(telos: "Telos", project: str, what: str, *skill_args: str) -> bool:
+    """Run telos-compact on the project's features dir; True when it changed."""
+    target = features_dir(telos, project)
+    os.makedirs(target, exist_ok=True)
+
+    def snapshot() -> dict[str, int]:
+        return {
+            f.name: f.stat().st_mtime_ns
+            for f in Path(target).iterdir()
+            if f.is_file()
+        }
+
+    before = snapshot()
+    print(
+        f"compacting {what} into {target}/ "
+        "(telos-compact agent run, may take a few minutes)..."
+    )
+    try:
+        telos.run_skill(
+            "telos-compact",
+            *skill_args,
+            target,
+            allowed_dirs=[target],
+            interactive=False,
+        )
+    except subprocess.CalledProcessError:
+        pass
+    return snapshot() != before
+
+
+def compact_task(telos: "Telos", task: Task) -> bool:
+    """Fold the task's requirements into its project's features dir. False on failure."""
+    if run_compaction(telos, task.project, task.name, task.name):
+        return True
+    report(f"compaction of {task.name} failed", f"telos merge {task.name}")
+    return False
+
+
+def archive_task(telos: "Telos", task: Task) -> bool:
+    """Compact, then archive (or delete) a finished task. False when the
+    compaction failed: the task stays in done."""
+    archive = telos.settings.archive
+    compact = archive.compact
+    defer = compact and not archive.compact_on_accept
+    if compact and not defer and not compact_task(telos, task):
+        return False
+
+    task.src.remove()
+    if defer or archive.keep:
+        Board("archive", BOARD_ARCHIVE_DIR).move(task)
+        if defer:
+            Path(BOARD_ARCHIVE_DIR, task.name, COMPACT_PENDING_MARKER).touch()
+        hint = " (compaction pending: run telos compact)" if defer else ""
+        print(f"archived {task.name} to {BOARD_ARCHIVE_DIR}{hint}")
+    else:
+        shutil.rmtree(task.path)
+        print(f"removed {task.name}")
+
+    for board in all_boards(telos):
+        for other in board.tasks():
+            other.remove_dependency(task.name)
+    return True
+
+
+def send_back_to_todo(task: Task, reason: str) -> None:
+    # appended, so a second reject before the task is reworked keeps the first
+    with open(os.path.join(task.path, REJECT_FILE), "a") as f:
+        f.write(f"# Rejected at merge\n\n{reason}\n\n")
+    Board("todo", STAGES["todo"]).move(task)
+    print(f"rejected {task.name}: moved back to {STAGES['todo']}")

@@ -3,8 +3,9 @@ from types import SimpleNamespace
 from unittest import mock
 
 from fakes import FakeAgent, FakeBoard, FakeVcs
-from telos_loader import InTempDir, load_yaml, make_src, telos
+from telos_loader import InTempDir, load_yaml, make_src
 from telos.agents import AGENTS
+from telos.cli import run
 from telos.cli.common import Telos
 from telos.config import CONFIG_PATH
 
@@ -76,8 +77,8 @@ class TestRunEndToEnd(InTempDir):
         def telos_with_fake_agent():
             return real_telos(agents={"claude": agent, "copilot": agent})
 
-        with mock.patch.object(telos, "Telos", telos_with_fake_agent):
-            telos.cmd_run(args)
+        with mock.patch.object(run, "Telos", telos_with_fake_agent):
+            run.cmd_run(args)
 
         assert agent.prompts[0] == "/telos-inprogress example"
         assert Path("board/review/example").is_dir()

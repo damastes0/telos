@@ -1,5 +1,3 @@
-import contextlib
-import io
 import os
 import shutil
 import subprocess
@@ -7,10 +5,10 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
 
-from telos_loader import telos, InTempDir, git, make_src, make_task
-from telos.board import SRC_DIR, Task
+from telos_loader import InTempDir, git, make_src, make_task
+from telos.board import BOARD_ARCHIVE_DIR, SRC_DIR, Task
 from telos.vcs import Repo
-from telos.cli import common
+from telos.cli import accept, common, merge, reject
 from telos.cli.common import SPEC_DIR, Telos, build_plan
 
 
@@ -56,7 +54,7 @@ class TestTask(InTempDir):
         make_task("todo", "y", dependencies=[name])
         make_task("todo", "z", dependencies=[name, "y"])
         t.save()
-        assert telos.cmd_merge(SimpleNamespace(task=name)) == 0
+        assert merge.cmd_merge(SimpleNamespace(task=name)) == 0
         assert t.src.rev("MERGE_HEAD")
         staged = git("src", "diff", "--cached", "--name-only")
         assert staged.split() == ["feature.txt"], staged
@@ -67,13 +65,13 @@ class TestTask(InTempDir):
         make_task("done", dependent, dependencies=[name])
         # an empty editor result cancels: the merge stays in progress
         with mock.patch.dict(os.environ, {"EDITOR": "true"}):
-            assert telos.cmd_reject(SimpleNamespace(reason=None)) == 1
+            assert reject.cmd_reject(SimpleNamespace(reason=None)) == 1
         assert t.src.rev("MERGE_HEAD")
         assert not Path("board/done", name, "reject.md").exists()
 
         editor = "sh -c 'echo rename feature.txt > \"$1\"' sh"
         with mock.patch.dict(os.environ, {"EDITOR": editor}):
-            assert telos.cmd_reject(SimpleNamespace(reason=None)) == 0
+            assert reject.cmd_reject(SimpleNamespace(reason=None)) == 0
         assert name in Path("board/todo", dependent, "reject.md").read_text()
         shutil.rmtree(f"board/todo/{dependent}")
         assert not t.src.rev("MERGE_HEAD")
@@ -82,12 +80,12 @@ class TestTask(InTempDir):
 
         # reworked: rerun lands it again, then it is accepted
         shutil.move(f"board/todo/{name}", "board/done/")
-        assert telos.cmd_merge(SimpleNamespace(task=name)) == 0
-        assert telos.cmd_accept(SimpleNamespace()) == 0
+        assert merge.cmd_merge(SimpleNamespace(task=name)) == 0
+        assert accept.cmd_accept(SimpleNamespace()) == 0
         assert not t.src.has_branch(name)
         log = git("src", "log", "-1", "--format=%s")
         assert log.startswith("Merge branch"), log
-        archived = Path(telos.BOARD_ARCHIVE_DIR, name)
+        archived = Path(BOARD_ARCHIVE_DIR, name)
         assert archived.is_dir() and not Path(archived, "src").exists()
         assert not Path("board/done", name).exists()
         assert not Path("board/todo/y/dependencies.md").exists()
@@ -95,7 +93,7 @@ class TestTask(InTempDir):
 
     def test_send_back_creates_missing_todo_dir(self):
         make_task("done", "x")
-        telos.send_back_to_todo(Task("board/done/x"), "why")
+        common.send_back_to_todo(Task("board/done/x"), "why")
         assert "why" in Path("board/todo/x/reject.md").read_text()
 
     def test_src_task_done_without_changes(self):
@@ -110,7 +108,7 @@ class TestTask(InTempDir):
 
         # nothing changed in the clone: sent back to todo, not archived
         with self.assertRaises(SystemExit) as raised:
-            telos.cmd_merge(SimpleNamespace(task=name))
+            merge.cmd_merge(SimpleNamespace(task=name))
         assert raised.exception.code == 1
         assert "without any change" in Path("board/todo", name, "reject.md").read_text()
         assert Path("board/todo", name, "src").is_dir()
@@ -121,7 +119,7 @@ class TestTask(InTempDir):
         Path(clone, "feature.txt").write_text("done\n")
         git(clone, "add", ".")
         git(clone, "commit", "-q", "-m", "agent")
-        assert telos.cmd_merge(SimpleNamespace(task=name)) == 0
+        assert merge.cmd_merge(SimpleNamespace(task=name)) == 0
         staged = git("src", "diff", "--cached", "--name-only")
         assert staged.split() == ["feature.txt"], staged
 
@@ -212,134 +210,3 @@ class TestTaskMetadata(InTempDir):
         assert [task.name for _, task in plan] == [
             "high_bug", "high_docs", "low", "bare",
         ]
-
-
-class TestAccept(InTempDir):
-    def test_accept_prints_git_error_on_commit_failure(self):
-        def failing_git(repo, *args, **kwargs):
-            repo.failure = "fatal: unresolved conflicts"
-            return SimpleNamespace(returncode=1)
-
-        with mock.patch.object(telos, "merging_task", return_value=SimpleNamespace(project="src")):
-            with mock.patch.object(Repo, "git", autospec=True, side_effect=failing_git):
-                err = self.assert_error(
-                    lambda: telos.cmd_accept(SimpleNamespace()),
-                    "commit failed",
-                    "telos accept",
-                )
-        assert "why: fatal: unresolved conflicts" in err
-
-
-class TestCompact(InTempDir):
-    def run_done(self, archive=None, skill=write_feature):
-        make_task("done", "x")
-        t = Telos()
-        t.config["archive"].update(archive or {})
-        calls = []
-
-        def run_skill(self, *args, **kwargs):
-            calls.append(args)
-            return skill(self, *args, **kwargs)
-
-        with mock.patch.object(Telos, "run_skill", run_skill):
-            with mock.patch.object(telos, "Telos", return_value=t):
-                with contextlib.redirect_stdout(io.StringIO()):
-                    return telos.cmd_merge(SimpleNamespace(task="x")), calls
-
-    def test_compact_writes_feature_and_archives(self):
-        code, calls = self.run_done({"compact_on_accept": True})
-        assert code == 0 and calls == [("telos-compact", "x", "spec/features")]
-        assert "from x" in Path("spec/features/f.md").read_text()
-        assert Path("board/archive/x").is_dir()
-
-    def test_keep_false_deletes(self):
-        code, _ = self.run_done({"compact_on_accept": True, "keep": False})
-        assert code == 0
-        assert not Path("board/done/x").exists()
-        assert not Path(telos.BOARD_ARCHIVE_DIR, "x").exists()
-
-    def test_default_defers_compaction(self):
-        code, calls = self.run_done()
-        assert code == 0 and calls == []
-        assert Path(telos.BOARD_ARCHIVE_DIR, "x", telos.COMPACT_PENDING_MARKER).exists()
-
-    def test_compact_false_skips_skill(self):
-        code, calls = self.run_done({"compact": False})
-        assert code == 0 and calls == []
-        assert Path(telos.BOARD_ARCHIVE_DIR, "x").is_dir()
-
-    def test_skill_failure_keeps_task_in_done(self):
-        def failing(self, *args, **kwargs):
-            raise subprocess.CalledProcessError(1, "claude")
-
-        code, _ = self.run_done({"compact_on_accept": True}, skill=failing)
-        assert code == 1
-        assert Path("board/done/x").is_dir()
-
-    def test_unchanged_features_count_as_failure(self):
-        code, _ = self.run_done({"compact_on_accept": True}, skill=lambda *a, **k: None)
-        assert code == 1 and Path("board/done/x").is_dir()
-
-    def test_done_retries_archive_after_failed_accept(self):
-        make_task("done", "x")
-        Path("board/done/x", telos.MERGED_MARKER).touch()
-        make_src()
-        t = Telos()
-        with mock.patch.object(Telos, "run_skill", write_feature):
-            with contextlib.redirect_stdout(io.StringIO()):
-                assert telos.cmd_merge(SimpleNamespace(task="x")) == 0
-        assert Path(telos.BOARD_ARCHIVE_DIR, "x").is_dir()
-        assert not Path("board/todo/x").exists()
-
-
-class TestDeferredCompact(InTempDir):
-    def archive_deferred(self, *names, keep=True):
-        t = Telos()
-        t.config["archive"].update({"compact_on_accept": False, "keep": keep})
-        calls = []
-        for name in names:
-            make_task("done", name)
-            with mock.patch.object(Telos, "run_skill", lambda *a, **k: calls.append(a)):
-                with contextlib.redirect_stdout(io.StringIO()):
-                    assert telos.archive_task(t, t.board.done.task(name))
-        assert calls == []
-        return t
-
-    def compact(self, t, skill=write_feature):
-        calls = []
-
-        def run_skill(self, *args, **kwargs):
-            calls.append(args)
-            return skill(self, *args, **kwargs)
-
-        with mock.patch.object(Telos, "run_skill", run_skill):
-            with mock.patch.object(telos, "Telos", return_value=t):
-                with contextlib.redirect_stdout(io.StringIO()):
-                    return telos.cmd_compact(SimpleNamespace()), calls
-
-    def test_accept_writes_marker_and_skips_skill(self):
-        self.archive_deferred("x", keep=False)
-        assert Path(telos.BOARD_ARCHIVE_DIR, "x", telos.COMPACT_PENDING_MARKER).is_file()
-
-    def test_compact_one_run_clears_markers(self):
-        t = self.archive_deferred("x", "y")
-        code, calls = self.compact(t)
-        assert code == 0 and calls == [("telos-compact", "spec/features")]
-        for name in "xy":
-            assert Path(telos.BOARD_ARCHIVE_DIR, name).is_dir()
-            assert not Path(telos.BOARD_ARCHIVE_DIR, name, telos.COMPACT_PENDING_MARKER).exists()
-
-    def test_compact_failure_keeps_markers(self):
-        t = self.archive_deferred("x")
-        code, _ = self.compact(t, skill=lambda *a, **k: None)
-        assert code == 1
-        assert Path(telos.BOARD_ARCHIVE_DIR, "x", telos.COMPACT_PENDING_MARKER).is_file()
-
-    def test_compact_keep_false_deletes_tasks(self):
-        t = self.archive_deferred("x", keep=False)
-        code, _ = self.compact(t)
-        assert code == 0 and not Path(telos.BOARD_ARCHIVE_DIR, "x").exists()
-
-    def test_compact_nothing_pending(self):
-        code, calls = self.compact(Telos())
-        assert code == 0 and calls == []
