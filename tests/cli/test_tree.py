@@ -1,14 +1,15 @@
 import contextlib
 import io
 
-from telos_loader import telos, InTempDir, make_task
-from telos.board import DESCRIPTION_FILE
+from telos_loader import InTempDir, make_task
+from telos.board import BLOCKED_FILE, DESCRIPTION_FILE
+from telos.cli import tree
 
 
 def tree_output():
     out = io.StringIO()
     with contextlib.redirect_stdout(out):
-        assert telos.cmd_tree(None) == 0
+        assert tree.cmd_tree(None) == 0
     return out.getvalue()
 
 
@@ -56,7 +57,7 @@ class TestTree(InTempDir):
 
     def test_blocked_task_is_marked_everywhere_it_is_listed(self):
         stuck = make_task("inprogress", "stuck", type="feature", priority=1)
-        (stuck / telos.BLOCKED_FILE).write_text("# Blocked\n")
+        (stuck / BLOCKED_FILE).write_text("# Blocked\n")
         make_task("todo", "waiting", dependencies=["stuck"])
         make_task("todo", "fine")
 

@@ -8,6 +8,7 @@ from unittest import mock
 
 from telos_loader import dump_yaml, telos, InTempDir, git, make_src, make_task
 from telos.board import Task
+from telos.cli import common, plan, ready
 from telos.cli.common import Telos
 from telos.board import PROJECT_FILE
 
@@ -56,7 +57,7 @@ class TestProjectTarget(InTempDir):
 
     def test_unknown_target_is_refused(self):
         task = self.make_task("todo", "a", "nope")
-        what, fix = telos.check_target(Telos(), task, "run")
+        what, fix = common.check_target(Telos(), task, "run")
         self.assertIn("unknown", what)
         self.assertEqual(fix, "edit board/todo/a/project.md")
 
@@ -89,7 +90,7 @@ class TestProjectTarget(InTempDir):
         self.make_task("backlog", "a", "docs")
         with mock.patch.object(Telos, "run_skill") as skill:
             self.assert_error(
-                lambda: telos.cmd_ready(SimpleNamespace(slug=["a"])),
+                lambda: ready.cmd_ready(SimpleNamespace(slug=["a"])),
                 "cannot ready a: project docs is read-only",
                 "edit board/backlog/a/project.md",
             )
@@ -99,9 +100,9 @@ class TestProjectTarget(InTempDir):
         self.make_task("backlog", "a", "docs")
         err = StringIO()
         with redirect_stderr(err), mock.patch.object(
-            telos, "chain_to_plan", return_value=["a"]
+            ready, "chain_to_plan", return_value=["a"]
         ), mock.patch.object(Telos, "run_skill") as skill:
-            code = telos.add_from_description(Telos(), "words")
+            code = ready.add_from_description(Telos(), "words")
         self.assertEqual(code, 1)
         self.assertIn("error: cannot ready a: project docs is read-only", err.getvalue())
         self.assertIn("error: plan stopped, task left in board/backlog/a", err.getvalue())
@@ -124,7 +125,7 @@ class TestProjectTarget(InTempDir):
         with redirect_stderr(err), mock.patch.object(
             Telos, "run_skill", return_value=0
         ):
-            code = telos.cmd_plan(SimpleNamespace(slug=["p"]))
+            code = plan.cmd_plan(SimpleNamespace(slug=["p"]))
         self.assertEqual(code, 1)
         self.assertIn("error: cannot plan a: project docs is read-only", err.getvalue())
         self.assertIn("fix: edit board/backlog/a/project.md", err.getvalue())

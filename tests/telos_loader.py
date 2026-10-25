@@ -72,3 +72,10 @@ def make_src():
     os.environ.update(env)
     subprocess.run(["git", "init", "-q", "-b", "develop", "src"], check=True)
     subprocess.run(["git", "-C", "src", "commit", "-q", "--allow-empty", "-m", "init"], check=True)
+
+
+def make_task_dir(path):
+    """Create a task dir; a propose one gets the description a proposal has."""
+    Path(path).mkdir(parents=True)
+    if Path(path).parent.name == "propose":
+        Path(path, "description.md").write_text("description")

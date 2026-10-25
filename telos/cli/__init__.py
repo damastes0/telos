@@ -9,13 +9,10 @@ import sys
 import tempfile
 import textwrap
 from ..board import (
-    ARCHIVED_FILE,
     BLOCKED_FILE,
     BOARD_ARCHIVE_DIR,
     BOARD_DIR,
-    BOARD_DROPPED_DIR,
     Board,
-    ORIGIN_DIR,
     REJECT_FILE,
     STAGES,
     Task,
@@ -25,29 +22,22 @@ from ..config import CONFIG_PATH
 from ..error import fail, report
 from collections import Counter
 from pathlib import Path
-from . import experts, idea, init, project, rules, update
+from . import drop, experts, idea, init, next, plan, project, propose, ready, revisit
+from . import rules, status, tree, unready, update
 from .common import (
+    COMPACT_PENDING_MARKER,
     Telos,
-    ask_yes,
+    active_boards,
     build_plan,
-    chain_to_plan,
+    check_target,
     choose_task,
-    dependencies_tree,
     dependency_met,
+    dependents,
     features_dir,
     find_task,
     get_task,
-    hint_command,
-    menu_label,
-    menu_order,
-    next_hint,
-    no_selection,
-    no_such_task,
-    print_dependency_tree,
-    proposal_menu,
-    run_skill_for_new_tasks,
+    merging_task,
     say,
-    select_menu,
 )
 
 
@@ -56,550 +46,6 @@ MAX_TASK_RUNS = 6
 
 # written by `telos accept` once the branch is merged: `telos merge` then only archives
 MERGED_MARKER = "merged"
-
-# an archived task whose requirements `telos compact` has yet to fold in
-COMPACT_PENDING_MARKER = "compact_pending"
-
-
-def cmd_propose(args):
-    telos = Telos()
-    words = args.description or []
-
-    if words:
-        text = " ".join(words)
-        existing = telos.board.propose.task(text)
-        if existing and existing.is_proposal:
-            print(f"revisiting proposal `{text}`")
-        elif existing:
-            print(f"proposing idea `{text}`")
-        else:
-            print("new task from description")
-        return telos.run_skill("telos-propose", text)
-
-    propose = telos.board.propose
-    ordered, labels = proposal_menu(propose.tasks())
-    if slug := select_menu(
-        [t.name for t in ordered],
-        "Choose a task",
-        allow_none=True,
-        default="None",
-        labels=labels,
-    ):
-        return telos.run_skill("telos-propose", slug)
-
-    return telos.run_skill("telos-propose")
-
-
-def cmd_plan(args):
-    telos = Telos()
-
-    text = " ".join(args.slug or [])
-    propose = telos.board.propose
-    if text and not propose.task(text):
-        return 0 if chain_to_plan(telos, text) else 1
-
-    slug = text
-    if not slug:
-        ordered, labels = proposal_menu(propose.proposals())
-        slug = select_menu(
-            [t.name for t in ordered], "Choose a task", allow_none=True, labels=labels
-        )
-        if slug is None:
-            no_selection("telos plan <slug>")
-
-    if get_task(propose, slug).is_idea:
-        fail(
-            f"{slug} is a raw idea, not a proposal",
-            hint_command("propose", slug),
-        )
-    code = telos.run_skill("telos-plan", slug)
-    # the planner writes project.md per subtask: refuse unplannable targets
-    bad = False
-    for task in telos.board.backlog.tasks():
-        if problem := check_target(telos, task, "plan"):
-            report(*problem)
-            bad = True
-    return code or int(bad)
-
-
-def dependents(names: set[str], boards: list[Board]) -> list[tuple[Board, Task]]:
-    """Tasks in `boards` that depend on `names`, directly or through each
-    other, in the order they were found."""
-    wanted = set(names)
-    found = []
-    grew = True
-    while grew:
-        grew = False
-        for board in boards:
-            for task in board.tasks():
-                if task.name in wanted or not wanted.intersection(task.dependencies):
-                    continue
-                found.append((board, task))
-                wanted.add(task.name)
-                grew = True
-    return found
-
-
-def check_not_in(verb: str, task: Task, names: list[str], target: str) -> None:
-    """Fail when any of `names` already exists in `target`: the reason `task`
-    cannot be moved there."""
-    taken = [name for name in names if os.path.exists(os.path.join(target, name))]
-    if taken:
-        fail(
-            f"cannot {verb} {task.name}: {', '.join(taken)} already in {target}",
-            f"rename or remove {os.path.join(target, taken[0])}, then retry",
-        )
-
-
-def pop_task(telos: "Telos", task: Task) -> int:
-    """Move a todo task and the todo tasks depending on it back to backlog."""
-    found = dependents({task.name}, active_boards(telos))
-
-    past_todo = [
-        (board, other) for board, other in found if board is not telos.board.todo
-    ]
-    if past_todo:
-        blockers = ", ".join(f"{other.name} ({board.name})" for board, other in past_todo)
-        fail(
-            f"cannot unready {task.name}: {blockers} depend on it and are past todo",
-            f"telos drop {past_todo[0][1].name}",
-            why="moving it back would strand tasks that already started",
-        )
-
-    backlog = telos.board.backlog
-    moves = [other for _, other in found] + [task]
-    check_not_in("unready", task, [moved.name for moved in moves], backlog.path)
-
-    for moved in moves:
-        backlog.move(moved)
-        print(f"{moved.name}: todo -> {backlog.name}")
-    return 0
-
-
-def cmd_unready(args):
-    telos = Telos()
-
-    slug = args.slug or ""
-    if not slug and (slug := choose_task(telos.board.todo, allow_none=True)) is None:
-        no_selection("telos unready <slug>")
-
-    return pop_task(telos, get_task(telos.board.todo, slug))
-
-
-def plan_move(
-    telos: "Telos",
-    verb: str,
-    task: Task,
-    board: Board,
-    boards: list[Board],
-    target: str,
-) -> list[tuple[Board, Task]]:
-    """The task and its dependents to move to `target`; fails when one is being
-    merged or already lives in `target`."""
-    moves = [(board, task)] + dependents({task.name}, boards)
-    names = [moved.name for _, moved in moves]
-
-    merging = merging_task(telos)
-    if merging and merging.name in names:
-        fail(
-            f"cannot {verb} {task.name}: {merging.name} is being merged in "
-            f"{merging.project}/",
-            'run telos reject "<reason>" first',
-        )
-
-    check_not_in(verb, task, names, target)
-    return moves
-
-
-def move_tasks(
-    telos: "Telos",
-    moves: list[tuple[Board, Task]],
-    target: str,
-    label: str,
-    delete_branches: bool = False,
-) -> None:
-    """Remove each task's src clone (and branch), then move it to `target`."""
-    target_board = Board(label, target)
-    for from_board, moved in moves:
-        moved.src.remove()
-        repo = telos.repo(moved.project)
-        if delete_branches and repo.exists() and repo.has_branch(moved.name):
-            repo.git("branch", "-D", moved.name, check=True)
-        target_board.move(moved)
-        print(f"{moved.name}: {from_board.name} -> {label}")
-
-
-def drop_task(telos: "Telos", task: Task, board: Board) -> int:
-    """Move a task and every task depending on it, from any board, to board/dropped."""
-    moves = plan_move(telos, "drop", task, board, all_boards(telos), BOARD_DROPPED_DIR)
-
-    if len(moves) > 1:
-        print(f"{task.name} has dependents that will be dropped too:")
-        for dependent_board, dependent in moves[1:]:
-            print(f"  {dependent.name} ({dependent_board.name})")
-        if not ask_yes("drop them all? [y/N] "):
-            print("nothing dropped")
-            return 1
-
-    move_tasks(telos, moves, BOARD_DROPPED_DIR, "dropped")
-    return 0
-
-
-def cmd_drop(args):
-    telos = Telos()
-    boards = all_boards(telos)
-
-    slug = args.slug or ""
-    if not slug:
-        tasks = [task for board in boards for task in board.tasks()]
-        if (slug := choose_task(tasks=tasks, allow_none=True)) is None:
-            no_selection("telos drop <slug>")
-
-    found = find_task(boards, slug)
-    if found is None:
-        no_such_task(slug)
-    board, task = found
-    return drop_task(telos, task, board)
-
-
-def revisit_boards(telos: "Telos") -> list[Board]:
-    """Boards a task can be revisited from, in stage order."""
-    board = telos.board
-    return [board.backlog, board.todo, board.inprogress, board.review, board.done]
-
-
-def siblings(telos: "Telos", task: Task) -> list[tuple[Board, Task]]:
-    """The tasks planned from the same proposal as `task` (itself included),
-    followed by the tasks depending on any of them."""
-    boards = revisit_boards(telos)
-    found = [
-        (board, other)
-        for board in boards
-        for other in board.tasks()
-        if other.origin == task.origin
-    ]
-    found += dependents({other.name for _, other in found}, boards)
-    unique = {other.name: (board, other) for board, other in found}
-    return list(unique.values())
-
-
-def confirm_revisit(
-    telos: "Telos", groups: dict[str, list[tuple[Board, Task]]], always_ask: bool
-) -> bool:
-    """List the tasks in `groups` (heading -> tasks) and the src clones and
-    branches revisiting them deletes, then ask y/N. Without `always_ask`, a
-    lone task with nothing to delete is not asked about."""
-    moves = [move for group in groups.values() for move in group]
-    clones = [task.src.path for _, task in moves if os.path.isdir(task.src.path)]
-    branches = []
-    for _, task in moves:
-        repo = telos.repo(task.project)
-        if repo.exists() and repo.has_branch(task.name):
-            branches.append((repo.path, task.name))
-    if not always_ask and len(moves) == 1 and not clones and not branches:
-        return True
-
-    for heading, group in groups.items():
-        if group:
-            print(heading)
-            for board, task in group:
-                print(f"  {task.name} ({board.name})")
-    if clones:
-        print("clones to delete:")
-        for clone in clones:
-            print(f"  {clone}")
-    if branches:
-        print("branches to delete:")
-        for path, name in branches:
-            print(f"  {name} (in {path})")
-    print("their code changes are lost")
-    if ask_yes("revisit? [y/N]: "):
-        return True
-    print("nothing moved")
-    return False
-
-
-def revisit_origin(telos: "Telos", task: Task) -> int:
-    """Move every subtask of the proposal `task` was planned from back to
-    propose as that one proposal, deleting their src clones and branches."""
-    propose = telos.board.propose
-    origin = task.origin
-    found = siblings(telos, task)
-    merged = [(b, t) for b, t in found if t.origin == origin]
-    separate = [(b, t) for b, t in found if t.origin != origin]
-
-    in_done = [t.name for b, t in merged if b is telos.board.done]
-    if in_done:
-        fail(
-            f"cannot revisit {task.name}: tasks of {origin} are done: {', '.join(in_done)}",
-            f"run telos merge {in_done[0]}",
-        )
-
-    names = [origin] + [t.name for _, t in separate]
-    check_not_in("revisit", task, names, propose.path)
-
-    merging = merging_task(telos)
-    if merging and merging.name in [t.name for _, t in found]:
-        fail(
-            f"cannot revisit {task.name}: {merging.name} is being merged in "
-            f"{merging.project}/",
-            'run telos reject "<reason>" first',
-        )
-
-    groups = {
-        f"tasks to merge into propose/{origin}:": merged,
-        "tasks to move to propose on their own:": separate,
-    }
-    if not confirm_revisit(telos, groups, always_ask=True):
-        return 0
-
-    target = os.path.join(propose.path, origin)
-    subtasks = os.path.join(target, "subtasks")
-    shutil.copytree(
-        os.path.join(task.path, ORIGIN_DIR, origin), target, dirs_exist_ok=True
-    )
-    for _, merged_task in merged:
-        shutil.rmtree(os.path.join(merged_task.path, ORIGIN_DIR))
-    move_tasks(telos, merged, subtasks, f"propose/{origin}", delete_branches=True)
-
-    shipped = sorted(
-        archived.name
-        for archived in Board("archive", BOARD_ARCHIVE_DIR).tasks()
-        if archived.origin == origin
-    )
-    if shipped:
-        Path(target, ARCHIVED_FILE).write_text("\n".join(shipped) + "\n")
-
-    move_tasks(telos, separate, propose.path, propose.name, delete_branches=True)
-    print(next_hint("propose", origin))
-    return 0
-
-
-def revisit_task(telos: "Telos", task: Task, board: Board) -> int:
-    """Move a task and every task depending on it back to propose, deleting
-    their src clones and branches."""
-    if task.origin:
-        return revisit_origin(telos, task)
-
-    propose = telos.board.propose
-    moves = plan_move(
-        telos, "revisit", task, board, revisit_boards(telos), propose.path
-    )
-
-    groups = {"tasks to move to propose:": moves}
-    if not confirm_revisit(telos, groups, always_ask=False):
-        return 0
-
-    move_tasks(telos, moves, propose.path, propose.name, delete_branches=True)
-    print(next_hint("propose", task.name))
-    return 0
-
-
-def cmd_revisit(args):
-    telos = Telos()
-    propose = telos.board.propose
-    boards = revisit_boards(telos)
-
-    slug = args.slug
-    if not slug:
-        entries = []
-        for board in boards:
-            entries += [(board, t) for t in menu_order(board.tasks())]
-        if not entries:
-            print("nothing to revisit")
-            return 0
-        slug = select_menu(
-            [t.name for _, t in entries],
-            "Choose a task to revisit",
-            allow_none=True,
-            labels=[f"{menu_label(t)}  ({b.name})" for b, t in entries],
-        )
-        if slug is None:
-            return 0
-
-    if propose.task(slug):
-        print(f"{slug} is already in propose")
-        print(next_hint("propose", slug))
-        return 0
-    if found := find_task(boards, slug):
-        board, task = found
-        return revisit_task(telos, task, board)
-    if os.path.isdir(os.path.join(BOARD_ARCHIVE_DIR, slug)):
-        fail(
-            f"task {slug} is archived and cannot be revisited",
-            "create a new task with telos idea",
-        )
-    no_such_task(slug)
-
-
-def settle_steps(
-    telos: "Telos", project: str = "src", allow_todo: bool = False
-) -> list[str]:
-    """What the user has to do before a project's clone is settled, one hint
-    per issue."""
-    base = telos.base_branch(project)
-    repo = telos.repo(project)
-    if not repo.exists():
-        return []
-
-    steps = []
-    # merges only happen in src, so another project is never mid-merge
-    merging = merging_task(telos) if project == "src" else None
-    if merging:
-        steps.append(
-            f"{merging.name} is being merged in {repo.path}/: run `telos accept` "
-            'or `telos reject "<reason>"`'
-        )
-    elif not repo.is_clean():
-        steps.append(f"commit or discard the uncommitted changes in {repo.path}/")
-
-    active = active_boards(telos)
-    for branch in repo.unmerged_branches(base):
-        if merging and merging.name == branch:
-            continue
-        # a todo task just waits, `telos-ready` stacks the new task on it
-        if allow_todo and telos.board.todo.task(branch):
-            continue
-        if telos.board.done.task(branch):
-            steps.append(f"branch {branch}: run `telos merge {branch}`")
-        elif any(board.task(branch) for board in active):
-            steps.append(
-                f"branch {branch}: task is still active, run `telos run` "
-                f"until it is done, then `telos merge {branch}`"
-            )
-        else:
-            steps.append(
-                f"branch {branch}: no task on the board, merge it or delete it "
-                f"in {repo.path}/ (git branch -D {branch})"
-            )
-    return steps
-
-
-def cmd_ready(args):
-    telos = Telos()
-
-    if steps := settle_steps(telos, allow_todo=True):
-        fail(
-            "cannot move a new task to todo: not everything is done, merged and clean",
-            "; ".join(steps),
-        )
-
-    def run_add(slug):
-        backlog = telos.board.backlog
-        named = backlog.tasks() if slug == "all" else [get_task(backlog, slug)]
-        for task in named:
-            if problem := check_target(telos, task, "ready"):
-                fail(*problem)
-        return telos.run_skill("telos-ready", slug)
-
-    text = " ".join(args.slug or [])
-    if text and not telos.board.backlog.task(text):
-        stem = text.lower().removesuffix("s")
-        near = [
-            task.name
-            for task in telos.board.backlog.tasks()
-            if task.name.lower().removesuffix("s") == stem
-        ]
-        if len(near) == 1:
-            fail(f"no backlog task {text}", f"run telos ready {near[0]}")
-        return add_from_description(telos, text)
-    if text:
-        return run_add(text)
-
-    tasks = menu_order(telos.board.backlog.tasks())
-    if not tasks:
-        return 0
-    options = [task.name for task in tasks]
-    labels = [menu_label(task) for task in tasks]
-    if len(tasks) > 1:
-        options, labels = ["All", *options], ["All", *labels]
-    pick = select_menu(options, "Choose a task", labels=labels, allow_none=True)
-    if pick is None:
-        return 0
-    return run_add("all" if pick == "All" else pick)
-
-
-def add_from_description(telos: "Telos", description: str) -> int:
-    """Chain propose, plan and ready for a new task described in words."""
-    board = telos.board
-    backlogged = chain_to_plan(telos, description)
-    if not backlogged:
-        return 1
-
-    for slug in backlogged:
-        if not board.backlog.task(slug):
-            continue  # already moved as a dependency of an earlier task
-        if problem := check_target(telos, board.backlog.task(slug), "ready"):
-            report(*problem)
-            report(f"plan stopped, task left in board/backlog/{slug}", f"telos ready {slug}")
-            return 1
-        planned = run_skill_for_new_tasks(telos, board.todo, "telos-ready", slug)
-        if not planned:
-            report(f"plan stopped, task left in board/backlog/{slug}", f"telos ready {slug}")
-            return 1
-    return 0
-
-
-def cmd_tree(args):
-    b = Telos().board
-    boards = [b.done, b.review, b.inprogress, b.todo, b.backlog, b.propose]
-    tasks = {task.name: task for board in boards for task in board.tasks()}
-    print_dependency_tree(dependencies_tree(*boards), tasks)
-    return 0
-
-
-def cmd_next(args):
-    if not (plan := build_plan(Telos())):
-        print("no tasks available for execution")
-    else:
-        next_board, next_task = plan[0]
-        print(f"{next_board.name}: {next_task.name}")
-    return 0
-
-
-def cmd_status(args):
-    telos = Telos()
-    b = telos.board
-
-    def count(board):
-        return len(board.tasks())
-
-    active = active_boards(telos)
-    active_details = ", ".join(f"{board.name} {count(board)}" for board in active)
-
-    print(f"ideas        {len(b.propose.ideas())}")
-    print(f"proposal     {len(b.propose.proposals())}")
-    print(f"backlog      {count(b.backlog)}")
-    print(f"active       {sum(map(count, active))} ({active_details})")
-    print(f"done         {count(b.done)}")
-
-    archived = Board("archive", BOARD_ARCHIVE_DIR).tasks()
-    pending = sum(1 for task in archived if os.path.exists(os.path.join(task.path, COMPACT_PENDING_MARKER)))
-    pending_note = f" ({pending} pending compaction)" if pending else ""
-    print(f"archived     {len(archived)}{pending_note}")
-
-    for name, project in telos.settings.projects.items():
-        if project.mode != "rw":
-            continue
-        if steps := settle_steps(telos, name):
-            print(f"{name:<12} needs attention:")
-            for step in steps:
-                print(f"               - {step}")
-        else:
-            print(f"{name:<12} clean")
-    return 0
-
-
-def check_target(telos: "Telos", task: Task, verb: str) -> tuple[str, str] | None:
-    """The (what, fix) of why `task` cannot `verb` - its project is unknown or
-    read-only - or None when it targets a writable project."""
-    project = telos.settings.projects.get(task.project)
-    fix = f"edit {task.path}/project.md"
-    if project is None:
-        return f"cannot {verb} {task.name}: project {task.project} is unknown", fix
-    if project.mode != "rw":
-        return f"cannot {verb} {task.name}: project {task.project} is read-only", fix
-    return None
 
 
 def start_branch(telos: "Telos", task: Task) -> str | None:
@@ -963,11 +409,6 @@ def cmd_run(args):
     return 0
 
 
-def active_boards(telos: "Telos") -> list[Board]:
-    b = telos.board
-    return [b.todo, b.inprogress, b.review]
-
-
 def run_summary(
     telos: "Telos", runs: Counter, stopped: set[str]
 ) -> dict[str, list[str]]:
@@ -1222,17 +663,6 @@ def cmd_compact(args):
     return 1 if failed else 0
 
 
-def merging_task(telos: "Telos") -> Task | None:
-    """The done task whose branch `telos merge` is merging in its project."""
-    for task in telos.board.done.tasks():
-        repo = telos.repo(task.project)
-        if not repo.exists() or not (head := repo.rev("MERGE_HEAD")):
-            continue
-        if repo.rev(f"refs/heads/{task.name}") == head:
-            return task
-    return None
-
-
 def cmd_accept(args):
     telos = Telos()
     if not (task := merging_task(telos)):
@@ -1352,64 +782,15 @@ def build_parser():
     experts.add_parser(sub)
     idea.add_parser(sub)
 
-    p_propose = sub.add_parser(
-        "propose", help="turn an idea into a description and promote it"
-    )
-    p_propose.add_argument(
-        "description",
-        nargs="*",
-        help="an existing idea slug, or a fresh idea description; omit to pick from a list",
-    )
-
-    p_plan = sub.add_parser(
-        "plan",
-        help="create an execution plan for a proposed task and move it to backlog",
-    )
-    p_plan.add_argument(
-        "slug",
-        nargs="*",
-        help="a proposed task slug, or a task description; " "omit to pick from a list",
-    )
-
-    p_ready = sub.add_parser(
-        "ready", help="write implementation steps for a backlog task and move it to todo"
-    )
-    p_ready.add_argument(
-        "slug",
-        nargs="*",
-        help="a backlog task slug, or a task description; omit to pick from a list",
-    )
-
-    p_unready = sub.add_parser(
-        "unready",
-        help="move a todo task and the todo tasks depending on it back to backlog",
-    )
-    p_unready.add_argument(
-        "slug", nargs="?", help="a todo task slug; omit to pick from a list"
-    )
-
-    p_drop = sub.add_parser(
-        "drop",
-        help="move a task and every task depending on it to board/dropped",
-    )
-    p_drop.add_argument(
-        "slug",
-        nargs="?",
-        help="a task slug on any board; omit to pick from a list",
-    )
-
-    p_revisit = sub.add_parser(
-        "revisit",
-        help="move a task and the tasks depending on it back to propose",
-    )
-    p_revisit.add_argument(
-        "slug", nargs="?", help="a task slug; omit to pick from a list"
-    )
-
-    sub.add_parser("tree", help="view the tree structure of the boards")
-    sub.add_parser("next", help="show the next task to run")
-    sub.add_parser("status", help="count tasks per stage and check every rw project")
-
+    propose.add_parser(sub)
+    plan.add_parser(sub)
+    ready.add_parser(sub)
+    unready.add_parser(sub)
+    drop.add_parser(sub)
+    revisit.add_parser(sub)
+    tree.add_parser(sub)
+    next.add_parser(sub)
+    status.add_parser(sub)
     project.add_parser(sub)
 
     p_run = sub.add_parser("run", help="advance the next task one stage")

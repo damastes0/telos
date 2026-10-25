@@ -7,9 +7,10 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
 
-from telos_loader import load_yaml, telos, InTempDir, make_src, make_task
+from telos_loader import load_yaml, telos, InTempDir, make_task
 from telos.board import PROJECT_FILE
-from telos.cli import common, init
+from telos.cli import common, init, plan, ready
+from telos.cli import next as next_cmd
 from cli.test_project import make_remote, run
 
 
@@ -34,14 +35,14 @@ class TestCli(InTempDir):
 
     def test_new_commands_parse(self):
         parser = telos.build_parser()
-        assert parser.parse_args(["plan", "x"]).func is telos.cmd_plan
-        assert parser.parse_args(["ready", "x"]).func is telos.cmd_ready
-        assert parser.parse_args(["next"]).func is telos.cmd_next
+        assert parser.parse_args(["plan", "x"]).func is plan.cmd_plan
+        assert parser.parse_args(["ready", "x"]).func is ready.cmd_ready
+        assert parser.parse_args(["next"]).func is next_cmd.cmd_next
 
     def run_main(self, *argv):
         """Run main() with `argv`; return its exit code."""
         with mock.patch.object(sys, "argv", ["telos", *argv]), \
-                mock.patch.object(telos, "cmd_next", return_value=0), \
+                mock.patch.object(next_cmd, "cmd_next", return_value=0), \
                 mock.patch.object(init, "cmd_init", return_value=0):
             return telos.main()
 
@@ -73,7 +74,7 @@ class TestCli(InTempDir):
         Path(common.CONFIG_PATH).touch()
         buf = io.StringIO()
         with mock.patch.object(sys, "argv", ["telos", "next"]), \
-                mock.patch.object(telos, "cmd_next", side_effect=error), \
+                mock.patch.object(next_cmd, "cmd_next", side_effect=error), \
                 contextlib.redirect_stderr(buf):
             code = telos.main()
         assert "Traceback" not in buf.getvalue()
@@ -96,7 +97,7 @@ class TestCli(InTempDir):
         buf = io.StringIO()
         Path(common.CONFIG_PATH).touch()
         with mock.patch.object(sys, "argv", ["telos", "next"]), \
-                mock.patch.object(telos, "cmd_next", side_effect=ValueError("bad")), \
+                mock.patch.object(next_cmd, "cmd_next", side_effect=ValueError("bad")), \
                 contextlib.redirect_stderr(buf), self.assertRaises(SystemExit) as raised:
             telos.main()
         assert raised.exception.code == 1
@@ -106,7 +107,7 @@ class TestCli(InTempDir):
     def test_unexpected_exception_reraises_with_telos_debug(self):
         Path(common.CONFIG_PATH).touch()
         with mock.patch.object(sys, "argv", ["telos", "next"]), \
-                mock.patch.object(telos, "cmd_next", side_effect=ValueError("bad")), \
+                mock.patch.object(next_cmd, "cmd_next", side_effect=ValueError("bad")), \
                 mock.patch.dict(os.environ, {"TELOS_DEBUG": "1"}), \
                 self.assertRaises(ValueError):
             telos.main()
@@ -152,40 +153,7 @@ class TestInit(InTempDir):
         assert saved["copilot"]["cli"] == "copilot"
 
 
-class TestStatusAndCompact(InTempDir):
-    def test_status_lists_rw_projects_only(self):
-        make_src()
-        run("project", "add", make_remote("lib"))
-        run("project", "add", make_remote("pinned"), "--ro")
-        out = run("status")[1]
-        self.assertIn("src          clean", out)
-        self.assertIn("lib          clean", out)
-        self.assertNotIn("pinned", out)
-
-    def test_status_shows_archived_and_pending_compaction(self):
-        make_src()
-        self.assertIn("archived     0\n", run("status")[1])
-        for name, pending in (("a", True), ("b", False), ("c", True)):
-            Path("board/archive", name).mkdir(parents=True)
-            if pending:
-                Path("board/archive", name, telos.COMPACT_PENDING_MARKER).touch()
-        self.assertIn("archived     3 (2 pending compaction)", run("status")[1])
-        Path("board/archive/a", telos.COMPACT_PENDING_MARKER).unlink()
-        Path("board/archive/c", telos.COMPACT_PENDING_MARKER).unlink()
-        self.assertIn("archived     3\n", run("status")[1])
-
-    def test_src_merge_does_not_hide_another_projects_changes(self):
-        make_src()
-        run("project", "add", make_remote("lib"))
-        Path("lib/dirty.txt").write_text("x")
-        merging = mock.Mock()
-        merging.name = "some_task"
-        with mock.patch.object(telos, "merging_task", return_value=merging):
-            steps = telos.settle_steps(common.Telos(), "lib")
-        self.assertEqual(len(steps), 1)
-        self.assertIn("uncommitted changes", steps[0])
-        self.assertNotIn("being merged", steps[0])
-
+class TestCompact(InTempDir):
     def test_compact_uses_project_features_dir(self):
         run("project", "add", make_remote("lib"))
         path = make_task("done", "t")

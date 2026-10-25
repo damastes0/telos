@@ -59,6 +59,9 @@ SKILL_COMMANDS = {"propose", "plan", "ready", "run", "unblock"}
 
 SKILLS_DIR = os.path.join(".claude", "skills")
 
+# an archived task whose requirements `telos compact` has yet to fold in
+COMPACT_PENDING_MARKER = "compact_pending"
+
 
 def hint_command(cmd, arg):
     hint = f"telos {cmd} {arg}"
@@ -627,3 +630,146 @@ def say(kind: str, text: str) -> None:
     if sys.stdout.isatty() and not os.environ.get("NO_COLOR"):
         text = f"\033[{COLORS[kind]}m{text}\033[0m"
     print(text, flush=True)
+
+
+def dependents(names: set[str], boards: list[Board]) -> list[tuple[Board, Task]]:
+    """Tasks in `boards` that depend on `names`, directly or through each
+    other, in the order they were found."""
+    wanted = set(names)
+    found = []
+    grew = True
+    while grew:
+        grew = False
+        for board in boards:
+            for task in board.tasks():
+                if task.name in wanted or not wanted.intersection(task.dependencies):
+                    continue
+                found.append((board, task))
+                wanted.add(task.name)
+                grew = True
+    return found
+
+
+def check_not_in(verb: str, task: Task, names: list[str], target: str) -> None:
+    """Fail when any of `names` already exists in `target`: the reason `task`
+    cannot be moved there."""
+    taken = [name for name in names if os.path.exists(os.path.join(target, name))]
+    if taken:
+        fail(
+            f"cannot {verb} {task.name}: {', '.join(taken)} already in {target}",
+            f"rename or remove {os.path.join(target, taken[0])}, then retry",
+        )
+
+
+def plan_move(
+    telos: "Telos",
+    verb: str,
+    task: Task,
+    board: Board,
+    boards: list[Board],
+    target: str,
+) -> list[tuple[Board, Task]]:
+    """The task and its dependents to move to `target`; fails when one is being
+    merged or already lives in `target`."""
+    moves = [(board, task)] + dependents({task.name}, boards)
+    names = [moved.name for _, moved in moves]
+
+    merging = merging_task(telos)
+    if merging and merging.name in names:
+        fail(
+            f"cannot {verb} {task.name}: {merging.name} is being merged in "
+            f"{merging.project}/",
+            'run telos reject "<reason>" first',
+        )
+
+    check_not_in(verb, task, names, target)
+    return moves
+
+
+def move_tasks(
+    telos: "Telos",
+    moves: list[tuple[Board, Task]],
+    target: str,
+    label: str,
+    delete_branches: bool = False,
+) -> None:
+    """Remove each task's src clone (and branch), then move it to `target`."""
+    target_board = Board(label, target)
+    for from_board, moved in moves:
+        moved.src.remove()
+        repo = telos.repo(moved.project)
+        if delete_branches and repo.exists() and repo.has_branch(moved.name):
+            repo.git("branch", "-D", moved.name, check=True)
+        target_board.move(moved)
+        print(f"{moved.name}: {from_board.name} -> {label}")
+
+
+def active_boards(telos: "Telos") -> list[Board]:
+    b = telos.board
+    return [b.todo, b.inprogress, b.review]
+
+
+def merging_task(telos: "Telos") -> Task | None:
+    """The done task whose branch `telos merge` is merging in its project."""
+    for task in telos.board.done.tasks():
+        repo = telos.repo(task.project)
+        if not repo.exists() or not (head := repo.rev("MERGE_HEAD")):
+            continue
+        if repo.rev(f"refs/heads/{task.name}") == head:
+            return task
+    return None
+
+
+def check_target(telos: "Telos", task: Task, verb: str) -> tuple[str, str] | None:
+    """The (what, fix) of why `task` cannot `verb` - its project is unknown or
+    read-only - or None when it targets a writable project."""
+    project = telos.settings.projects.get(task.project)
+    fix = f"edit {task.path}/project.md"
+    if project is None:
+        return f"cannot {verb} {task.name}: project {task.project} is unknown", fix
+    if project.mode != "rw":
+        return f"cannot {verb} {task.name}: project {task.project} is read-only", fix
+    return None
+
+
+def settle_steps(
+    telos: "Telos", project: str = "src", allow_todo: bool = False
+) -> list[str]:
+    """What the user has to do before a project's clone is settled, one hint
+    per issue."""
+    base = telos.base_branch(project)
+    repo = telos.repo(project)
+    if not repo.exists():
+        return []
+
+    steps = []
+    # merges only happen in src, so another project is never mid-merge
+    merging = merging_task(telos) if project == "src" else None
+    if merging:
+        steps.append(
+            f"{merging.name} is being merged in {repo.path}/: run `telos accept` "
+            'or `telos reject "<reason>"`'
+        )
+    elif not repo.is_clean():
+        steps.append(f"commit or discard the uncommitted changes in {repo.path}/")
+
+    active = active_boards(telos)
+    for branch in repo.unmerged_branches(base):
+        if merging and merging.name == branch:
+            continue
+        # a todo task just waits, `telos-ready` stacks the new task on it
+        if allow_todo and telos.board.todo.task(branch):
+            continue
+        if telos.board.done.task(branch):
+            steps.append(f"branch {branch}: run `telos merge {branch}`")
+        elif any(board.task(branch) for board in active):
+            steps.append(
+                f"branch {branch}: task is still active, run `telos run` "
+                f"until it is done, then `telos merge {branch}`"
+            )
+        else:
+            steps.append(
+                f"branch {branch}: no task on the board, merge it or delete it "
+                f"in {repo.path}/ (git branch -D {branch})"
+            )
+    return steps

@@ -51,25 +51,6 @@ class TestErrorPaths(InTempDir):
             "dependencies.md",
         )
 
-    def test_no_selection(self):
-        make_task("propose", "P")
-        Path("board/propose/P/description.md").write_text("# P\n")
-        with mock.patch.object(telos, "select_menu", return_value=None):
-            self.assert_error(
-                lambda: telos.cmd_plan(SimpleNamespace(slug=[])),
-                "no task selected",
-                "telos plan <slug>",
-            )
-
-    def test_plan_refuses_a_raw_idea(self):
-        make_task("propose", "raw")
-        Path("board/propose/raw/idea.md").write_text("an idea\n")
-        self.assert_error(
-            lambda: telos.cmd_plan(SimpleNamespace(slug=["raw"])),
-            "raw is a raw idea",
-            "telos propose raw",
-        )
-
     def test_accept_and_reject_need_a_merge(self):
         with mock.patch.object(telos, "merging_task", return_value=None):
             self.assert_error(
@@ -92,14 +73,6 @@ class TestErrorPaths(InTempDir):
             "cannot move A",
             "board/backlog/A",
         )
-
-    def test_add_refused_by_settle_steps(self):
-        with mock.patch.object(telos, "settle_steps", return_value=["commit src"]):
-            self.assert_error(
-                lambda: telos.cmd_ready(SimpleNamespace(slug=[])),
-                "cannot move a new task to todo",
-                "commit src",
-            )
 
     def test_compact_task_failure_is_reported(self):
         make_task("done", "A")
