@@ -5,6 +5,10 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+- Native Windows is refused with a clear message; Linux, macOS and Windows through WSL are
+  the supported platforms.
+
 ### Changed
 - Every error is an `error:` line, an optional `why:` line and a `fix:` line on stderr, exit 1.
   Scripts that read errors from stdout now see them on stderr.

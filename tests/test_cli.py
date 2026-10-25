@@ -171,6 +171,30 @@ class TestCli(InTempDir):
             telos.main()
 
 
+class TestPlatform(InTempDir):
+    def run_main(self, platform):
+        buf = io.StringIO()
+        with mock.patch.object(sys, "platform", platform), \
+                mock.patch.object(sys, "argv", ["telos", "--version"]), \
+                contextlib.redirect_stderr(buf), contextlib.redirect_stdout(io.StringIO()):
+            try:
+                code = telos.main()
+            except SystemExit as exit_:
+                code = exit_.code
+        return code, buf.getvalue()
+
+    def test_native_windows_is_refused(self):
+        code, err = self.run_main("win32")
+        assert code == 1
+        assert "error: telos does not run on native Windows" in err
+        assert "why: the agent sandbox needs Linux or macOS" in err
+        assert "fix: run `wsl --install`, then install and run telos inside WSL" in err
+
+    def test_linux_is_not_refused(self):
+        _, err = self.run_main("linux")
+        assert "native Windows" not in err
+
+
 class TestRunSkillModel(InTempDir):
     def model_for(self, name, **kwargs):
         """The --model run_skill passes to claude for skill `name`."""
