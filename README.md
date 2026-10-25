@@ -9,7 +9,8 @@ Every other command is listed under [Use](#use).
 
 ## Install
 
-Needs Python 3.11+ and an agent binary (`claude`) on your `PATH`:
+Needs Python 3.11+, Linux or macOS (Windows through WSL; native Windows is refused) and an
+agent binary (`claude`) on your `PATH`:
 
 ```bash
 pip install telos-board
