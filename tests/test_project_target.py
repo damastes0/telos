@@ -7,6 +7,9 @@ from types import SimpleNamespace
 from unittest import mock
 
 from telos_loader import dump_yaml, telos, InTempDir, git, make_src, make_task
+from telos.board import Task
+from telos.cli.common import Telos
+from telos.board import PROJECT_FILE
 
 
 def make_repo(name):
@@ -26,18 +29,18 @@ class TestProjectTarget(InTempDir):
             "docs": {"repo": "", "branch": "develop", "mode": "ro"},
         }
         Path(".telos.yaml").write_text(dump_yaml({"project": projects}))
-        telos.Telos().update()
+        Telos().update()
 
     def make_task(self, board, slug, project=None):
         path = make_task(board, slug)
         if project:
-            (path / telos.PROJECT_FILE).write_text(f"{project}\n")
-        return telos.Task(str(path))
+            (path / PROJECT_FILE).write_text(f"{project}\n")
+        return Task(str(path))
 
     def run_task(self, task, board="todo"):
-        t = telos.Telos()
+        t = Telos()
         board = getattr(t.board, board)
-        with redirect_stdout(StringIO()), mock.patch.object(telos.Telos, "run_skill"):
+        with redirect_stdout(StringIO()), mock.patch.object(Telos, "run_skill"):
             return telos.run_task(t, board, board.task(task.name), interactive=False)
 
     def test_missing_project_is_src(self):
@@ -53,7 +56,7 @@ class TestProjectTarget(InTempDir):
 
     def test_unknown_target_is_refused(self):
         task = self.make_task("todo", "a", "nope")
-        what, fix = telos.check_target(telos.Telos(), task, "run")
+        what, fix = telos.check_target(Telos(), task, "run")
         self.assertIn("unknown", what)
         self.assertEqual(fix, "edit board/todo/a/project.md")
 
@@ -84,7 +87,7 @@ class TestProjectTarget(InTempDir):
 
     def test_add_refuses_ro_target(self):
         self.make_task("backlog", "a", "docs")
-        with mock.patch.object(telos.Telos, "run_skill") as skill:
+        with mock.patch.object(Telos, "run_skill") as skill:
             self.assert_error(
                 lambda: telos.cmd_ready(SimpleNamespace(slug=["a"])),
                 "cannot ready a: project docs is read-only",
@@ -97,8 +100,8 @@ class TestProjectTarget(InTempDir):
         err = StringIO()
         with redirect_stderr(err), mock.patch.object(
             telos, "chain_to_plan", return_value=["a"]
-        ), mock.patch.object(telos.Telos, "run_skill") as skill:
-            code = telos.add_from_description(telos.Telos(), "words")
+        ), mock.patch.object(Telos, "run_skill") as skill:
+            code = telos.add_from_description(Telos(), "words")
         self.assertEqual(code, 1)
         self.assertIn("error: cannot ready a: project docs is read-only", err.getvalue())
         self.assertIn("error: plan stopped, task left in board/backlog/a", err.getvalue())
@@ -119,7 +122,7 @@ class TestProjectTarget(InTempDir):
         self.make_task("backlog", "a", "docs")
         err = StringIO()
         with redirect_stderr(err), mock.patch.object(
-            telos.Telos, "run_skill", return_value=0
+            Telos, "run_skill", return_value=0
         ):
             code = telos.cmd_plan(SimpleNamespace(slug=["p"]))
         self.assertEqual(code, 1)
@@ -131,7 +134,7 @@ class TestProjectsRendered(InTempDir):
     def render(self, config):
         make_src()
         Path(".telos.yaml").write_text(dump_yaml(config))
-        telos.Telos().update()
+        Telos().update()
         return [
             Path("spec/telos.md").read_text(),
             Path(".claude/skills/telos-plan/SKILL.md").read_text(),

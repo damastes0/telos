@@ -4,6 +4,7 @@ from pathlib import Path
 from unittest import mock
 
 from telos_loader import telos, InTempDir, git
+from telos.cli.common import Telos
 
 NAME = "x"
 
@@ -19,7 +20,7 @@ class TestRebaseTask(InTempDir):
         git("seed", "commit", "-m", "base")
         git("seed", "push", "origin", "HEAD:develop")
 
-        self.telos = telos.Telos()
+        self.telos = Telos()
         repo = os.path.abspath("origin.git")
         self.telos.config["src"] = {"repo": repo, "branch": "develop"}
         self.telos.update()
@@ -46,7 +47,7 @@ class TestRebaseTask(InTempDir):
             agent()
             return 0
 
-        with mock.patch.object(telos.Telos, "run_skill", fake_run_skill):
+        with mock.patch.object(Telos, "run_skill", fake_run_skill):
             telos.rebase_task(self.telos, self.task, "develop", False, "board/*/" + NAME)
 
     def branch(self):

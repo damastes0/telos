@@ -3,6 +3,7 @@ from types import SimpleNamespace
 from unittest import mock
 
 from telos_loader import telos, InTempDir, git, make_src
+from telos.cli.common import Telos
 
 
 class TestDoneConflict(InTempDir):
@@ -11,7 +12,7 @@ class TestDoneConflict(InTempDir):
         make_src()
         self.commit_file("develop", "f.txt", "base\n")
         self.commit_file("develop", "g.txt", "base\n")
-        telos.Telos().update()
+        Telos().update()
         Path("board/todo/example").mkdir(parents=True)
         self.args = SimpleNamespace(interactive=False, force=False, task=None)
         self.add_done_task("other", "f.txt")
@@ -39,7 +40,7 @@ class TestDoneConflict(InTempDir):
             calls.append((board, task))
             agent(board, task)
 
-        with mock.patch.object(telos.Telos, "run_skill", fake_run_skill):
+        with mock.patch.object(Telos, "run_skill", fake_run_skill):
             telos.cmd_run(self.args)
         return calls
 
@@ -95,7 +96,7 @@ class TestDoneConflict(InTempDir):
         self.add_done_task("other2", "f.txt")
         self.commit_file("example", "f.txt", "b\n", start="develop")
 
-        instance = telos.Telos()
+        instance = Telos()
         task = instance.board.todo.task("example")
         conflicts = telos.conflicting_done_tasks(instance, task)
 

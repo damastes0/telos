@@ -8,13 +8,15 @@ from types import SimpleNamespace
 from unittest import mock
 
 from telos_loader import telos, InTempDir, git, make_src
+from telos.vcs import Repo
+from telos.cli.common import Telos, build_plan, say
 
 
 class TestRun(InTempDir):
     def setUp(self):
         super().setUp()
         make_src()
-        telos.Telos().update()
+        Telos().update()
         Path("board/todo/example").mkdir(parents=True)
         self.args = SimpleNamespace(interactive=False, force=False, task=None)
 
@@ -26,7 +28,7 @@ class TestRun(InTempDir):
             calls.append((board, task))
             agent(board, task)
 
-        with mock.patch.object(telos.Telos, "run_skill", fake_run_skill):
+        with mock.patch.object(Telos, "run_skill", fake_run_skill):
             result = telos.cmd_run(self.args)
         return result, calls
 
@@ -183,7 +185,7 @@ class TestRun(InTempDir):
 
     def test_git_failure_blocks_only_that_task(self):
         Path("board/todo/other").mkdir(parents=True)
-        real_refresh = telos.Repo.refresh
+        real_refresh = Repo.refresh
 
         def refresh(repo, branch):
             if repo.path.endswith("example/src"):
@@ -192,7 +194,7 @@ class TestRun(InTempDir):
                 )
             return real_refresh(repo, branch)
 
-        with mock.patch.object(telos.Repo, "refresh", refresh):
+        with mock.patch.object(Repo, "refresh", refresh):
             out = io.StringIO()
             with contextlib.redirect_stdout(out):
                 result, calls = self.run_with_agent(lambda board, task: None)
@@ -233,9 +235,9 @@ class TestRun(InTempDir):
         with contextlib.redirect_stdout(out):
             with mock.patch.object(out, "isatty", return_value=True):
                 with mock.patch.dict("os.environ", {"NO_COLOR": ""}):
-                    telos.say("stop", "boom")
+                    say("stop", "boom")
                 with mock.patch.dict("os.environ", {"NO_COLOR": "1"}):
-                    telos.say("stop", "plain")
+                    say("stop", "plain")
         lines = out.getvalue().splitlines()
         assert lines == ["\033[31mboom\033[0m", "plain"]
 
@@ -264,19 +266,19 @@ class TestRun(InTempDir):
         Path("board/done/lib_dep/project.md").write_text("lib\n")
         Path("board/todo/example/dependencies.md").write_text("lib_dep\n")
 
-        plan = telos.build_plan(telos.Telos())
+        plan = build_plan(Telos())
         assert [task.name for _, task in plan] == []
 
         # archiving removes the name from dependencies.md
         Path("board/todo/example/dependencies.md").write_text("")
-        plan = telos.build_plan(telos.Telos())
+        plan = build_plan(Telos())
         assert [task.name for _, task in plan] == ["example"]
 
 
 class TestRunHint(InTempDir):
     def setUp(self):
         super().setUp()
-        telos.Telos().update()
+        Telos().update()
         self.args = SimpleNamespace(interactive=False, force=False, task=None)
 
     def run_output(self):
@@ -299,4 +301,4 @@ class TestRunHint(InTempDir):
         # dependency validation keeps `cmd_run` from reaching an empty plan
         # with active tasks, so check the helper directly
         Path("board/todo/active").mkdir(parents=True)
-        assert telos.next_step_hint(telos.Telos()) is None
+        assert telos.next_step_hint(Telos()) is None

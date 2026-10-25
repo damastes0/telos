@@ -11,6 +11,7 @@ from pathlib import Path
 from ruamel.yaml import YAML
 
 from telos import cli as telos
+from telos.board import DEPENDENCIES_FILE, PRIORITY_FILE, TYPE_FILE
 
 
 def load_yaml(text):
@@ -50,13 +51,13 @@ def make_task(board, slug, type=None, priority=None, dependencies=()):
     path = Path("board", board, slug)
     path.mkdir(parents=True)
     for filename, value in (
-        (telos.TYPE_FILE, type),
-        (telos.PRIORITY_FILE, priority),
+        (TYPE_FILE, type),
+        (PRIORITY_FILE, priority),
     ):
         if value is not None:
             (path / filename).write_text(f"{value}\n")
     if dependencies:
-        (path / telos.DEPENDENCIES_FILE).write_text("".join(f"{d}\n" for d in dependencies))
+        (path / DEPENDENCIES_FILE).write_text("".join(f"{d}\n" for d in dependencies))
     return path
 
 

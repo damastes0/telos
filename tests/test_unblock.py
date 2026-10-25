@@ -5,6 +5,7 @@ from types import SimpleNamespace
 from unittest import mock
 
 from telos_loader import telos, InTempDir, make_src
+from telos.cli.common import Telos
 
 BLOCKED = """# Blocked: tests fail
 
@@ -19,7 +20,7 @@ class TestUnblock(InTempDir):
     def setUp(self):
         super().setUp()
         make_src()
-        telos.Telos().update()
+        Telos().update()
         self.calls = []
 
     def make_task(self, board, name, blocked=False):
@@ -33,7 +34,7 @@ class TestUnblock(InTempDir):
             self.calls.append((name, args, kwargs))
 
         args = SimpleNamespace(task=task)
-        with mock.patch.object(telos.Telos, "run_skill", fake_run_skill):
+        with mock.patch.object(Telos, "run_skill", fake_run_skill):
             return telos.cmd_unblock(args)
 
     def test_blocked_lists_only_active_blocked_tasks(self):

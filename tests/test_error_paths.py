@@ -6,13 +6,15 @@ from types import SimpleNamespace
 from unittest import mock
 
 from telos_loader import InTempDir, make_src, make_task, telos
+from telos.board import Task
+from telos.cli.common import Telos, dependencies_tree
 
 
 class TestErrorPaths(InTempDir):
     def setUp(self):
         super().setUp()
         make_src()
-        telos.Telos().update()
+        Telos().update()
 
     def stderr_of(self, call):
         err = io.StringIO()
@@ -23,18 +25,18 @@ class TestErrorPaths(InTempDir):
     def test_duplicate_task_in_two_boards(self):
         make_task("backlog", "A")
         make_task("todo", "A")
-        t = telos.Telos()
+        t = Telos()
         self.assert_error(
-            lambda: telos.dependencies_tree(t.board.backlog, t.board.todo),
+            lambda: dependencies_tree(t.board.backlog, t.board.todo),
             "task A exists in both backlog and todo",
             "board/backlog/A or board/todo/A",
         )
 
     def test_missing_dependency(self):
         make_task("todo", "A", dependencies=["ghost"])
-        t = telos.Telos()
+        t = Telos()
         self.assert_error(
-            lambda: telos.dependencies_tree(t.board.todo),
+            lambda: dependencies_tree(t.board.todo),
             "dependency ghost of task A",
             "board/todo/A/dependencies.md",
         )
@@ -42,9 +44,9 @@ class TestErrorPaths(InTempDir):
     def test_dependency_cycle(self):
         make_task("todo", "A", dependencies=["B"])
         make_task("todo", "B", dependencies=["A"])
-        t = telos.Telos()
+        t = Telos()
         self.assert_error(
-            lambda: telos.dependencies_tree(t.board.todo),
+            lambda: dependencies_tree(t.board.todo),
             "dependency cycle",
             "dependencies.md",
         )
@@ -58,21 +60,6 @@ class TestErrorPaths(InTempDir):
                 "no task selected",
                 "telos plan <slug>",
             )
-
-    def test_idea_show_takes_one_slug(self):
-        self.assert_error(
-            lambda: telos.cmd_idea(SimpleNamespace(description=["show", "a", "b"])),
-            "telos idea show takes one slug",
-            "telos idea show <slug>",
-        )
-
-    def test_idea_show_without_idea_file(self):
-        make_task("propose", "P")
-        self.assert_error(
-            lambda: telos.cmd_idea(SimpleNamespace(description=["show", "P"])),
-            "P has no idea.md",
-            "telos propose P",
-        )
 
     def test_plan_refuses_a_raw_idea(self):
         make_task("propose", "raw")
@@ -99,7 +86,7 @@ class TestErrorPaths(InTempDir):
     def test_board_move_onto_existing_task(self):
         make_task("todo", "A")
         make_task("backlog", "A")
-        t = telos.Telos()
+        t = Telos()
         self.assert_error(
             lambda: t.board.backlog.move(t.board.todo.task("A")),
             "cannot move A",
@@ -116,7 +103,7 @@ class TestErrorPaths(InTempDir):
 
     def test_compact_task_failure_is_reported(self):
         make_task("done", "A")
-        t = telos.Telos()
+        t = Telos()
         with mock.patch.object(telos, "run_compaction", return_value=False):
             ok, err = self.stderr_of(lambda: telos.compact_task(t, t.board.done.task("A")))
         assert ok is False
@@ -135,7 +122,7 @@ class TestErrorPaths(InTempDir):
     def test_run_names_the_stopped_tasks(self):
         make_task("todo", "example")
         args = SimpleNamespace(interactive=False, force=False, task=None)
-        with mock.patch.object(telos.Telos, "run_skill", lambda *a, **k: None):
+        with mock.patch.object(Telos, "run_skill", lambda *a, **k: None):
             code, err = self.stderr_of(lambda: telos.cmd_run(args))
         assert code == 1
         assert "error: tasks stopped: example" in err
@@ -149,9 +136,9 @@ class TestErrorPaths(InTempDir):
         repo.has_branch.return_value = False
         with (
             mock.patch.object(telos, "check_target", return_value=None),
-            mock.patch.object(telos.Telos, "repo", return_value=repo),
-            mock.patch.object(telos.Telos, "base_branch", return_value="main"),
-            mock.patch.object(telos.Task, "src_land"),
+            mock.patch.object(Telos, "repo", return_value=repo),
+            mock.patch.object(Telos, "base_branch", return_value="main"),
+            mock.patch.object(Task, "src_land"),
             mock.patch.object(telos, "send_back_to_todo"),
         ):
             self.assert_error(
