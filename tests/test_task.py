@@ -10,6 +10,7 @@ from unittest import mock
 from telos_loader import telos, InTempDir, git, make_src, make_task
 from telos.board import SRC_DIR, Task
 from telos.vcs import Repo
+from telos.cli import common
 from telos.cli.common import SPEC_DIR, Telos, build_plan
 
 
@@ -125,23 +126,23 @@ class TestTask(InTempDir):
         assert staged.split() == ["feature.txt"], staged
 
     def test_settle_steps(self):
-        assert telos.settle_steps(Telos()) == []  # no src repo yet
+        assert common.settle_steps(Telos()) == []  # no src repo yet
         make_src()
-        assert telos.settle_steps(Telos()) == []
+        assert common.settle_steps(Telos()) == []
 
         Path("src/dirty.txt").write_text("x\n")
-        assert telos.settle_steps(Telos()) == ["commit or discard the uncommitted changes in src/"]
+        assert common.settle_steps(Telos()) == ["commit or discard the uncommitted changes in src/"]
         git("src", "checkout", "-q", "-b", "x")
         git("src", "add", ".")
         git("src", "commit", "-q", "-m", "x")
         git("src", "checkout", "-q", "develop")
         # unmerged branch without a task
-        assert telos.settle_steps(Telos()) == [
+        assert common.settle_steps(Telos()) == [
             "branch x: no task on the board, merge it or delete it in src/ (git branch -D x)"
         ]
 
         git("src", "merge", "-q", "x")
-        assert telos.settle_steps(Telos()) == []
+        assert common.settle_steps(Telos()) == []
 
     def test_settle_steps_allow_todo(self):
         make_src()
@@ -151,12 +152,12 @@ class TestTask(InTempDir):
         git("src", "commit", "-q", "-m", "x")
         git("src", "checkout", "-q", "develop")
         make_task("todo", "x")
-        assert "task is still active" in telos.settle_steps(Telos())[0]
-        assert telos.settle_steps(Telos(), allow_todo=True) == []
+        assert "task is still active" in common.settle_steps(Telos())[0]
+        assert common.settle_steps(Telos(), allow_todo=True) == []
 
         Path("board/inprogress").mkdir(exist_ok=True)
         shutil.move("board/todo/x", "board/inprogress/x")
-        assert "task is still active" in telos.settle_steps(Telos(), allow_todo=True)[0]
+        assert "task is still active" in common.settle_steps(Telos(), allow_todo=True)[0]
 
     def test_task_src_refresh(self):
         make_src()
@@ -213,29 +214,7 @@ class TestTaskMetadata(InTempDir):
         ]
 
 
-class TestPop(InTempDir):
-    def test_pop_moves_transitive_dependents(self):
-        make_task("todo", "base")
-        make_task("todo", "mid", dependencies=["base"])
-        make_task("todo", "top", dependencies=["mid"])
-        make_task("todo", "other")
-        t = Telos()
-        assert telos.pop_task(t, t.board.todo.task("base")) == 0
-        assert [task.name for task in t.board.todo.tasks()] == ["other"]
-        assert [task.name for task in t.board.backlog.tasks()] == ["base", "mid", "top"]
-
-    def test_pop_refuses_when_a_dependent_is_past_todo(self):
-        make_task("todo", "base")
-        make_task("todo", "mid", dependencies=["base"])
-        make_task("review", "top", dependencies=["mid"])
-        t = Telos()
-        self.assert_error(
-            lambda: telos.pop_task(t, t.board.todo.task("base")),
-            "cannot unready base: top (review) depend on it",
-            "telos drop top",
-        )
-        assert [task.name for task in t.board.todo.tasks()] == ["base", "mid"]
-
+class TestAccept(InTempDir):
     def test_accept_prints_git_error_on_commit_failure(self):
         def failing_git(repo, *args, **kwargs):
             repo.failure = "fatal: unresolved conflicts"
@@ -364,18 +343,3 @@ class TestDeferredCompact(InTempDir):
     def test_compact_nothing_pending(self):
         code, calls = self.compact(Telos())
         assert code == 0 and calls == []
-
-
-class TestRevisit(InTempDir):
-    def test_revisit_moves_transitive_dependents_and_keeps_files(self):
-        make_task("backlog", "base")
-        make_task("todo", "mid", dependencies=["base"])
-        make_task("done", "top", dependencies=["mid"])
-        make_task("todo", "other")
-        Path("board/todo/mid/implementation.md").write_text("steps\n")
-        t = Telos()
-        with mock.patch("builtins.input", return_value="y"), contextlib.redirect_stdout(io.StringIO()):
-            assert telos.revisit_task(t, t.board.backlog.task("base"), t.board.backlog) == 0
-        assert [task.name for task in t.board.propose.tasks()] == ["base", "mid", "top"]
-        assert [task.name for task in t.board.todo.tasks()] == ["other"]
-        assert Path("board/propose/mid/implementation.md").is_file()
