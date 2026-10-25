@@ -7,9 +7,10 @@ import subprocess
 import sys
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 from unittest import mock
 
-from telos_loader import load_yaml, InTempDir, make_task
+from telos_loader import load_yaml, InTempDir, make_src, make_task
 from telos.cli import common, rules
 
 
@@ -375,3 +376,126 @@ class TestProjectConfig(InTempDir):
     def test_bad_mode_exits(self):
         Path(".telos.yaml").write_text("project:\n  src: {mode: rx}\n")
         self.assert_error(common.Telos, "project src: mode 'rx'", "project.src.mode")
+
+
+def make(done, branches, deps, projects=None):
+    """A fake telos exposing only what start_branch touches, plus a task."""
+    projects = projects or {}
+
+    def dep(slug):
+        if slug in done:
+            return SimpleNamespace(project=projects.get(slug, "src"))
+
+    fake_telos = SimpleNamespace(
+        board=SimpleNamespace(done=SimpleNamespace(task=lambda slug: dep(slug))),
+        repo=lambda name: SimpleNamespace(has_branch=lambda b: b in branches),
+        base_branch=lambda project: "develop",
+    )
+    task = SimpleNamespace(dependencies=deps, project="src")
+    return fake_telos, task
+
+
+class TestStartBranch(unittest.TestCase):
+    def test_dependency_not_done_waits(self):
+        fake_telos, task = make(done={"A"}, branches=set(), deps=["A", "B"])
+        self.assertIsNone(common.start_branch(fake_telos, task))
+
+    def test_no_dependency_branch_uses_configured_branch(self):
+        fake_telos, task = make(done={"A", "B"}, branches=set(), deps=["A", "B"])
+        self.assertEqual(common.start_branch(fake_telos, task), "develop")
+
+    def test_one_dependency_branch_is_used(self):
+        fake_telos, task = make(done={"A", "B"}, branches={"B"}, deps=["A", "B"])
+        self.assertEqual(common.start_branch(fake_telos, task), "B")
+
+    def test_two_dependency_branches_wait(self):
+        fake_telos, task = make(done={"A", "B"}, branches={"A", "B"}, deps=["A", "B"])
+        self.assertIsNone(common.start_branch(fake_telos, task))
+
+    def test_cross_project_dependency_in_done_waits(self):
+        fake_telos, task = make(
+            done={"A"}, branches=set(), deps=["A"], projects={"A": "lib"}
+        )
+        self.assertIsNone(common.start_branch(fake_telos, task))
+
+    def test_cross_project_dependency_archived_is_met(self):
+        fake_telos, task = make(done=set(), branches=set(), deps=[])
+        self.assertEqual(common.start_branch(fake_telos, task), "develop")
+
+
+class TestDependencyErrors(InTempDir):
+    def setUp(self):
+        super().setUp()
+        make_src()
+        common.Telos().update()
+
+    def test_duplicate_task_in_two_boards(self):
+        make_task("backlog", "A")
+        make_task("todo", "A")
+        t = common.Telos()
+        self.assert_error(
+            lambda: common.dependencies_tree(t.board.backlog, t.board.todo),
+            "task A exists in both backlog and todo",
+            "board/backlog/A or board/todo/A",
+        )
+
+    def test_missing_dependency(self):
+        make_task("todo", "A", dependencies=["ghost"])
+        t = common.Telos()
+        self.assert_error(
+            lambda: common.dependencies_tree(t.board.todo),
+            "dependency ghost of task A",
+            "board/todo/A/dependencies.md",
+        )
+
+    def test_dependency_cycle(self):
+        make_task("todo", "A", dependencies=["B"])
+        make_task("todo", "B", dependencies=["A"])
+        t = common.Telos()
+        self.assert_error(
+            lambda: common.dependencies_tree(t.board.todo),
+            "dependency cycle",
+            "dependencies.md",
+        )
+
+    def test_board_move_onto_existing_task(self):
+        make_task("todo", "A")
+        make_task("backlog", "A")
+        t = common.Telos()
+        self.assert_error(
+            lambda: t.board.backlog.move(t.board.todo.task("A")),
+            "cannot move A",
+            "board/backlog/A",
+        )
+
+
+class TestRunHelpers(InTempDir):
+    def setUp(self):
+        super().setUp()
+        make_src()
+        common.Telos().update()
+        Path("board/todo/example").mkdir(parents=True)
+
+    def test_say_colors_only_on_a_terminal(self):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            with mock.patch.object(out, "isatty", return_value=True):
+                with mock.patch.dict("os.environ", {"NO_COLOR": ""}):
+                    common.say("stop", "boom")
+                with mock.patch.dict("os.environ", {"NO_COLOR": "1"}):
+                    common.say("stop", "plain")
+        lines = out.getvalue().splitlines()
+        assert lines == ["\033[31mboom\033[0m", "plain"]
+
+    def test_cross_project_dependency_waits_until_archived(self):
+        Path("board/done/lib_dep").mkdir(parents=True)
+        Path("board/done/lib_dep/project.md").write_text("lib\n")
+        Path("board/todo/example/dependencies.md").write_text("lib_dep\n")
+
+        plan = common.build_plan(common.Telos())
+        assert [task.name for _, task in plan] == []
+
+        # archiving removes the name from dependencies.md
+        Path("board/todo/example/dependencies.md").write_text("")
+        plan = common.build_plan(common.Telos())
+        assert [task.name for _, task in plan] == ["example"]

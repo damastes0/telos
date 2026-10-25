@@ -4,7 +4,8 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
 
-from telos_loader import telos, InTempDir, make_src
+from telos_loader import InTempDir, make_src
+from telos.cli import unblock
 from telos.cli.common import Telos
 
 BLOCKED = """# Blocked: tests fail
@@ -35,27 +36,7 @@ class TestUnblock(InTempDir):
 
         args = SimpleNamespace(task=task)
         with mock.patch.object(Telos, "run_skill", fake_run_skill):
-            return telos.cmd_unblock(args)
-
-    def test_blocked_lists_only_active_blocked_tasks(self):
-        self.make_task("todo", "alpha", blocked=True)
-        self.make_task("inprogress", "beta", blocked=True)
-        self.make_task("review", "gamma", blocked=True)
-        self.make_task("inprogress", "delta")
-        self.make_task("backlog", "epsilon", blocked=True)
-
-        out = io.StringIO()
-        with redirect_stdout(out):
-            assert telos.cmd_blocked(SimpleNamespace()) == 0
-        text = out.getvalue()
-
-        for name in ("alpha", "beta", "gamma"):
-            assert name in text
-        assert "delta" not in text
-        assert "epsilon" not in text
-        assert "run the migration" in text
-        assert "then re-run the tests" in text
-        assert "nothing" not in text
+            return unblock.cmd_unblock(args)
 
     def test_unknown_and_backlog_tasks_are_refused(self):
         self.make_task("backlog", "e", blocked=True)

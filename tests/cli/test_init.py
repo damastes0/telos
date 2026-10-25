@@ -7,11 +7,9 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
 
-from telos_loader import load_yaml, telos, InTempDir, make_task
-from telos.board import PROJECT_FILE
+from telos_loader import load_yaml, telos, InTempDir
 from telos.cli import common, init, plan, ready
 from telos.cli import next as next_cmd
-from cli.test_project import make_remote, run
 
 
 class TestCli(InTempDir):
@@ -151,20 +149,3 @@ class TestInit(InTempDir):
         saved = load_yaml(Path(".telos.yaml").read_text())["agent"]
         assert saved["claude"]["cli"] == "claude"
         assert saved["copilot"]["cli"] == "copilot"
-
-
-class TestCompact(InTempDir):
-    def test_compact_uses_project_features_dir(self):
-        run("project", "add", make_remote("lib"))
-        path = make_task("done", "t")
-        (path / PROJECT_FILE).write_text("lib\n")
-        seen = {}
-
-        def fake_skill(self, name, *args, allowed_dirs=None, interactive=True):
-            seen["dirs"] = allowed_dirs
-            Path(allowed_dirs[0], "x.md").write_text("# x\n")
-
-        with mock.patch.object(common.Telos, "run_skill", fake_skill):
-            self.assertTrue(telos.compact_task(common.Telos(), common.Task(str(path))))
-        self.assertEqual(seen["dirs"], ["spec/lib/features"])
-

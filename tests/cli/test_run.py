@@ -7,9 +7,12 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
 
-from telos_loader import telos, InTempDir, git, make_src
+from telos_loader import InTempDir, git, make_src, make_task
+from telos.cli import run
+from telos.cli.common import Telos
 from telos.vcs import Repo
-from telos.cli.common import Telos, build_plan, say
+
+NAME = "x"
 
 
 class TestRun(InTempDir):
@@ -29,7 +32,7 @@ class TestRun(InTempDir):
             agent(board, task)
 
         with mock.patch.object(Telos, "run_skill", fake_run_skill):
-            result = telos.cmd_run(self.args)
+            result = run.cmd_run(self.args)
         return result, calls
 
     def test_blocked_task_runs_once(self):
@@ -45,7 +48,7 @@ class TestRun(InTempDir):
 
         result, calls = self.run_with_agent(bounce)
         assert result == 1
-        assert len(calls) == telos.MAX_TASK_RUNS
+        assert len(calls) == run.MAX_TASK_RUNS
 
     def test_task_is_driven_to_done_before_the_next_starts(self):
         Path("board/todo/second").mkdir(parents=True)
@@ -230,16 +233,6 @@ class TestRun(InTempDir):
         assert "Cloning into" not in text
         assert "Switched to" not in text
 
-    def test_say_colors_only_on_a_terminal(self):
-        out = io.StringIO()
-        with contextlib.redirect_stdout(out):
-            with mock.patch.object(out, "isatty", return_value=True):
-                with mock.patch.dict("os.environ", {"NO_COLOR": ""}):
-                    say("stop", "boom")
-                with mock.patch.dict("os.environ", {"NO_COLOR": "1"}):
-                    say("stop", "plain")
-        lines = out.getvalue().splitlines()
-        assert lines == ["\033[31mboom\033[0m", "plain"]
 
     def test_dependent_waits_for_dependency_in_same_run(self):
         dependent = Path("board/todo/dependent")
@@ -261,18 +254,6 @@ class TestRun(InTempDir):
             "dependent",
         ]
 
-    def test_cross_project_dependency_waits_until_archived(self):
-        Path("board/done/lib_dep").mkdir(parents=True)
-        Path("board/done/lib_dep/project.md").write_text("lib\n")
-        Path("board/todo/example/dependencies.md").write_text("lib_dep\n")
-
-        plan = build_plan(Telos())
-        assert [task.name for _, task in plan] == []
-
-        # archiving removes the name from dependencies.md
-        Path("board/todo/example/dependencies.md").write_text("")
-        plan = build_plan(Telos())
-        assert [task.name for _, task in plan] == ["example"]
 
 
 class TestRunHint(InTempDir):
@@ -284,7 +265,7 @@ class TestRunHint(InTempDir):
     def run_output(self):
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
-            telos.cmd_run(self.args)
+            run.cmd_run(self.args)
         return out.getvalue()
 
     def test_backlog_task_hints_telos_todo(self):
@@ -301,4 +282,209 @@ class TestRunHint(InTempDir):
         # dependency validation keeps `cmd_run` from reaching an empty plan
         # with active tasks, so check the helper directly
         Path("board/todo/active").mkdir(parents=True)
-        assert telos.next_step_hint(Telos()) is None
+        assert run.next_step_hint(Telos()) is None
+
+
+class TestRunStopped(InTempDir):
+    def setUp(self):
+        super().setUp()
+        make_src()
+        Telos().update()
+
+    def stderr_of(self, call):
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            result = call()
+        return result, err.getvalue()
+
+    def test_names_the_stopped_tasks(self):
+        make_task("todo", "example")
+        args = SimpleNamespace(interactive=False, force=False, task=None)
+        with mock.patch.object(Telos, "run_skill", lambda *a, **k: None):
+            code, err = self.stderr_of(lambda: run.cmd_run(args))
+        assert code == 1
+        assert "error: tasks stopped: example" in err
+        assert "fix: telos unblock example" in err
+
+
+class TestRebaseTask(InTempDir):
+    def setUp(self):
+        super().setUp()
+        os.environ.update(GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@t", GIT_COMMITTER_NAME="t", GIT_COMMITTER_EMAIL="t@t")
+        subprocess.run(["git", "init", "-q", "--bare", "-b", "develop", "origin.git"], check=True)
+        subprocess.run(["git", "clone", "-q", "origin.git", "seed"], check=True)
+        Path("seed/f.txt").write_text("base\n")
+        git("seed", "add", "f.txt")
+        git("seed", "commit", "-m", "base")
+        git("seed", "push", "origin", "HEAD:develop")
+
+        self.telos = Telos()
+        repo = os.path.abspath("origin.git")
+        self.telos.config["src"] = {"repo": repo, "branch": "develop"}
+        self.telos.update()
+        Path("board/inprogress", NAME).mkdir(parents=True)
+        self.task = self.telos.board.inprogress.task(NAME)
+        self.src = self.task.src
+        self.src.clone(repo, "develop", NAME)
+        self.write_file("task\n")
+        git(self.src.path, "commit", "-am", "task change")
+
+    def write_file(self, content):
+        Path(self.src.path, "f.txt").write_text(content)
+
+    def advance_base(self, content):
+        """Commit `content` to develop and rebase the task onto it, leaving a conflict."""
+        Path("seed/f.txt").write_text(content)
+        git("seed", "commit", "-am", "base change")
+        git("seed", "push", "origin", "HEAD:develop")
+        assert not self.src.refresh("develop")
+        assert self.src.rebasing()
+
+    def run_rebase(self, agent):
+        def fake_run_skill(self_, name, *args, **kwargs):
+            agent()
+            return 0
+
+        with mock.patch.object(Telos, "run_skill", fake_run_skill):
+            run.rebase_task(self.telos, self.task, "develop", False, "board/*/" + NAME)
+
+    def branch(self):
+        result = self.src.git("branch", "--show-current", capture_output=True, text=True)
+        return result.stdout.strip()
+
+    def test_agent_resolves(self):
+        self.advance_base("other\n")
+
+        def resolve():
+            self.write_file("merged\n")
+            git(self.src.path, "add", "f.txt")
+
+        self.run_rebase(resolve)
+        assert not self.src.rebasing()
+        assert self.src.contains("origin/develop")
+        assert self.branch() == NAME
+        assert Path(self.src.path, "f.txt").read_text() == "merged\n"
+
+    def test_unresolved_restarts(self):
+        self.advance_base("other\n")
+        self.run_rebase(lambda: None)
+        assert not self.src.rebasing()
+        assert self.branch() == NAME
+        assert self.src.rev("HEAD") == self.src.rev("origin/develop")
+        assert Path(self.src.path, "f.txt").read_text() == "other\n"
+
+    def test_stuck_without_conflict_aborts(self):
+        original = self.src.rev("HEAD")
+        self.advance_base("other\n")
+
+        def stage_then_dirty():
+            # an unstaged edit on top of the staged resolution: --continue
+            # refuses, and nothing is conflicted
+            self.write_file("merged\n")
+            git(self.src.path, "add", "f.txt")
+            self.write_file("dirty\n")
+
+        self.run_rebase(stage_then_dirty)
+        assert not self.src.rebasing()
+        assert not self.src.conflicted()
+        assert self.branch() == NAME
+        # aborted: back on the task's original commit, base not applied
+        assert self.src.rev("HEAD") == original
+        assert not self.src.contains("origin/develop")
+
+
+class TestDoneConflict(InTempDir):
+    def setUp(self):
+        super().setUp()
+        make_src()
+        self.commit_file("develop", "f.txt", "base\n")
+        self.commit_file("develop", "g.txt", "base\n")
+        Telos().update()
+        Path("board/todo/example").mkdir(parents=True)
+        self.args = SimpleNamespace(interactive=False, force=False, task=None)
+        self.add_done_task("other", "f.txt")
+
+    def commit_file(self, branch, name, text, start=None):
+        """Commit `name` on `branch` (created from `start` if given)."""
+        if start:
+            git("src", "checkout", "-q", "-b", branch, start)
+        else:
+            git("src", "checkout", "-q", branch)
+        Path("src", name).write_text(text)
+        git("src", "add", name)
+        git("src", "commit", "-q", "-m", branch + " " + name)
+        git("src", "checkout", "-q", "develop")
+
+    def add_done_task(self, name, edited_file):
+        self.commit_file(name, edited_file, name + "\n", start="develop")
+        Path("board/done", name).mkdir(parents=True, exist_ok=True)
+
+    def run_with_agent(self, agent):
+        calls = []
+
+        def fake_run_skill(self, name, task, *extra, **kwargs):
+            board = name.removeprefix("telos-")
+            calls.append((board, task))
+            agent(board, task)
+
+        with mock.patch.object(Telos, "run_skill", fake_run_skill):
+            run.cmd_run(self.args)
+        return calls
+
+    def edit_f_and_finish(self, board, task):
+        task_dir = Path("board", board, task)
+        if board == "inprogress":
+            (task_dir / "src/f.txt").write_text("b\n")
+            (task_dir / "next").write_text("review")
+        elif board == "review":
+            (task_dir / "next").write_text("done")
+
+    def test_conflict_sends_task_back_to_todo(self):
+        calls = self.run_with_agent(self.edit_f_and_finish)
+
+        assert Path("board/todo/example").is_dir()
+        assert not Path("board/done/example").exists()
+        assert Path("board/todo/example/dependencies.md").read_text() == "other\n"
+        reject = Path("board/todo/example/reject.md").read_text()
+        assert "other" in reject and "f.txt" in reject
+        assert calls == [("inprogress", "example"), ("review", "example")]
+
+    def test_second_run_rebases_clone_onto_dependency_branch(self):
+        self.run_with_agent(self.edit_f_and_finish)
+
+        def agent(board, task):
+            if board == "rebase":
+                (clone,) = Path("board").glob("*/example/src")
+                (clone / "f.txt").write_text("merged\n")
+                git(clone, "add", "f.txt")
+
+        self.run_with_agent(agent)
+
+        (clone,) = Path("board").glob("*/example/src")
+        git(clone, "merge-base", "--is-ancestor", "origin/other", "HEAD")
+
+    def test_no_conflict_goes_to_done(self):
+        git("src", "branch", "-D", "other")
+        self.add_done_task("other", "g.txt")
+
+        self.run_with_agent(self.edit_f_and_finish)
+
+        assert Path("board/done/example").is_dir()
+        assert not Path("board/done/example/dependencies.md").exists()
+
+    def test_merged_done_branch_is_ignored(self):
+        git("src", "merge", "-q", "other")
+
+        self.run_with_agent(self.edit_f_and_finish)
+
+        assert Path("board/done/example").is_dir()
+
+    def test_two_conflicting_done_tasks_listed(self):
+        self.add_done_task("other2", "f.txt")
+        self.commit_file("example", "f.txt", "b\n", start="develop")
+
+        instance = Telos()
+        task = instance.board.todo.task("example")
+        conflicts = run.conflicting_done_tasks(instance, task)
+
+        assert conflicts == {"other": ["f.txt"], "other2": ["f.txt"]}
