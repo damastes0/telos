@@ -1,8 +1,6 @@
 import argparse
 import glob
-import graphlib
 import importlib.metadata
-import json
 import os
 import shlex
 import shutil
@@ -10,762 +8,57 @@ import subprocess
 import sys
 import tempfile
 import textwrap
-import jinja2
-from ruamel.yaml.constructor import DuplicateKeyError
-from ruamel.yaml.error import YAMLError
-from ruamel.yaml.comments import CommentedMap
-from collections import Counter
-from copy import deepcopy
-from pathlib import Path
-from types import SimpleNamespace
-from typing import NoReturn
-
-from .agents import AGENTS
-from .error import fail, report
-from .board import (
+from ..board import (
     ARCHIVED_FILE,
     BLOCKED_FILE,
     BOARD_ARCHIVE_DIR,
     BOARD_DIR,
     BOARD_DROPPED_DIR,
-    DEPENDENCIES_FILE,
-    DESCRIPTION_FILE,
-    IDEA_FILE,
-    ORIGIN_DIR,
-    PRIORITIES,
-    PRIORITY_FILE,
-    PROJECT_FILE,
-    REJECT_FILE,
-    SRC_DIR,
-    STAGES,
-    TYPE_FILE,
-    TYPES,
     Board,
+    ORIGIN_DIR,
+    REJECT_FILE,
+    STAGES,
     Task,
     all_boards,
 )
-from .config import (
-    CONFIG_DEFAULT,
-    CONFIG_PATH,
-    PROJECT_DEFAULT,
-    Config,
-    Projects,
-    SkillSettings,
-    config_yaml,
-    migrate_agent_model,
-    sync_mapping,
+from ..config import CONFIG_PATH
+from ..error import fail, report
+from collections import Counter
+from pathlib import Path
+from . import experts, idea, init, project, rules, update
+from .common import (
+    Telos,
+    ask_yes,
+    build_plan,
+    chain_to_plan,
+    choose_task,
+    dependencies_tree,
+    dependency_met,
+    features_dir,
+    find_task,
+    get_task,
+    hint_command,
+    menu_label,
+    menu_order,
+    next_hint,
+    no_selection,
+    no_such_task,
+    print_dependency_tree,
+    proposal_menu,
+    run_skill_for_new_tasks,
+    say,
+    select_menu,
 )
-from .vcs import Repo
 
-TEMPLATES_DIR = os.path.join(os.path.dirname(os.path.realpath(__file__)), "templates")
-TEMPLATES = jinja2.Environment(loader=jinja2.FileSystemLoader(TEMPLATES_DIR))
-
-SPEC_DIR = "spec"
-
-# permissions.allow rules `telos update` merges into .claude/settings.json
-CLAUDE_ALLOW = [
-    f"{tool}({path})"
-    for tool in ("Read", "Write", "Edit", "Glob")
-    for path in ("board/**", "spec/**")
-] + [
-    "Bash(ls board/:*)",
-    "Bash(mv board/:*)",
-    "Bash(rm -r board/propose/:*)",
-    "Bash(telos project)",
-    "Bash(telos status)",
-    "Bash(telos tree)",
-    "Bash(telos next)",
-]
 
 # agent sessions one task may use per `telos run`: ~3 inprogress/review rounds
 MAX_TASK_RUNS = 6
 
-# ANSI codes for telos run's own status lines, by kind
-COLORS = {"start": "1;36", "forward": "32", "back": "33", "stop": "31"}
-
-# commands that also exist as chat skills, named in `next:` hints
-SKILL_COMMANDS = {"propose", "plan", "ready", "run", "unblock"}
 # written by `telos accept` once the branch is merged: `telos merge` then only archives
 MERGED_MARKER = "merged"
+
 # an archived task whose requirements `telos compact` has yet to fold in
 COMPACT_PENDING_MARKER = "compact_pending"
-SKILLS_DIR = os.path.join(".claude", "skills")
-
-
-def hint_command(cmd, arg):
-    hint = f"telos {cmd} {arg}"
-    if cmd in SKILL_COMMANDS:
-        hint += f"  (or /telos-{cmd} {arg} in chat)"
-    return hint
-
-
-def next_hint(cmd, arg):
-    return f"next: {hint_command(cmd, arg)}"
-
-
-def select_menu(
-    options: list[str],
-    prompt: str = "Choose one",
-    allow_none: bool = False,
-    default: str | None = None,
-    labels: list[str] | None = None,
-) -> str | None:
-    """Numbered pick from `options`; with allow_none the last entry is None.
-
-    `labels`, when given, are printed instead of `options` (same order); the
-    return value is still an entry of `options`.
-    """
-    if not options:
-        return None
-    if len(options) == 1 and not allow_none:
-        return options[0]
-
-    none_entry = ["None"] if allow_none else []
-    names = options + none_entry
-    shown = (labels or options) + none_entry
-    # `default` is an option name, or "None" for the None entry (needs allow_none)
-    default_idx = names.index(default) + 1 if default in names else 1
-    print(prompt)
-    for i, text in enumerate(shown, 1):
-        print(f"  {i}. {text}")
-    while True:
-        choice = input(f"[1-{len(names)}] (default {default_idx}): ").strip()
-        if not choice:
-            choice = str(default_idx)
-        if choice.isdigit() and 1 <= int(choice) <= len(names):
-            idx = int(choice) - 1
-            return None if allow_none and idx == len(options) else options[idx]
-        print(f"Invalid choice, enter a number between 1 and {len(names)}.")
-
-
-class Telos:
-    def __init__(self, agents: dict | None = None, vcs=Repo):
-        """`agents` (name -> Agent) and `vcs` (path -> Vcs) are the seams tests
-        replace with fakes."""
-        self.agents = AGENTS if agents is None else agents
-        self.vcs = vcs
-        path = Path(CONFIG_PATH)
-        loaded = None
-        if path.exists():
-            try:
-                loaded = config_yaml().load(path.read_text())
-            except DuplicateKeyError as error:
-                fail(
-                    f"{CONFIG_PATH}: {error.problem} at line {error.problem_mark.line + 1}",
-                    f"merge the duplicate entries in {CONFIG_PATH} into one",
-                )
-            except YAMLError as error:
-                fail(
-                    f"{CONFIG_PATH} is not valid YAML",
-                    f"fix the syntax in {CONFIG_PATH}",
-                    why=str(error),
-                )
-            except OSError as error:
-                fail(
-                    f"cannot read {CONFIG_PATH}",
-                    f"check that {CONFIG_PATH} exists and is readable: chmod u+r {CONFIG_PATH}",
-                    why=str(error),
-                )
-        self.loaded = loaded
-        # a hand-written config may leave out sections or keys: defaults fill them in
-        self.config = deepcopy(CONFIG_DEFAULT)
-        for section, values in (loaded or {}).items():
-            self.config[section] = {**self.config.get(section, {}), **(values or {})}
-        # the legacy top-level `src:` is the `src` project
-        legacy = self.config.pop("src", {})
-        projects = self.config.setdefault("project", {})
-        projects.setdefault("src", legacy)
-        # the legacy `agent.model` is the claude model
-        migrate_agent_model(self.config)
-        self.projects = Projects(
-            self,
-            {
-                name: {**PROJECT_DEFAULT, **(values or {})}
-                for name, values in projects.items()
-            }
-        )
-        for name, project in self.projects.items():
-            if project["mode"] not in ("rw", "ro"):
-                fail(
-                    f"project {name}: mode {project['mode']!r} is not valid",
-                    f"set project.{name}.mode to rw or ro in {CONFIG_PATH}",
-                )
-        # existing callers read the src project through config["src"]
-        self.config["src"] = self.projects["src"]
-        self.board = SimpleNamespace(
-            **{name: Board(name, path) for name, path in STAGES.items()}
-        )
-        self.src = self.repo("src")
-
-    def repo(self, name: str) -> "Repo":
-        """The checkout of project `name`: `src/` or `<name>/`."""
-        return self.vcs(name)
-
-    @property
-    def settings(self) -> Config:
-        """The typed view of `self.config`, read by the callers below."""
-        return Config.from_dict({**self.config, "project": dict(self.projects)})
-
-    def base_branch(self, project: str) -> str:
-        return self.settings.projects[project].branch
-
-    def agent(self, skill: str) -> str:
-        """Agent for `skill`: its `skills.<skill>.agent`, else `agent.default`,
-        else claude."""
-        settings = self.settings
-        configured = settings.skills.get(skill, SkillSettings()).agent
-        return configured or settings.default_agent or "claude"
-
-    def model(self, skill: str) -> str | None:
-        """Model for `skill`: its `skills.<skill>.model`, else the model of its
-        agent (`agent.<name>.model`), else None (the agent's own default
-        model)."""
-        settings = self.settings
-        configured = settings.skills.get(skill, SkillSettings()).model
-        agent_model = settings.agent_settings(self.agent(skill)).model
-        return configured or agent_model
-
-    def save(self):
-        config = {key: value for key, value in self.config.items() if key != "src"}
-        # agent stanzas with no fields would only add noise to the YAML
-        config["agent"] = {
-            key: value for key, value in config["agent"].items() if value != {}
-        }
-        config["project"] = dict(self.projects)
-        document = self.loaded if self.loaded is not None else CommentedMap()
-        sync_mapping(document, config)
-        with open(CONFIG_PATH, "w") as file:
-            config_yaml().dump(document, file)
-
-    def remove_skills(self):
-        """Delete telos-* skills; update re-renders the current ones."""
-        for skill_dir in Path(SKILLS_DIR).glob("telos-*"):
-            if skill_dir.is_dir():
-                shutil.rmtree(skill_dir)
-
-    def update(self) -> int:
-        self.remove_skills()
-        variables = {
-            "src_dir": SRC_DIR,
-            "spec_dir": SPEC_DIR,
-            "skills_dir": SKILLS_DIR,
-            **{f"board_{name}_dir": path for name, path in STAGES.items()},
-            "board_dir": BOARD_DIR,
-            "priorities": PRIORITIES,
-            "types": TYPES,
-        }
-        for name in TEMPLATES.list_templates(filter_func=lambda n: n.endswith(".j2")):
-            output = Path(name[:-3])
-            if output.parts[0] == "skills":
-                # skill templates live outside .claude/ so agents can edit them
-                output = Path(".claude", output)
-            output.parent.mkdir(parents=True, exist_ok=True)
-            output.write_text(TEMPLATES.get_template(name).render(**variables))
-        for path in STAGES.values():
-            Path(path).mkdir(parents=True, exist_ok=True)
-            Path(path, ".gitkeep").touch()
-        merge_claude_allowlist(".claude/settings.json", CLAUDE_ALLOW)
-        return 0
-
-    def run_skill(
-        self,
-        name: str,
-        *args: str,
-        allowed_dirs: list[str] = None,
-        interactive: bool = True,
-    ) -> None:
-        """Run skill `name` in its agent. The agent and model are configured under
-        the skill name without the `telos-` prefix, falling back as in
-        `Telos.agent` and `Telos.model`."""
-        prompt = " ".join([f"/{name}", *filter(None, args)])
-        skill = name.removeprefix("telos-")
-        agent = self.agent(skill)
-        if agent not in self.agents:
-            fail(
-                f"unknown agent {agent} for {name}",
-                f"set the agent to one of {', '.join(self.agents)} in {CONFIG_PATH}",
-            )
-        # task runs (allowed_dirs) get a sandbox limiting writes only;
-        # interactive runs get no sandbox
-        cwd = sandbox = None
-        if allowed_dirs:
-            extra_allow = self.sandbox_allow()
-            cwd, settings, dirs = task_sandbox(allowed_dirs, extra_allow)
-            sandbox = (settings, dirs, extra_allow)
-        headless = not interactive or not sys.stdin.isatty()
-        cmd = self.agents[agent].argv(
-            prompt, self.model(skill), headless, sandbox, os.getcwd()
-        )
-        cli = self.settings.agent_settings(agent).cli
-        if cli:
-            cmd[0] = cli
-        subprocess.run(cmd, check=True, env=self.skill_env(), cwd=cwd)
-
-    def sandbox_allow(self) -> list[str]:
-        """Extra writable dirs, `sandbox.allow` in .telos.yaml."""
-        return [os.path.expanduser(d) for d in self.settings.sandbox_allow]
-
-    def skill_env(self) -> dict[str, str]:
-        """os.environ plus the git author/committer read here: the agent's
-        sandbox may hide the global git config, so its `git rebase --continue`
-        could not commit. The `env:` config entries are added too; the shell wins."""
-        env = dict(os.environ)
-        for key, value in self.settings.env.items():
-            env.setdefault(key, os.path.expanduser(str(value)))
-        project = self.repo(".")
-        for key, role in (("name", "NAME"), ("email", "EMAIL")):
-            value = project.config(f"user.{key}")
-            if value:
-                env.setdefault(f"GIT_AUTHOR_{role}", value)
-                env.setdefault(f"GIT_COMMITTER_{role}", value)
-        return env
-
-
-def merge_claude_allowlist(path: str, rules: list[str]) -> None:
-    """Append the missing `rules` to `permissions.allow` in the settings file at
-    `path`, creating it if needed. Invalid JSON is left unchanged with a warning."""
-    file = Path(path)
-    try:
-        settings = json.loads(file.read_text()) if file.exists() else {}
-        allow = settings.setdefault("permissions", {}).setdefault("allow", [])
-        missing = [rule for rule in rules if rule not in allow]
-        if not missing:
-            return
-        allow.extend(missing)
-    except (json.JSONDecodeError, AttributeError, TypeError):
-        print(f"Warning: {path} is not a usable settings file, left unchanged", file=sys.stderr)
-        return
-    file.parent.mkdir(parents=True, exist_ok=True)
-    file.write_text(json.dumps(settings, indent=2) + "\n")
-
-
-def task_sandbox(
-    allowed_dirs: list[str], extra_allow: list[str]
-) -> tuple[str, dict, list[str]]:
-    """(cwd, claude settings, resolved dirs) for a task run: network open, any
-    command, reads anywhere, writes only in `allowed_dirs` plus `extra_allow`.
-
-    - sandbox allowWrite does not accept globs, so they are resolved here, and
-      the resolved dirs are returned for the agent argv too;
-    The sandbox always allows writing to cwd, so cwd is the first dir."""
-    dirs = []
-    for pattern in allowed_dirs:
-        dirs += [d for d in sorted(glob.glob(os.path.abspath(pattern))) if os.path.isdir(d)]
-    if not dirs:
-        fail(
-            f"no existing directory for {', '.join(allowed_dirs)}",
-            f"create it with mkdir -p {allowed_dirs[0]}",
-        )
-    extra = [d for d in extra_allow if d not in dirs]
-    settings = {
-        "sandbox": {
-            "enabled": True,
-            "autoAllowBashIfSandboxed": True,
-            "allowUnsandboxedCommands": False,
-            # shortcut: bare "*" opening the network is unverified (claude is
-            # not installed where this was built), check on a real run.
-            "network": {"allowedDomains": ["*"]},
-            "filesystem": {"allowWrite": dirs[1:] + extra},
-        }
-    }
-    return dirs[0], settings, dirs
-
-
-def dependencies_tree(*boards: Board) -> dict[str, dict[str, dict[str, str]]]:
-    """Map board -> task -> {dependency: board the dependency is in}.
-    Boards come in workflow order: a task may depend only on tasks in its own
-    board or an earlier one."""
-    where = {}
-    tree = {}
-    for board in boards:
-        tasks = board.tasks()
-        for task in tasks:
-            if task.name in where:
-                fail(
-                    f"task {task.name} exists in both {where[task.name]} and {board.name}",
-                    f"remove one of board/{where[task.name]}/{task.name} or board/{board.name}/{task.name}",
-                )
-            where[task.name] = board.name
-
-        tree[board.name] = {}
-        for task in tasks:
-            tree[board.name][task.name] = {}
-            for dependency in task.dependencies:
-                if dependency not in where:
-                    fail(
-                        f"dependency {dependency} of task {task.name} is in a later board or missing",
-                        f"edit board/{board.name}/{task.name}/dependencies.md",
-                    )
-                tree[board.name][task.name][dependency] = where[dependency]
-
-    try:
-        flat = {
-            task: list(deps) for tasks in tree.values() for task, deps in tasks.items()
-        }
-        graphlib.TopologicalSorter(flat).prepare()
-    except graphlib.CycleError as e:
-        fail(
-            f"dependency cycle: {' -> '.join(e.args[1])}",
-            "remove one of these dependencies from its dependencies.md",
-        )
-    return tree
-
-
-def build_plan(telos: "Telos") -> list[tuple[Board, Task]]:
-    """Order the ready active tasks in the sequence `telos run` will execute them."""
-    active_boards = [telos.board.review, telos.board.inprogress, telos.board.todo]
-    dependencies_tree(telos.board.done, *active_boards)
-
-    # task name -> project of the tasks the simulation pretends are done
-    simulated = {}
-
-    def is_ready(task):
-        return all(
-            dependency_met(telos, task, dependency)
-            or simulated.get(dependency) == task.project
-            for dependency in task.dependencies
-        )
-
-    def order(item):
-        """Sort key for ready tasks, each part more important than the next:
-        1. board: review, inprogress, todo
-        2. priority: 0 first
-        3. type: order of TYPES
-        Tasks with a missing or unknown part go last within that part.
-        """
-        board, task = item
-        return active_boards.index(board), *rank(task)
-
-    # Build the plan by simulating execution: pick the best task whose
-    # dependencies are done, pretend it is done too, and repeat.
-    pending = [(board, task) for board in active_boards for task in board.tasks()]
-    plan = []
-    while True:
-        ready = [(board, task) for board, task in pending if is_ready(task)]
-        if not ready:
-            break
-        best = min(ready, key=order)
-        plan.append(best)
-        pending.remove(best)
-        simulated[best[1].name] = best[1].project
-
-    return plan
-
-
-def no_such_task(slug: str) -> NoReturn:
-    fail(f"task {slug} does not exist", "list the tasks with telos tree")
-
-
-def no_selection(retry: str) -> NoReturn:
-    fail("no task selected", f"run {retry}")
-
-
-def get_task(board: Board, slug: str) -> Task:
-    if (task := board.task(slug)) is None:
-        no_such_task(slug)
-    return task
-
-
-def find_task(boards: list[Board], slug: str) -> tuple[Board, Task] | None:
-    """The first of `boards` holding task `slug`, with the task."""
-    for board in boards:
-        if task := board.task(slug):
-            return board, task
-    return None
-
-
-def rank(task: Task) -> tuple[int, int]:
-    """Sort key shared by run and menu order: priority (0 first), then type
-    in TYPES order; a missing or unknown value goes last."""
-    priority_rank = len(PRIORITIES) if task.priority is None else task.priority
-    type_rank = list(TYPES).index(task.type) if task.type in TYPES else len(TYPES)
-    return priority_rank, type_rank
-
-
-def menu_order(tasks: list[Task]) -> list[Task]:
-    """Tasks in pick-menu order: priority, then type, then name; missing parts last."""
-    return sorted(tasks, key=lambda task: (*rank(task), task.name))
-
-
-def task_details(task: Task) -> str:
-    """Priority and type as `P1 feature`; absent parts are left out."""
-    details = []
-    if task.priority is not None:
-        details.append(f"P{task.priority}")
-    if task.type:
-        details.append(task.type)
-    return " ".join(details)
-
-
-def menu_label(task: Task) -> str:
-    """Readable pick-menu entry: `dict_cli  [P1 feature]`; absent parts are left out."""
-    name = task.name
-    details = task_details(task)
-    return f"{name}  [{details}]" if details else name
-
-
-def proposal_menu(tasks: list[Task]) -> tuple[list[Task], list[str]]:
-    """Proposals in menu order, idea first and revisited last, with `(state)` labels."""
-    states = ["idea", "proposed", "revisited"]
-    ordered = sorted(menu_order(tasks), key=lambda t: states.index(t.proposal_state))
-    labels = [f"{menu_label(t)}  ({t.proposal_state})" for t in ordered]
-    return ordered, labels
-
-
-def choose_task(
-    board: Board | None = None,
-    *,
-    prompt: str = "Choose a task",
-    allow_none: bool = False,
-    default: str | None = None,
-    tasks: list[Task] | None = None,
-) -> str | None:
-    ordered = menu_order(board.tasks() if tasks is None else tasks)
-    return select_menu(
-        [task.name for task in ordered],
-        prompt,
-        allow_none=allow_none,
-        default=default,
-        labels=[menu_label(task) for task in ordered],
-    )
-
-
-def print_dependency_tree(
-    dependencies_tree: dict[str, dict[str, dict[str, str]]],
-    tasks: dict[str, Task],
-) -> None:
-    def sorted_slugs(slugs):
-        return [task.name for task in menu_order([tasks[slug] for slug in slugs])]
-
-    def print_tree(board_name, task_name, shown_board, prefix):
-        details = task_details(tasks[task_name])
-        details = f"  [{details}]" if details else ""
-        board = f" [{board_name}]" if board_name != shown_board else ""
-        blocked = " (blocked)" if tasks[task_name].is_blocked else ""
-        state = f" ({tasks[task_name].proposal_state})" if board_name == "propose" else ""
-        print(f"{prefix}{task_name}{details}{board}{blocked}{state}")
-        deps = dependencies_tree.get(board_name, {}).get(task_name, {})
-        for dep in sorted_slugs(deps):
-            print_tree(deps[dep], dep, shown_board, prefix + "    ")
-
-    first = True
-    for board_name, board_tasks in dependencies_tree.items():
-        if not board_tasks:
-            continue
-        if not first:
-            print()
-        first = False
-        print(board_name)
-        depended_on = {d for deps in board_tasks.values() for d in deps}
-        top_level = [name for name in board_tasks if name not in depended_on]
-        for task_name in sorted_slugs(top_level):
-            print_tree(board_name, task_name, board_name, "    ")
-
-
-def detect_agents() -> list[str]:
-    """Registered agent CLIs found on PATH."""
-    return [agent for agent in AGENTS if shutil.which(agent)]
-
-
-def choose_agents(detected: list[str]) -> tuple[list[str], str | None]:
-    """The agents to configure and the default one; asks when several are found."""
-    if len(detected) < 2:
-        return detected, (detected[0] if detected else None)
-    names = ", ".join(detected)
-    answer = input(f"Agents to add ({names}) [all]: ").replace(",", " ").split()
-    chosen = [agent for agent in detected if agent in answer] or detected
-    default = chosen[0]
-    if len(chosen) > 1:
-        reply = input(f"Default agent ({', '.join(chosen)}) [{default}]: ").strip()
-        default = reply if reply in chosen else default
-    return chosen, default
-
-
-def add_agents(telos: "Telos", agents: list[str]) -> None:
-    """Give each agent an `agent.<name>` stanza (naming its CLI) unless it has one."""
-    for agent in agents:
-        if not telos.config["agent"].get(agent):
-            telos.config["agent"][agent] = {"cli": agent}
-
-
-def cmd_init(args):
-    telos = Telos()
-    telos.projects["src"].update(repo=args.repo, branch=args.branch)
-    if args.repo:
-        subprocess.run(
-            ["git", "clone", "-b", args.branch, args.repo, SRC_DIR], check=True
-        )
-    chosen, default = choose_agents(detect_agents())
-    if default:
-        telos.config["agent"]["default"] = default
-        add_agents(telos, chosen)
-    telos.update()
-    telos.save()
-
-    telos.run_skill("telos-init")
-
-
-def cmd_rules(args):
-    return Telos().run_skill("telos-rules")
-
-
-def read_experts() -> dict[str, str]:
-    """Experts of spec/experts.md as {name: line}, in file order."""
-    path = os.path.join(SPEC_DIR, "experts.md")
-    if not os.path.exists(path):
-        return {}
-    with open(path) as f:
-        lines = [line.rstrip("\n") for line in f if line.strip()]
-    return {line.split(":", 1)[0].strip(): line for line in lines}
-
-
-def cmd_experts(args):
-    if args.action == "hire":
-        return Telos().run_skill("telos-experts-hire")
-    if args.action == "hr":
-        return Telos().run_skill("telos-experts-hr")
-    experts = read_experts()
-    if args.action == "speak":
-        name = args.expert
-        if name is None:
-            if not experts:
-                fail("no experts yet", "run telos experts hire")
-            name = select_menu(list(experts), "Choose an expert to talk to", allow_none=True)
-            if name is None:
-                return 0
-        elif name not in experts:
-            if not experts:
-                fail(f"no expert {name}", "run telos experts hire")
-            fail(
-                f"no expert {name}",
-                f"telos experts speak {next(iter(experts))}",
-                why=f"experts: {', '.join(experts)}",
-            )
-        Telos().run_skill("telos-experts-speak", name)
-        return 0
-    if args.action != "fire":
-        for line in experts.values():
-            name, directory = line.split(":", 1)
-            print(f"{name.strip()}: {directory.strip()}")
-        return 0
-
-    options = list(experts)
-    if len(options) > 1:
-        options = ["All", *options]
-    pick = select_menu(options, "Choose an expert to fire", allow_none=True)
-    if pick is None:
-        return 0
-    fired = list(experts) if pick == "All" else [pick]
-    kept = [line for name, line in experts.items() if name not in fired]
-    # the spec/experts/<expert>/ directories are kept
-    with open(os.path.join(SPEC_DIR, "experts.md"), "w") as f:
-        f.write("".join(f"{line}\n" for line in kept))
-    print(f"fired {', '.join(fired)}; their directories are kept")
-    return 0
-
-
-def cmd_project(args):
-    telos = Telos()
-    if args.action == "add":
-        name = args.name or telos.projects.default_name(args.url)
-        if args.name and telos.projects.taken(name):
-            fail(f"project name {name} is taken", f"telos project add {args.url} --name <other-name>")
-        while telos.projects.taken(name):
-            name = input(f"Project name `{name}` is taken, enter another: ").strip()
-        first_extra_rw = not args.ro and not telos.projects.has_extra_rw()
-        telos.projects.add(name, args.url, args.branch, ro=args.ro)
-        telos.save()
-        if first_extra_rw:
-            split_features(telos)
-        print(f"added project {name} ({telos.projects[name]['mode']})")
-    elif args.action == "remove":
-        try:
-            telos.projects.check_removable(args.name)
-        except ValueError as error:
-            message = str(error)
-            _, _, targeting = message.partition(" is targeted by: ")
-            if targeting:
-                fail(message, f"telos drop {targeting.split(', ')[0]}")
-            fail(message, "list the projects with telos project")
-        if not ask_yes(f"Remove project {args.name} and delete ./{args.name}/? [y/N] "):
-            print("nothing removed")
-            return 1
-        telos.projects.remove(args.name)
-        telos.save()
-    else:
-        for name, project in telos.settings.projects.items():
-            print(f"{name}  {project.repo}  {project.branch}  {project.mode}")
-    return 0
-
-
-def features_dir(telos: "Telos", project: str) -> str:
-    """spec/<project>/features once a second rw project exists, else spec/features."""
-    if telos.projects.has_extra_rw():
-        return os.path.join(SPEC_DIR, project, "features")
-    return os.path.join(SPEC_DIR, "features")
-
-
-def split_features(telos: "Telos") -> None:
-    """Move spec/features to spec/src/features when the first extra rw project is added."""
-    old = os.path.join(SPEC_DIR, "features")
-    new = os.path.join(SPEC_DIR, "src", "features")
-    if not os.path.isdir(old) or os.path.exists(new):
-        return
-    os.makedirs(os.path.dirname(new), exist_ok=True)
-    shutil.move(old, new)
-    print(f"moved {old}/ to {new}/, commit the move")
-
-
-def cmd_update(args):
-    telos = Telos()
-    detected = detect_agents()
-    # agents installed since init are added; an existing default is kept
-    add_agents(telos, detected)
-    if detected and not telos.config["agent"].get("default"):
-        telos.config["agent"]["default"] = detected[0]
-    telos.save()
-    return telos.update()
-
-
-def cmd_idea(args):
-    telos = Telos()
-    propose = telos.board.propose
-    words = args.description or []
-    cmd, rest = (words[0], words[1:]) if words else (None, [])
-
-    if cmd == "ls":
-        for task in propose.tasks():
-            if task.is_idea:
-                print(task.name)
-        return 0
-
-    if cmd == "show":
-        if len(rest) > 1:
-            fail("telos idea show takes one slug", "run telos idea show <slug>")
-        slug = (
-            rest[0]
-            if rest
-            else choose_task(propose, tasks=propose.ideas())
-            or no_selection("telos idea show <slug>")
-        )
-        task = get_task(propose, slug)
-        if not (idea := task._read(IDEA_FILE)):
-            fail(
-                f"{task.name} has no {IDEA_FILE}",
-                f"run telos idea ls, or telos propose {task.name}",
-            )
-        print(idea)
-        return 0
-
-    if not words:
-        return telos.run_skill("telos-idea")
-
-    return telos.run_skill(
-        "telos-idea",
-        " ".join(words),
-        allowed_dirs=[propose.path],
-        interactive=False,
-    )
 
 
 def cmd_propose(args):
@@ -795,48 +88,6 @@ def cmd_propose(args):
         return telos.run_skill("telos-propose", slug)
 
     return telos.run_skill("telos-propose")
-
-
-def run_skill_for_new_tasks(
-    telos: "Telos", board, skill: str, *args, listing=Board.tasks
-) -> list[str]:
-    """Run a skill; return the tasks `listing(board)` shows that are new."""
-    before = {task.name for task in listing(board)}
-    telos.run_skill(skill, *args)
-    return [task.name for task in listing(board) if task.name not in before]
-
-
-def chain_to_plan(telos: "Telos", description: str) -> list[str]:
-    """Propose a task from `description`, then plan it into the backlog.
-
-    Returns the new backlog task names; empty when a stage produced nothing.
-    """
-    board = telos.board
-    proposed = run_skill_for_new_tasks(
-        telos,
-        board.propose,
-        "telos-propose",
-        description,
-        listing=Board.proposals,
-    )
-    if not proposed:
-        report(
-            "propose stopped, no task created",
-            hint_command("propose", f'"{description}"'),
-        )
-        return []
-
-    planned = []
-    for slug in proposed:
-        new = run_skill_for_new_tasks(telos, board.backlog, "telos-plan", slug)
-        if not new:
-            report(
-                f"plan stopped, task left in board/propose/{slug}",
-                hint_command("plan", slug),
-            )
-            return planned
-        planned.extend(new)
-    return planned
 
 
 def cmd_plan(args):
@@ -958,15 +209,6 @@ def plan_move(
 
     check_not_in(verb, task, names, target)
     return moves
-
-
-def ask_yes(prompt: str) -> bool:
-    """A y/N question; closed stdin counts as no."""
-    try:
-        answer = input(prompt)
-    except EOFError:
-        answer = ""
-    return answer.strip().lower() in ("y", "yes")
 
 
 def move_tasks(
@@ -1360,13 +602,6 @@ def check_target(telos: "Telos", task: Task, verb: str) -> tuple[str, str] | Non
     return None
 
 
-def dependency_met(telos: "Telos", task: Task, dependency: str) -> bool:
-    """Whether `dependency` is done and in `task`'s project. A dependency in
-    another project stays listed until archived (merged), so it still blocks."""
-    done = telos.board.done.task(dependency)
-    return bool(done) and done.project == task.project
-
-
 def start_branch(telos: "Telos", task: Task) -> str | None:
     """The src branch a todo task starts from, or None while it must wait.
     Every dependency has to be done, and at most one of them may have left
@@ -1417,14 +652,6 @@ def conflicting_done_tasks(telos: "Telos", task: Task) -> dict[str, list[str]]:
                 result.returncode, result.args, result.stdout, result.stderr
             )
     return conflicts
-
-
-def say(kind: str, text: str) -> None:
-    """Print a telos status line, colored by `kind` on a terminal. Flushed:
-    the agent writes to the same terminal from a subprocess."""
-    if sys.stdout.isatty() and not os.environ.get("NO_COLOR"):
-        text = f"\033[{COLORS[kind]}m{text}\033[0m"
-    print(text, flush=True)
 
 
 def rebase_task(
@@ -2119,47 +1346,11 @@ def build_parser():
         dest="command", required=True, help=argparse.SUPPRESS, prog="telos"
     )
 
-    p_init = sub.add_parser("init", help="initialize telos in the current directory")
-    p_init.add_argument(
-        "repo",
-        nargs="?",
-        default="",
-        help="repo to clone into src_dir",
-    )
-    p_init.add_argument(
-        "branch",
-        nargs="?",
-        help="branch to clone and use as default",
-        default="develop",
-    )
-
-    sub.add_parser("update", help="update telos templates")
-
-    sub.add_parser("rules", help="discuss and maintain project rules")
-
-    p_experts = sub.add_parser("experts", help="list project experts, hire or fire some")
-    p_experts.add_argument(
-        "action",
-        nargs="?",
-        choices=["hire", "fire", "hr", "speak"],
-        help="hire: add experts; fire: pick experts to remove; "
-        "hr: keep/fire/promote/demote verdicts; "
-        "speak: talk to one expert; omit to list them",
-    )
-    p_experts.add_argument(
-        "expert",
-        nargs="?",
-        help="speak: the expert to talk to; omit to pick from a menu",
-    )
-
-    p_idea = sub.add_parser("idea", help="run the agent on the ideas board prompt")
-    p_idea.add_argument(
-        "description",
-        nargs="*",
-        help="`ls` lists ideas, `show [<slug>]` prints one, "
-        "`suggest` lets the agent propose its own telos_* ideas; "
-        "otherwise an idea description (if given, runs non-interactively)",
-    )
+    init.add_parser(sub)
+    update.add_parser(sub)
+    rules.add_parser(sub)
+    experts.add_parser(sub)
+    idea.add_parser(sub)
 
     p_propose = sub.add_parser(
         "propose", help="turn an idea into a description and promote it"
@@ -2219,14 +1410,7 @@ def build_parser():
     sub.add_parser("next", help="show the next task to run")
     sub.add_parser("status", help="count tasks per stage and check every rw project")
 
-    p_project = sub.add_parser("project", help="list, add or remove projects")
-    project_sub = p_project.add_subparsers(dest="action")
-    p_add_project = project_sub.add_parser("add", help="clone a project")
-    p_add_project.add_argument("url")
-    p_add_project.add_argument("branch", nargs="?", help="branch or tag")
-    p_add_project.add_argument("--ro", action="store_true", help="pin, never pull")
-    p_add_project.add_argument("--name", help="project name, never prompts")
-    project_sub.add_parser("remove", help="remove a project").add_argument("name")
+    project.add_parser(sub)
 
     p_run = sub.add_parser("run", help="advance the next task one stage")
     p_run.add_argument(
@@ -2284,9 +1468,10 @@ def build_parser():
         help="what to fix, saved to the task's reject.md (omitted: opens $EDITOR)",
     )
 
-    # every command `x` is handled by `cmd_x`
+    # moved commands set their own handler; every other command `x` is handled by `cmd_x`
     for name, command_parser in sub.choices.items():
-        command_parser.set_defaults(func=globals()[f"cmd_{name}"])
+        if command_parser.get_default("func") is None:
+            command_parser.set_defaults(func=globals()[f"cmd_{name}"])
 
     parser.description = (
         f"{HAPPY_PATH}\n\nmore:\n{format_command_sections(sub)}"

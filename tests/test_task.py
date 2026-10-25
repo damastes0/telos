@@ -8,17 +8,20 @@ from types import SimpleNamespace
 from unittest import mock
 
 from telos_loader import telos, InTempDir, git, make_src, make_task
+from telos.board import SRC_DIR, Task
+from telos.vcs import Repo
+from telos.cli.common import SPEC_DIR, Telos, build_plan
 
 
 def write_feature(self, name, *args, **kwargs):
     """Stand-in for run_skill("telos-compact", ...): writes a feature file."""
-    Path(telos.SPEC_DIR, "features", "f.md").write_text(f"# f\n\n- from {args[0]}\n")
+    Path(SPEC_DIR, "features", "f.md").write_text(f"# f\n\n- from {args[0]}\n")
 
 
 class TestTask(InTempDir):
     def setUp(self):
         super().setUp()
-        patcher = mock.patch.object(telos.Telos, "run_skill", write_feature)
+        patcher = mock.patch.object(Telos, "run_skill", write_feature)
         patcher.start()
         self.addCleanup(patcher.stop)
 
@@ -29,7 +32,7 @@ class TestTask(InTempDir):
         git("seed", "commit", "-q", "--allow-empty", "-m", "init")
         git("seed", "push", "-q", "origin", "HEAD:develop")
 
-        t = telos.Telos()
+        t = Telos()
         t.config["src"] = {"repo": os.path.abspath("origin.git"), "branch": "develop"}
         t.update()
         subprocess.run(["git", "clone", "-q", "-b", "develop", "origin.git", "src"], check=True)
@@ -37,7 +40,7 @@ class TestTask(InTempDir):
         make_task("todo", name)
         task = t.board.todo.task(name)
         # as in sync_src: the task clones src/, never the remote
-        task.src.clone(telos.SRC_DIR, t.config["src"]["branch"], name)
+        task.src.clone(SRC_DIR, t.config["src"]["branch"], name)
         work_dir = task.src.path
         assert git(work_dir, "branch", "--show-current").strip() == name
 
@@ -91,12 +94,12 @@ class TestTask(InTempDir):
 
     def test_send_back_creates_missing_todo_dir(self):
         make_task("done", "x")
-        telos.send_back_to_todo(telos.Task("board/done/x"), "why")
+        telos.send_back_to_todo(Task("board/done/x"), "why")
         assert "why" in Path("board/todo/x/reject.md").read_text()
 
     def test_src_task_done_without_changes(self):
         make_src()
-        t = telos.Telos()
+        t = Telos()
         t.config["src"] = {"repo": "", "branch": "develop"}
         t.update()
         name = "x"
@@ -122,23 +125,23 @@ class TestTask(InTempDir):
         assert staged.split() == ["feature.txt"], staged
 
     def test_settle_steps(self):
-        assert telos.settle_steps(telos.Telos()) == []  # no src repo yet
+        assert telos.settle_steps(Telos()) == []  # no src repo yet
         make_src()
-        assert telos.settle_steps(telos.Telos()) == []
+        assert telos.settle_steps(Telos()) == []
 
         Path("src/dirty.txt").write_text("x\n")
-        assert telos.settle_steps(telos.Telos()) == ["commit or discard the uncommitted changes in src/"]
+        assert telos.settle_steps(Telos()) == ["commit or discard the uncommitted changes in src/"]
         git("src", "checkout", "-q", "-b", "x")
         git("src", "add", ".")
         git("src", "commit", "-q", "-m", "x")
         git("src", "checkout", "-q", "develop")
         # unmerged branch without a task
-        assert telos.settle_steps(telos.Telos()) == [
+        assert telos.settle_steps(Telos()) == [
             "branch x: no task on the board, merge it or delete it in src/ (git branch -D x)"
         ]
 
         git("src", "merge", "-q", "x")
-        assert telos.settle_steps(telos.Telos()) == []
+        assert telos.settle_steps(Telos()) == []
 
     def test_settle_steps_allow_todo(self):
         make_src()
@@ -148,16 +151,16 @@ class TestTask(InTempDir):
         git("src", "commit", "-q", "-m", "x")
         git("src", "checkout", "-q", "develop")
         make_task("todo", "x")
-        assert "task is still active" in telos.settle_steps(telos.Telos())[0]
-        assert telos.settle_steps(telos.Telos(), allow_todo=True) == []
+        assert "task is still active" in telos.settle_steps(Telos())[0]
+        assert telos.settle_steps(Telos(), allow_todo=True) == []
 
         Path("board/inprogress").mkdir(exist_ok=True)
         shutil.move("board/todo/x", "board/inprogress/x")
-        assert "task is still active" in telos.settle_steps(telos.Telos(), allow_todo=True)[0]
+        assert "task is still active" in telos.settle_steps(Telos(), allow_todo=True)[0]
 
     def test_task_src_refresh(self):
         make_src()
-        task = telos.Repo("task")
+        task = Repo("task")
         task.clone("src", "develop", "x")
         Path("task/work.txt").write_text("wip\n")  # uncommitted work survives
 
@@ -182,21 +185,21 @@ class TestTask(InTempDir):
     def test_dir_without_git_is_not_a_clone(self):
         # e.g. only the agent sandbox's .claude/ left behind
         os.makedirs("task/.claude")
-        assert not telos.Repo("task").exists()
+        assert not Repo("task").exists()
 
 
 class TestTaskMetadata(InTempDir):
     def test_reads_metadata_files(self):
         path = make_task("todo", "x", type="bug", priority=2)
-        task = telos.Task(str(path))
+        task = Task(str(path))
         assert (task.type, task.priority) == ("bug", 2)
 
     def test_missing_or_unknown_metadata_is_none(self):
-        task = telos.Task(str(make_task("todo", "x")))
+        task = Task(str(make_task("todo", "x")))
         assert (task.type, task.priority) == (None, None)
-        task = telos.Task(str(make_task("todo", "y", type="nope", priority=9)))
+        task = Task(str(make_task("todo", "y", type="nope", priority=9)))
         assert (task.type, task.priority) == (None, None)
-        task = telos.Task(str(make_task("todo", "z", priority="high")))
+        task = Task(str(make_task("todo", "z", priority="high")))
         assert task.priority is None
 
     def test_plan_order_reads_metadata(self):
@@ -204,7 +207,7 @@ class TestTaskMetadata(InTempDir):
         make_task("todo", "high_docs", type="docs", priority=0)
         make_task("todo", "high_bug", type="bug", priority=0)
         make_task("todo", "bare")
-        plan = telos.build_plan(telos.Telos())
+        plan = build_plan(Telos())
         assert [task.name for _, task in plan] == [
             "high_bug", "high_docs", "low", "bare",
         ]
@@ -216,7 +219,7 @@ class TestPop(InTempDir):
         make_task("todo", "mid", dependencies=["base"])
         make_task("todo", "top", dependencies=["mid"])
         make_task("todo", "other")
-        t = telos.Telos()
+        t = Telos()
         assert telos.pop_task(t, t.board.todo.task("base")) == 0
         assert [task.name for task in t.board.todo.tasks()] == ["other"]
         assert [task.name for task in t.board.backlog.tasks()] == ["base", "mid", "top"]
@@ -225,7 +228,7 @@ class TestPop(InTempDir):
         make_task("todo", "base")
         make_task("todo", "mid", dependencies=["base"])
         make_task("review", "top", dependencies=["mid"])
-        t = telos.Telos()
+        t = Telos()
         self.assert_error(
             lambda: telos.pop_task(t, t.board.todo.task("base")),
             "cannot unready base: top (review) depend on it",
@@ -239,7 +242,7 @@ class TestPop(InTempDir):
             return SimpleNamespace(returncode=1)
 
         with mock.patch.object(telos, "merging_task", return_value=SimpleNamespace(project="src")):
-            with mock.patch.object(telos.Repo, "git", autospec=True, side_effect=failing_git):
+            with mock.patch.object(Repo, "git", autospec=True, side_effect=failing_git):
                 err = self.assert_error(
                     lambda: telos.cmd_accept(SimpleNamespace()),
                     "commit failed",
@@ -251,7 +254,7 @@ class TestPop(InTempDir):
 class TestCompact(InTempDir):
     def run_done(self, archive=None, skill=write_feature):
         make_task("done", "x")
-        t = telos.Telos()
+        t = Telos()
         t.config["archive"].update(archive or {})
         calls = []
 
@@ -259,7 +262,7 @@ class TestCompact(InTempDir):
             calls.append(args)
             return skill(self, *args, **kwargs)
 
-        with mock.patch.object(telos.Telos, "run_skill", run_skill):
+        with mock.patch.object(Telos, "run_skill", run_skill):
             with mock.patch.object(telos, "Telos", return_value=t):
                 with contextlib.redirect_stdout(io.StringIO()):
                     return telos.cmd_merge(SimpleNamespace(task="x")), calls
@@ -302,8 +305,8 @@ class TestCompact(InTempDir):
         make_task("done", "x")
         Path("board/done/x", telos.MERGED_MARKER).touch()
         make_src()
-        t = telos.Telos()
-        with mock.patch.object(telos.Telos, "run_skill", write_feature):
+        t = Telos()
+        with mock.patch.object(Telos, "run_skill", write_feature):
             with contextlib.redirect_stdout(io.StringIO()):
                 assert telos.cmd_merge(SimpleNamespace(task="x")) == 0
         assert Path(telos.BOARD_ARCHIVE_DIR, "x").is_dir()
@@ -312,12 +315,12 @@ class TestCompact(InTempDir):
 
 class TestDeferredCompact(InTempDir):
     def archive_deferred(self, *names, keep=True):
-        t = telos.Telos()
+        t = Telos()
         t.config["archive"].update({"compact_on_accept": False, "keep": keep})
         calls = []
         for name in names:
             make_task("done", name)
-            with mock.patch.object(telos.Telos, "run_skill", lambda *a, **k: calls.append(a)):
+            with mock.patch.object(Telos, "run_skill", lambda *a, **k: calls.append(a)):
                 with contextlib.redirect_stdout(io.StringIO()):
                     assert telos.archive_task(t, t.board.done.task(name))
         assert calls == []
@@ -330,7 +333,7 @@ class TestDeferredCompact(InTempDir):
             calls.append(args)
             return skill(self, *args, **kwargs)
 
-        with mock.patch.object(telos.Telos, "run_skill", run_skill):
+        with mock.patch.object(Telos, "run_skill", run_skill):
             with mock.patch.object(telos, "Telos", return_value=t):
                 with contextlib.redirect_stdout(io.StringIO()):
                     return telos.cmd_compact(SimpleNamespace()), calls
@@ -359,7 +362,7 @@ class TestDeferredCompact(InTempDir):
         assert code == 0 and not Path(telos.BOARD_ARCHIVE_DIR, "x").exists()
 
     def test_compact_nothing_pending(self):
-        code, calls = self.compact(telos.Telos())
+        code, calls = self.compact(Telos())
         assert code == 0 and calls == []
 
 
@@ -370,7 +373,7 @@ class TestRevisit(InTempDir):
         make_task("done", "top", dependencies=["mid"])
         make_task("todo", "other")
         Path("board/todo/mid/implementation.md").write_text("steps\n")
-        t = telos.Telos()
+        t = Telos()
         with mock.patch("builtins.input", return_value="y"), contextlib.redirect_stdout(io.StringIO()):
             assert telos.revisit_task(t, t.board.backlog.task("base"), t.board.backlog) == 0
         assert [task.name for task in t.board.propose.tasks()] == ["base", "mid", "top"]

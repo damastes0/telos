@@ -2,6 +2,7 @@ import contextlib
 import io
 
 from telos_loader import telos, InTempDir, make_task
+from telos.board import DESCRIPTION_FILE
 
 
 def tree_output():
@@ -81,9 +82,9 @@ class TestTree(InTempDir):
     def test_proposal_state_tags(self):
         make_task("propose", "raw")
         proposed = make_task("propose", "ready")
-        (proposed / telos.DESCRIPTION_FILE).write_text("# Ready\n")
+        (proposed / DESCRIPTION_FILE).write_text("# Ready\n")
         revisited = make_task("propose", "again")
-        (revisited / telos.DESCRIPTION_FILE).write_text("# Again\n")
+        (revisited / DESCRIPTION_FILE).write_text("# Again\n")
         (revisited / "implementation.md").write_text("# Plan\n")
         make_task("todo", "plain")
 
