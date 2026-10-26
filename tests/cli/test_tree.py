@@ -77,11 +77,10 @@ class TestTree(InTempDir):
         make_task("propose", "third")
 
         assert tree_output() == (
-            "done\n    first\n\ntodo\n    second\n\npropose\n    third (idea)\n"
+            "done\n    first\n\ntodo\n    second\n\npropose\n    third (proposed)\n"
         )
 
     def test_proposal_state_tags(self):
-        make_task("propose", "raw")
         proposed = make_task("propose", "ready")
         (proposed / DESCRIPTION_FILE).write_text("# Ready\n")
         revisited = make_task("propose", "again")
@@ -95,6 +94,5 @@ class TestTree(InTempDir):
             "\n"
             "propose\n"
             "    again (revisited)\n"
-            "    raw (idea)\n"
             "    ready (proposed)\n"
         )

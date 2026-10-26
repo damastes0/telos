@@ -33,8 +33,8 @@ telos idea [<text>]               # capture an idea; no arg: interactive, <text>
 telos idea ls                     # list raw ideas (board/ideas)
 telos idea show [<slug>]          # print an idea; no slug: pick from a menu
 telos idea suggest                # let the agent propose its own telos_* ideas
-telos propose                     # pick an idea from a menu and sharpen it into board/propose
-telos propose <slug>              # propose an existing idea
+telos propose                     # menu: work on an idea (board/ideas) or update a proposed task, 0 (default) creates a new task
+telos propose <slug>              # propose an idea (moved to board/propose once it has a description.md) or revisit a proposal
 telos propose <text...>           # text: propose a new idea from that description (one word is accepted too)
 telos plan [<slug>|<text...>]     # plan a proposed task into board/backlog; two or more words: propose it first; one word that names no task fails; no arg: pick from a menu
 telos ready [<slug>|<text...>]    # write implementation steps into board/todo; two or more words: propose and plan it first; one word that names no task fails; no arg: pick from a menu, "All" (offered only with two or more backlog tasks) promotes every backlog task one by one
