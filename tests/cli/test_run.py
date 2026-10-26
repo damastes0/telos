@@ -9,7 +9,7 @@ from unittest import mock
 
 from telos_loader import InTempDir, git, make_src, make_task
 from telos.cli import run
-from telos.cli.common import Telos
+from telos.telos import Telos
 from telos.vcs import Repo
 
 NAME = "x"

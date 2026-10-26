@@ -1,4 +1,5 @@
-from .common import Telos, add_agents, detect_agents
+from ..telos import Telos
+from .common import add_agents, detect_agents
 
 
 def cmd_update(args):

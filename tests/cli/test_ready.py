@@ -6,7 +6,7 @@ from unittest import mock
 
 from telos_loader import InTempDir, make_task_dir
 from telos.cli import ready
-from telos.cli.common import Telos
+from telos.telos import Telos
 
 
 class TestAdd(InTempDir):

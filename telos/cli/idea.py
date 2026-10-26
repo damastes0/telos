@@ -1,6 +1,8 @@
 from ..board import IDEA_FILE
 from ..error import fail
-from .common import Telos, choose_task, get_task, no_selection
+from ..telos import Telos
+from .menu import choose_task
+from .common import get_task, no_selection
 
 
 def cmd_idea(args):

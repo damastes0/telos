@@ -5,7 +5,7 @@ from types import SimpleNamespace
 
 from telos_loader import InTempDir, make_task
 from telos.cli import unready
-from telos.cli.common import Telos
+from telos.telos import Telos
 
 
 class TestPop(InTempDir):

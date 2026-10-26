@@ -1,7 +1,8 @@
 import textwrap
 from pathlib import Path
 from ..board import Board, Task
-from .common import Telos, active_boards
+from ..telos import Telos
+from .common import active_boards
 
 
 def unblock_hint(blocked_md: str) -> str:

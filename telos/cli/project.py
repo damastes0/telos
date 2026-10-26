@@ -1,7 +1,8 @@
 import os
 import shutil
 from ..error import fail
-from .common import SPEC_DIR, Telos, ask_yes
+from ..telos import SPEC_DIR, Telos
+from .menu import ask_yes
 
 
 def cmd_project(args):

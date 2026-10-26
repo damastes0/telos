@@ -8,8 +8,10 @@ from types import SimpleNamespace
 from unittest import mock
 
 from telos_loader import load_yaml, telos, InTempDir
-from telos.cli import common, init, plan, ready
+from telos.cli import init, plan, ready
 from telos.cli import next as next_cmd
+from telos.config import CONFIG_PATH
+from telos.telos import Telos
 
 
 class TestCli(InTempDir):
@@ -61,7 +63,7 @@ class TestCli(InTempDir):
         )
 
     def test_empty_config_is_a_project(self):
-        Path(common.CONFIG_PATH).touch()
+        Path(CONFIG_PATH).touch()
         assert self.run_main("next") == 0
 
     def test_init_runs_without_config(self):
@@ -69,7 +71,7 @@ class TestCli(InTempDir):
 
     def run_main_raising(self, error):
         """Run `telos next` with cmd_next raising `error`; return (exit code, stderr)."""
-        Path(common.CONFIG_PATH).touch()
+        Path(CONFIG_PATH).touch()
         buf = io.StringIO()
         with mock.patch.object(sys, "argv", ["telos", "next"]), \
                 mock.patch.object(next_cmd, "cmd_next", side_effect=error), \
@@ -93,7 +95,7 @@ class TestCli(InTempDir):
 
     def test_unexpected_exception_message(self):
         buf = io.StringIO()
-        Path(common.CONFIG_PATH).touch()
+        Path(CONFIG_PATH).touch()
         with mock.patch.object(sys, "argv", ["telos", "next"]), \
                 mock.patch.object(next_cmd, "cmd_next", side_effect=ValueError("bad")), \
                 contextlib.redirect_stderr(buf), self.assertRaises(SystemExit) as raised:
@@ -103,7 +105,7 @@ class TestCli(InTempDir):
         assert "fix: rerun with TELOS_DEBUG=1 and report the traceback" in buf.getvalue()
 
     def test_unexpected_exception_reraises_with_telos_debug(self):
-        Path(common.CONFIG_PATH).touch()
+        Path(CONFIG_PATH).touch()
         with mock.patch.object(sys, "argv", ["telos", "next"]), \
                 mock.patch.object(next_cmd, "cmd_next", side_effect=ValueError("bad")), \
                 mock.patch.dict(os.environ, {"TELOS_DEBUG": "1"}), \
@@ -141,9 +143,9 @@ class TestInit(InTempDir):
         both = ["claude", "copilot"]
         with mock.patch.object(init, "detect_agents", return_value=both), \
                 mock.patch("builtins.input", side_effect=["", "copilot"]), \
-                mock.patch.object(common.Telos, "run_skill"):
+                mock.patch.object(Telos, "run_skill"):
             init.cmd_init(args)
-        config = common.Telos().config
+        config = Telos().config
         assert config["agent"]["default"] == "copilot"
         assert not config["skills"]
         saved = load_yaml(Path(".telos.yaml").read_text())["agent"]

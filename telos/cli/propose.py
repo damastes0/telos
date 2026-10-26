@@ -1,4 +1,5 @@
-from .common import Telos, proposal_menu, select_menu
+from ..telos import Telos
+from .menu import proposal_menu, select_menu
 
 
 def cmd_propose(args):

@@ -1,6 +1,7 @@
 import os
 from ..error import fail
-from .common import SPEC_DIR, Telos, select_menu
+from ..telos import SPEC_DIR, Telos
+from .menu import select_menu
 
 
 def read_experts() -> dict[str, str]:

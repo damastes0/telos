@@ -9,7 +9,8 @@ from telos_loader import InTempDir, git, make_src, make_task
 from telos.board import BOARD_ARCHIVE_DIR, SRC_DIR, Task
 from telos.vcs import Repo
 from telos.cli import accept, common, merge, reject
-from telos.cli.common import SPEC_DIR, Telos, build_plan
+from telos.board import build_plan
+from telos.telos import SPEC_DIR, Telos
 
 
 def write_feature(self, name, *args, **kwargs):

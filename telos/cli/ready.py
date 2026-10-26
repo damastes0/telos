@@ -1,13 +1,11 @@
 from ..error import fail, report
+from ..telos import Telos
+from .menu import menu_label, menu_order, select_menu
 from .common import (
-    Telos,
     chain_to_plan,
     check_target,
     get_task,
-    menu_label,
-    menu_order,
     run_skill_for_new_tasks,
-    select_menu,
     settle_steps,
 )
 

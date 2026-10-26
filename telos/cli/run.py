@@ -3,16 +3,14 @@ import os
 import subprocess
 from collections import Counter
 from pathlib import Path
-from ..board import BOARD_DIR, Board, Task, all_boards
+from ..board import BOARD_DIR, Board, Task, all_boards, build_plan, dependency_met
 from ..error import fail, report
+from ..telos import Telos
+from .menu import say
 from .common import (
-    Telos,
     active_boards,
-    build_plan,
     check_target,
-    dependency_met,
     find_task,
-    say,
     send_back_to_todo,
     start_branch,
     sync_src,

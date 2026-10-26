@@ -6,7 +6,7 @@ from fakes import FakeAgent, FakeBoard, FakeVcs
 from telos_loader import InTempDir, load_yaml, make_src
 from telos.agents import AGENTS
 from telos.cli import run
-from telos.cli.common import Telos
+from telos.telos import Telos
 from telos.config import CONFIG_PATH
 
 

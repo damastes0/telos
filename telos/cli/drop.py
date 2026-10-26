@@ -1,14 +1,7 @@
 from ..board import BOARD_DROPPED_DIR, Board, Task, all_boards
-from .common import (
-    Telos,
-    ask_yes,
-    choose_task,
-    find_task,
-    move_tasks,
-    no_selection,
-    no_such_task,
-    plan_move,
-)
+from ..telos import Telos
+from .menu import ask_yes, choose_task
+from .common import find_task, move_tasks, no_selection, no_such_task, plan_move
 
 
 def drop_task(telos: "Telos", task: Task, board: Board) -> int:

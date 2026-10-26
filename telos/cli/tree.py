@@ -1,4 +1,6 @@
-from .common import Telos, dependencies_tree, print_dependency_tree
+from ..telos import Telos
+from ..board import dependencies_tree
+from .common import print_dependency_tree
 
 
 def cmd_tree(args):

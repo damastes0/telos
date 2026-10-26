@@ -8,7 +8,9 @@ from unittest import mock
 from telos_loader import InTempDir, make_src, make_task
 from telos.board import BOARD_ARCHIVE_DIR, PROJECT_FILE
 from telos.cli import common, compact
-from telos.cli.common import COMPACT_PENDING_MARKER, Telos
+from telos.board import Task
+from telos.cli.common import COMPACT_PENDING_MARKER
+from telos.telos import Telos
 from cli.test_merge import write_feature
 from cli.test_project import make_remote, run
 
@@ -119,6 +121,6 @@ class TestCompactFeaturesDir(InTempDir):
             seen["dirs"] = allowed_dirs
             Path(allowed_dirs[0], "x.md").write_text("# x\n")
 
-        with mock.patch.object(common.Telos, "run_skill", fake_skill):
-            self.assertTrue(common.compact_task(common.Telos(), common.Task(str(path))))
+        with mock.patch.object(Telos, "run_skill", fake_skill):
+            self.assertTrue(common.compact_task(Telos(), Task(str(path))))
         self.assertEqual(seen["dirs"], ["spec/lib/features"])

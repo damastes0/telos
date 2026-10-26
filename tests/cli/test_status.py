@@ -3,6 +3,7 @@ from unittest import mock
 
 from telos_loader import InTempDir, make_src
 from telos.cli import common
+from telos.telos import Telos
 from cli.test_project import make_remote, run
 
 
@@ -35,7 +36,7 @@ class TestStatus(InTempDir):
         merging = mock.Mock()
         merging.name = "some_task"
         with mock.patch.object(common, "merging_task", return_value=merging):
-            steps = common.settle_steps(common.Telos(), "lib")
+            steps = common.settle_steps(Telos(), "lib")
         self.assertEqual(len(steps), 1)
         self.assertIn("uncommitted changes", steps[0])
         self.assertNotIn("being merged", steps[0])

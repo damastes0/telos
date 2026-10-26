@@ -2,7 +2,9 @@ import os
 from ..board import BLOCKED_FILE, BOARD_DIR
 from ..error import fail
 from .blocked import blocked_tasks
-from .common import Telos, active_boards, choose_task, find_task, start_branch, sync_src
+from ..telos import Telos
+from .menu import choose_task
+from .common import active_boards, find_task, start_branch, sync_src
 
 
 def cmd_unblock(args):

@@ -1,6 +1,7 @@
 from pathlib import Path
 from ..error import fail
-from .common import MERGED_MARKER, Telos, archive_task, merging_task
+from ..telos import Telos
+from .common import MERGED_MARKER, archive_task, merging_task
 
 
 def cmd_accept(args):

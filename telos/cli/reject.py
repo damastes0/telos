@@ -4,7 +4,9 @@ import subprocess
 import tempfile
 from pathlib import Path
 from ..error import fail
-from .common import Telos, dependents, merging_task, send_back_to_todo
+from ..telos import Telos
+from ..board import dependents
+from .common import merging_task, send_back_to_todo
 
 
 def editor_text() -> str:

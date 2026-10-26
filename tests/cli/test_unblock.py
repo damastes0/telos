@@ -6,7 +6,7 @@ from unittest import mock
 
 from telos_loader import InTempDir, make_src
 from telos.cli import unblock
-from telos.cli.common import Telos
+from telos.telos import Telos
 
 BLOCKED = """# Blocked: tests fail
 

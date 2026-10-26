@@ -1,6 +1,7 @@
 import os
 from ..board import BOARD_ARCHIVE_DIR, Board
-from .common import COMPACT_PENDING_MARKER, Telos, active_boards, settle_steps
+from ..telos import Telos
+from .common import COMPACT_PENDING_MARKER, active_boards, settle_steps
 
 
 def cmd_status(args):

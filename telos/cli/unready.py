@@ -1,14 +1,8 @@
-from ..board import Task
+from ..board import Task, dependents
 from ..error import fail
-from .common import (
-    Telos,
-    active_boards,
-    check_not_in,
-    choose_task,
-    dependents,
-    get_task,
-    no_selection,
-)
+from ..telos import Telos
+from .menu import choose_task
+from .common import active_boards, check_not_in, get_task, no_selection
 
 
 def pop_task(telos: "Telos", task: Task) -> int:

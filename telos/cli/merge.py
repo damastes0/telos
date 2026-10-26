@@ -1,11 +1,11 @@
 import os
 from ..error import fail
+from ..telos import Telos
+from .menu import choose_task
 from .common import (
     MERGED_MARKER,
-    Telos,
     archive_task,
     check_target,
-    choose_task,
     get_task,
     send_back_to_todo,
 )
