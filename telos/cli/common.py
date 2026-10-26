@@ -40,12 +40,6 @@ def next_hint(cmd, arg):
     return f"next: {hint_command(cmd, arg)}"
 
 
-
-
-
-
-
-
 def no_such_task(slug: str) -> NoReturn:
     fail(f"task {slug} does not exist", "list the tasks with telos tree")
 
@@ -66,10 +60,6 @@ def find_task(boards: list[Board], slug: str) -> tuple[Board, Task] | None:
         if task := board.task(slug):
             return board, task
     return None
-
-
-
-
 
 
 def print_dependency_tree(
@@ -179,10 +169,6 @@ def chain_to_plan(telos: "Telos", description: str) -> list[str]:
             return planned
         planned.extend(new)
     return planned
-
-
-
-
 
 
 def check_not_in(verb: str, task: Task, names: list[str], target: str) -> None:

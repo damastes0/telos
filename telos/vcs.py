@@ -115,7 +115,3 @@ class Vcs:
     def remove(self) -> None:
         if os.path.isdir(self.path):
             shutil.rmtree(self.path)
-
-
-# the name the CLI and the tests have always used
-Repo = Vcs

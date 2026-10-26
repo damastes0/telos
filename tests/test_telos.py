@@ -137,9 +137,9 @@ class TestRunSkillModel(InTempDir):
 
     def test_partial_config_falls_back_to_defaults(self):
         Path(CONFIG_PATH).write_text("sandbox:\n  allow: [~/venv]\n")
-        config = Telos().config
-        assert config["sandbox"]["allow"] == ["~/venv"]
-        assert config["src"]["branch"] == "develop"
+        telos = Telos()
+        assert telos.config["sandbox"]["allow"] == ["~/venv"]
+        assert telos.projects["src"]["branch"] == "develop"
         assert self.model_for("telos-init") is None
 
 

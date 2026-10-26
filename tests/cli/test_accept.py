@@ -3,7 +3,7 @@ from unittest import mock
 
 from telos_loader import InTempDir
 from telos.cli import accept
-from telos.vcs import Repo
+from telos.vcs import Vcs
 
 
 class TestAccept(InTempDir):
@@ -13,7 +13,7 @@ class TestAccept(InTempDir):
             return SimpleNamespace(returncode=1)
 
         with mock.patch.object(accept, "merging_task", return_value=SimpleNamespace(project="src")):
-            with mock.patch.object(Repo, "git", autospec=True, side_effect=failing_git):
+            with mock.patch.object(Vcs, "git", autospec=True, side_effect=failing_git):
                 err = self.assert_error(
                     lambda: accept.cmd_accept(SimpleNamespace()),
                     "commit failed",

@@ -7,7 +7,7 @@ from ruamel.yaml import YAML
 from ruamel.yaml.comments import CommentedMap
 
 from .board import all_boards
-from .vcs import Repo
+from .vcs import Vcs
 
 CONFIG_PATH = ".telos.yaml"
 PROJECT_DEFAULT = {"repo": "", "branch": "develop", "mode": "rw"}
@@ -83,11 +83,9 @@ class Config:
             skills={n: fields_of(SkillSettings, v) for n, v in mappings("skills").items()},
             sandbox_allow=list(config.get("sandbox", {}).get("allow") or []),
             env=dict(config.get("env") or {}),
-            archive=fields_of(
-                ArchiveSettings, {**CONFIG_DEFAULT["archive"], **(config.get("archive") or {})}
-            ),
+            archive=fields_of(ArchiveSettings, config.get("archive")),
             projects={
-                n: fields_of(Project, {**PROJECT_DEFAULT, **v})
+                n: fields_of(Project, v)
                 for n, v in mappings("project").items()
             },
         )
@@ -125,7 +123,7 @@ class Projects(dict):
         clone = ["git", "clone", *(["-b", branch] if branch else []), url, name]
         subprocess.run(clone, check=True)
         if branch is None:
-            branch = Repo(name).git("rev-parse", "--abbrev-ref", "HEAD").stdout.strip()
+            branch = Vcs(name).git("rev-parse", "--abbrev-ref", "HEAD").stdout.strip()
         self[name] = {"repo": url, "branch": branch, "mode": "ro" if ro else "rw"}
 
     def has_extra_rw(self) -> bool:

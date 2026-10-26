@@ -19,7 +19,7 @@ from .config import (
     sync_mapping,
 )
 from .error import fail
-from .vcs import Repo
+from .vcs import Vcs
 from copy import deepcopy
 from pathlib import Path
 from ruamel.yaml.comments import CommentedMap
@@ -56,7 +56,7 @@ SKILLS_DIR = os.path.join(".claude", "skills")
 
 
 class Telos:
-    def __init__(self, agents: dict | None = None, vcs=Repo):
+    def __init__(self, agents: dict | None = None, vcs=Vcs):
         """`agents` (name -> Agent) and `vcs` (path -> Vcs) are the seams tests
         replace with fakes."""
         self.agents = AGENTS if agents is None else agents
@@ -107,14 +107,12 @@ class Telos:
                     f"project {name}: mode {project['mode']!r} is not valid",
                     f"set project.{name}.mode to rw or ro in {CONFIG_PATH}",
                 )
-        # existing callers read the src project through config["src"]
-        self.config["src"] = self.projects["src"]
         self.board = SimpleNamespace(
             **{name: Board(name, path) for name, path in STAGES.items()}
         )
         self.src = self.repo("src")
 
-    def repo(self, name: str) -> "Repo":
+    def repo(self, name: str) -> "Vcs":
         """The checkout of project `name`: `src/` or `<name>/`."""
         return self.vcs(name)
 
@@ -143,7 +141,7 @@ class Telos:
         return configured or agent_model
 
     def save(self):
-        config = {key: value for key, value in self.config.items() if key != "src"}
+        config = dict(self.config)
         # agent stanzas with no fields would only add noise to the YAML
         config["agent"] = {
             key: value for key, value in config["agent"].items() if value != {}

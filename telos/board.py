@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from .error import fail
-from .vcs import Repo
+from .vcs import Vcs
 
 if TYPE_CHECKING:
     from .telos import Telos
@@ -144,8 +144,8 @@ class Task:
         del self.dependencies
 
     @cached_property
-    def src(self) -> "Repo":
-        return Repo(os.path.join(self.path, SRC_DIR))
+    def src(self) -> "Vcs":
+        return Vcs(os.path.join(self.path, SRC_DIR))
 
     def src_land(self) -> None:
         """Commit the task's src/ work and push it as the task branch - also
