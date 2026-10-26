@@ -253,8 +253,7 @@ def block_on_command_error(
     kind = "git" if str(error.cmd[0]) == "git" else "command"
     raw = f"{error.stderr or ''}{error.stdout or ''}".strip()
     output = "\n".join(f"  {line}" for line in raw.splitlines())
-    blocked_md = os.path.join(task_dir, "blocked.md")
-    Path(blocked_md).write_text(
+    Path(task.blocked_md).write_text(
         f"# Blocked: {kind} failed\n"
         "\n"
         f"- **Stage:** {board.name}\n"
@@ -266,7 +265,7 @@ def block_on_command_error(
         f"  a dirty or broken clone in {task_dir}/src), then run\n"
         f"  `telos run -f` or `telos unblock {task.name}`.\n"
     )
-    say("stop", f"stopping {task.name}: {kind} failed, see {blocked_md}")
+    say("stop", f"stopping {task.name}: {kind} failed, see {task.blocked_md}")
 
 
 def cmd_run(args):

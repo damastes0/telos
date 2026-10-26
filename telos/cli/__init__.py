@@ -1,4 +1,5 @@
 import argparse
+import importlib
 import importlib.metadata
 import os
 import subprocess
@@ -6,9 +7,6 @@ import sys
 from pathlib import Path
 from ..config import CONFIG_PATH
 from ..error import fail
-from . import accept, blocked, compact, drop, experts, idea, init, merge, next, plan
-from . import project, propose, ready, reject, revisit, rules, run, status, tree
-from . import unblock, unready, update
 
 
 HAPPY_PATH = "init → idea → propose → plan → ready → run → merge / accept"
@@ -25,10 +23,6 @@ COMMAND_SECTIONS = {
 
 def format_command_sections(sub):
     helps = {action.dest: action.help for action in sub._choices_actions}
-    missing = helps.keys() - {
-        name for names in COMMAND_SECTIONS.values() for name in names
-    }
-    assert not missing, f"commands missing from COMMAND_SECTIONS: {missing}"
 
     lines = []
     for section, names in COMMAND_SECTIONS.items():
@@ -59,30 +53,9 @@ def build_parser():
         dest="command", required=True, help=argparse.SUPPRESS, prog="telos"
     )
 
-    init.add_parser(sub)
-    update.add_parser(sub)
-    rules.add_parser(sub)
-    experts.add_parser(sub)
-    idea.add_parser(sub)
-
-    propose.add_parser(sub)
-    plan.add_parser(sub)
-    ready.add_parser(sub)
-    unready.add_parser(sub)
-    drop.add_parser(sub)
-    revisit.add_parser(sub)
-    tree.add_parser(sub)
-    next.add_parser(sub)
-    status.add_parser(sub)
-    project.add_parser(sub)
-
-    run.add_parser(sub)
-    blocked.add_parser(sub)
-    unblock.add_parser(sub)
-    merge.add_parser(sub)
-    accept.add_parser(sub)
-    compact.add_parser(sub)
-    reject.add_parser(sub)
+    for names in COMMAND_SECTIONS.values():
+        for name in names:
+            importlib.import_module(f".{name}", __package__).add_parser(sub)
 
     parser.description = (
         f"{HAPPY_PATH}\n\nmore:\n{format_command_sections(sub)}"

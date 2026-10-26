@@ -25,6 +25,9 @@ SKILL_COMMANDS = {"propose", "plan", "ready", "run", "unblock"}
 # an archived task whose requirements `telos compact` has yet to fold in
 COMPACT_PENDING_MARKER = "compact_pending"
 
+# written by `telos accept` once the branch is merged: `telos merge` then only archives
+MERGED_MARKER = "merged"
+
 
 def hint_command(cmd, arg):
     hint = f"telos {cmd} {arg}"
@@ -305,10 +308,6 @@ def settle_steps(
     return steps
 
 
-# written by `telos accept` once the branch is merged: `telos merge` then only archives
-MERGED_MARKER = "merged"
-
-
 def start_branch(telos: "Telos", task: Task) -> str | None:
     """The src branch a todo task starts from, or None while it must wait.
     Every dependency has to be done, and at most one of them may have left
@@ -372,17 +371,17 @@ def archive_task(telos: "Telos", task: Task) -> bool:
     """Compact, then archive (or delete) a finished task. False when the
     compaction failed: the task stays in done."""
     archive = telos.settings.archive
-    compact = archive.compact
-    defer = compact and not archive.compact_on_accept
-    if compact and not defer and not compact_task(telos, task):
+    compact_now = archive.compact and archive.compact_on_accept
+    compact_later = archive.compact and not archive.compact_on_accept
+    if compact_now and not compact_task(telos, task):
         return False
 
     task.src.remove()
-    if defer or archive.keep:
+    if compact_later or archive.keep:
         Board("archive", BOARD_ARCHIVE_DIR).move(task)
-        if defer:
+        if compact_later:
             Path(BOARD_ARCHIVE_DIR, task.name, COMPACT_PENDING_MARKER).touch()
-        hint = " (compaction pending: run telos compact)" if defer else ""
+        hint = " (compaction pending: run telos compact)" if compact_later else ""
         print(f"archived {task.name} to {BOARD_ARCHIVE_DIR}{hint}")
     else:
         shutil.rmtree(task.path)
