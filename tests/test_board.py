@@ -88,6 +88,10 @@ class TestBuildPlan(InTempDir):
         plan = build_plan(Telos())
         assert [task.name for _, task in plan] == ["example"]
 
+    def test_blank_dependency_lines_are_ignored(self):
+        Path("board/todo/example/dependencies.md").write_text("dep_a\n  \ndep_b\n\t\n")
+        assert Task("board/todo/example").dependencies == ["dep_a", "dep_b"]
+
     def test_dependencies_met(self):
         task = Telos().board.todo.task("example")
         assert dependencies_met(Telos(), task)
