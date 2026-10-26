@@ -33,9 +33,9 @@ telos idea show [<slug>]          # print an idea; no slug: pick from a menu
 telos idea suggest                # let the agent propose its own telos_* ideas
 telos propose                     # pick an idea from a menu and sharpen it into board/propose
 telos propose <slug>              # propose an existing idea
-telos propose <text...>           # two or more words: propose a new idea from that description
-telos plan [<slug>|<text...>]     # plan a proposed task into board/backlog; text: propose it first; no arg: pick from a menu
-telos ready [<slug>|<text...>]    # write implementation steps into board/todo; text: propose and plan it first; no arg: pick from a menu, "All" (offered only with two or more backlog tasks) promotes every backlog task one by one
+telos propose <text...>           # text: propose a new idea from that description (one word is accepted too)
+telos plan [<slug>|<text...>]     # plan a proposed task into board/backlog; two or more words: propose it first; one word that names no task fails; no arg: pick from a menu
+telos ready [<slug>|<text...>]    # write implementation steps into board/todo; two or more words: propose and plan it first; one word that names no task fails; no arg: pick from a menu, "All" (offered only with two or more backlog tasks) promotes every backlog task one by one
 telos unready [<slug>]            # move a todo task and the todo tasks depending on it back to board/backlog; refused while a dependent is in inprogress/review
 telos drop [<slug>]               # move a task and every task depending on it to board/dropped, after a y/N prompt
 telos revisit [<slug>]            # move a task and the tasks depending on it back to board/propose, deleting their src clones and branches (y/N first); subtasks of one proposal merge back into it
