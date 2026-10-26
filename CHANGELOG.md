@@ -3,18 +3,24 @@
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) and the project
 follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [0.5.0]
+## [Unversioned]
 
 ### Added
 - `board/ideas/` is its own stage before `propose`: `telos idea` writes there, and `telos update`
   moves idea-only directories out of `board/propose/` (refusing on a name clash).
-- Native Windows is refused with a clear message; Linux, macOS and Windows through WSL are
-  the supported platforms.
 
 ### Changed
 - `telos propose` finds ideas in `board/ideas/` and proposals in `board/propose/`; the bare menu has
   "work on idea" and "update proposed tasks" sections with "create new task" as default `0`. An
   idea moves to `board/propose/` only once the skill wrote its `description.md`.
+
+## [0.5.0]
+
+### Added
+- Native Windows is refused with a clear message; Linux, macOS and Windows through WSL are
+  the supported platforms.
+
+### Changed
 - Every error is an `error:` line, an optional `why:` line and a `fix:` line on stderr, exit 1.
   Scripts that read errors from stdout now see them on stderr.
 - A failed git command exits 1 instead of git's exit code.
