@@ -18,6 +18,8 @@ pip install telos-board
 
 From a checkout, run `pip install .`. Check the install with `telos --version`.
 
+Upgrading? See [CHANGELOG.md](CHANGELOG.md) for what changed.
+
 ## Use
 
 ```bash
