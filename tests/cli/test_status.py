@@ -40,3 +40,14 @@ class TestStatus(InTempDir):
         self.assertEqual(len(steps), 1)
         self.assertIn("uncommitted changes", steps[0])
         self.assertNotIn("being merged", steps[0])
+
+    def test_merge_in_another_project_is_reported_only_there(self):
+        make_src()
+        run("project", "add", make_remote("lib"))
+        merging = mock.Mock(project="lib")
+        merging.name = "some_task"
+        with mock.patch.object(common, "merging_task", return_value=merging):
+            lib_steps = common.settle_steps(Telos(), "lib")
+            src_steps = common.settle_steps(Telos(), "src")
+        self.assertIn("some_task is being merged in", lib_steps[0])
+        self.assertEqual(src_steps, [])
