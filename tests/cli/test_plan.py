@@ -77,7 +77,7 @@ class TestPlan(InTempDir):
         assert Path("board/propose/x/description.md").exists()
 
     def test_raw_idea_is_refused(self):
-        idea = Path("board/propose/caching")
+        idea = Path("board/ideas/caching")
         idea.mkdir(parents=True)
         (idea / "idea.md").write_text("cache things")
         with self.assertRaises(SystemExit) as exit_info:
@@ -116,8 +116,8 @@ class TestPlan(InTempDir):
             )
 
     def test_plan_refuses_a_raw_idea(self):
-        make_task("propose", "raw")
-        Path("board/propose/raw/idea.md").write_text("an idea\n")
+        make_task("ideas", "raw")
+        Path("board/ideas/raw/idea.md").write_text("an idea\n")
         self.assert_error(
             lambda: plan.cmd_plan(SimpleNamespace(slug=["raw"])),
             "raw is a raw idea",

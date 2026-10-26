@@ -9,12 +9,12 @@ from telos.telos import Telos
 
 
 class TestIdeaLs(InTempDir):
-    def test_ls_lists_only_raw_ideas(self):
+    def test_ls_lists_only_the_ideas_board(self):
         Telos().update()
-        for name, files in {"raw": ["idea.md"], "sharp": ["idea.md", "description.md"]}.items():
-            Path("board/propose", name).mkdir()
-            for file in files:
-                Path("board/propose", name, file).write_text("x")
+        Path("board/ideas/raw").mkdir()
+        Path("board/ideas/raw/idea.md").write_text("x")
+        Path("board/propose/sharp").mkdir()
+        Path("board/propose/sharp/description.md").write_text("x")
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
             idea.cmd_idea(SimpleNamespace(description=["ls"]))
@@ -35,7 +35,7 @@ class TestIdeaErrors(InTempDir):
         )
 
     def test_idea_show_without_idea_file(self):
-        make_task("propose", "P")
+        make_task("ideas", "P")
         self.assert_error(
             lambda: idea.cmd_idea(SimpleNamespace(description=["show", "P"])),
             "P has no idea.md",

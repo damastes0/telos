@@ -15,7 +15,7 @@ BOARD_DIR = "board"
 BOARD_ARCHIVE_DIR = os.path.join(BOARD_DIR, "archive")
 # not a stage: `telos drop` parks tasks here and nothing else reads it
 BOARD_DROPPED_DIR = os.path.join(BOARD_DIR, "dropped")
-STAGE_NAMES = ("propose", "backlog", "todo", "inprogress", "review", "done")
+STAGE_NAMES = ("ideas", "propose", "backlog", "todo", "inprogress", "review", "done")
 STAGES = {name: os.path.join(BOARD_DIR, name) for name in STAGE_NAMES}
 
 SRC_DIR = "src"
@@ -189,15 +189,12 @@ class Board:
         task = Task(os.path.join(self.path, slug))
         return task if task.exists() else None
 
-    def ideas(self) -> list[Task]:
-        return [task for task in self.tasks() if task.is_idea]
-
     def proposals(self) -> list[Task]:
         return [task for task in self.tasks() if task.is_proposal]
 
 
 def all_boards(telos: "Telos") -> list[Board]:
-    """Every stage board, propose to done (not archive or dropped)."""
+    """Every stage board, ideas to done (not archive or dropped)."""
     return list(vars(telos.board).values())
 
 

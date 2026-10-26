@@ -6,6 +6,8 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [0.5.0]
 
 ### Added
+- `board/ideas/` is its own stage before `propose`: `telos idea` writes there, and `telos update`
+  moves idea-only directories out of `board/propose/` (refusing on a name clash).
 - Native Windows is refused with a clear message; Linux, macOS and Windows through WSL are
   the supported platforms.
 

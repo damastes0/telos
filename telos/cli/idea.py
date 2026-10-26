@@ -7,14 +7,13 @@ from .common import get_task, no_selection
 
 def cmd_idea(args):
     telos = Telos()
-    propose = telos.board.propose
+    ideas = telos.board.ideas
     words = args.description or []
     cmd, rest = (words[0], words[1:]) if words else (None, [])
 
     if cmd == "ls":
-        for task in propose.tasks():
-            if task.is_idea:
-                print(task.name)
+        for task in ideas.tasks():
+            print(task.name)
         return 0
 
     if cmd == "show":
@@ -23,10 +22,10 @@ def cmd_idea(args):
         slug = (
             rest[0]
             if rest
-            else choose_task(propose, tasks=propose.ideas())
+            else choose_task(ideas)
             or no_selection("telos idea show <slug>")
         )
-        task = get_task(propose, slug)
+        task = get_task(ideas, slug)
         if not (idea := task._read(IDEA_FILE)):
             fail(
                 f"{task.name} has no {IDEA_FILE}",
@@ -41,7 +40,7 @@ def cmd_idea(args):
     return telos.run_skill(
         "telos-idea",
         " ".join(words),
-        allowed_dirs=[propose.path],
+        allowed_dirs=[ideas.path],
         interactive=False,
     )
 

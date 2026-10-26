@@ -144,3 +144,26 @@ class TestUpdateAgents(InTempDir):
             Path(".telos.yaml").write_text(dump_yaml(config))
             update.cmd_update(SimpleNamespace())
         assert Telos().config["agent"]["default"] == "copilot"
+
+
+class TestMigrateIdeas(InTempDir):
+    def test_update_moves_idea_only_dirs_to_ideas(self):
+        for name, files in {"raw": ["idea.md"], "sharp": ["idea.md", "description.md"]}.items():
+            Path("board/propose", name).mkdir(parents=True)
+            for file in files:
+                Path("board/propose", name, file).write_text("x")
+        Telos().update()
+        assert Path("board/ideas/raw/idea.md").exists()
+        assert not Path("board/propose/raw").exists()
+        assert Path("board/propose/sharp/idea.md").exists()
+
+    def test_update_refuses_on_a_name_clash_and_moves_nothing(self):
+        for board in ("ideas", "propose"):
+            Path("board", board, "raw").mkdir(parents=True)
+            Path("board", board, "raw", "idea.md").write_text("x")
+        Path("board/propose/other").mkdir()
+        Path("board/propose/other/idea.md").write_text("x")
+        self.assert_error(
+            lambda: Telos().update(), "cannot move idea raw", "telos update"
+        )
+        assert Path("board/propose/other/idea.md").exists()
