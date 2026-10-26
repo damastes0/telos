@@ -12,7 +12,7 @@ from telos_loader import dump_yaml, telos, InTempDir, git, make_src, make_task
 from telos.board import PROJECT_FILE, Task
 from telos.cli import accept, common, merge, plan, ready
 from telos.cli import run as run_cmd
-from telos.cli.common import Telos
+from telos.telos import Telos
 
 
 def make_remote(name, tag=None):
@@ -44,21 +44,21 @@ class TestProjectCommand(InTempDir):
         remote = make_remote("lib.git")
         self.assertEqual(run("project", "add", remote)[0], 0)
         self.assertTrue(os.path.isdir("lib/.git"))
-        entry = common.Telos().projects["lib"]
+        entry = Telos().projects["lib"]
         self.assertEqual((entry["repo"], entry["mode"]), (remote, "rw"))
 
     def test_name_clash_prompts_for_another(self):
         remote = make_remote("lib")
         run("project", "add", remote)
         run("project", "add", remote, answers=["lib2"])
-        self.assertIn("lib2", common.Telos().projects)
+        self.assertIn("lib2", Telos().projects)
         self.assertTrue(os.path.isdir("lib2/.git"))
 
     def test_name_flag_skips_prompt(self):
         remote = make_remote("src")
         self.assertEqual(run("project", "add", remote, "--name", "webcore")[0], 0)
         self.assertTrue(os.path.isdir("webcore/.git"))
-        self.assertIn("webcore", common.Telos().projects)
+        self.assertIn("webcore", Telos().projects)
 
     def test_taken_name_flag_exits_1(self):
         run("project", "add", make_remote("lib"))
@@ -72,7 +72,7 @@ class TestProjectCommand(InTempDir):
     def test_ro_is_pinned_to_a_tag(self):
         remote = make_remote("lib", tag="v1")
         run("project", "add", remote, "v1", "--ro")
-        self.assertEqual(common.Telos().projects["lib"]["mode"], "ro")
+        self.assertEqual(Telos().projects["lib"]["mode"], "ro")
         self.assertEqual(git("lib", "describe", "--tags").strip(), "v1")
 
     def test_list(self):
@@ -94,7 +94,7 @@ class TestProjectCommand(InTempDir):
         run("project", "add", make_remote("lib"))
         self.assertEqual(run("project", "remove", "lib", answers=["y"])[0], 0)
         self.assertFalse(os.path.exists("lib"))
-        self.assertNotIn("lib", common.Telos().projects)
+        self.assertNotIn("lib", Telos().projects)
 
     def test_remove_refuses_src(self):
         code, _, err = run("project", "remove", "src")
@@ -106,8 +106,8 @@ class TestProjectCommand(InTempDir):
         make_src()
         run("project", "add", make_remote("lib"))
         run("project", "add", make_remote("lib"), answers=["", "other"])
-        self.assertIn("other", common.Telos().projects)
-        self.assertNotIn("", common.Telos().projects)
+        self.assertIn("other", Telos().projects)
+        self.assertNotIn("", Telos().projects)
 
 
 class TestProjectFeatures(InTempDir):
@@ -132,7 +132,7 @@ class TestProjectFeatures(InTempDir):
         self.assertFalse(Path("spec/features").exists())
 
     def test_src_only_keeps_features(self):
-        self.assertEqual(common.features_dir(common.Telos(), "src"), "spec/features")
+        self.assertEqual(common.features_dir(Telos(), "src"), "spec/features")
 
 
 def make_repo(name):

@@ -1,14 +1,7 @@
 from ..error import fail, report
-from .common import (
-    Telos,
-    chain_to_plan,
-    check_target,
-    get_task,
-    hint_command,
-    no_selection,
-    proposal_menu,
-    select_menu,
-)
+from ..telos import Telos
+from .menu import proposal_menu, select_menu
+from .common import chain_to_plan, check_target, get_task, hint_command, no_selection
 
 
 def cmd_plan(args):

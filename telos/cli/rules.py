@@ -1,4 +1,4 @@
-from .common import Telos
+from ..telos import Telos
 
 
 def cmd_rules(args):

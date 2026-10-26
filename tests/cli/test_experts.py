@@ -5,7 +5,8 @@ from types import SimpleNamespace
 from unittest import mock
 
 from telos_loader import InTempDir
-from telos.cli import common, experts
+from telos.cli import experts
+from telos.telos import Telos
 
 
 class TestExperts(InTempDir):
@@ -39,8 +40,8 @@ class TestExperts(InTempDir):
     def speak(self, expert, answers=()):
         args = SimpleNamespace(action="speak", expert=expert)
         with mock.patch("builtins.input", side_effect=list(answers)), mock.patch.object(
-            common.Telos, "run_skill"
-        ) as run, mock.patch.object(common.Telos, "__init__", return_value=None):
+            Telos, "run_skill"
+        ) as run, mock.patch.object(Telos, "__init__", return_value=None):
             code = experts.cmd_experts(args)
         return code, run
 
@@ -68,12 +69,12 @@ class TestExperts(InTempDir):
         assert Path("spec/experts.md").read_text() == self.LINES
 
     def test_hire_runs_skill(self):
-        with mock.patch.object(common.Telos, "run_skill", return_value=0) as run_skill:
+        with mock.patch.object(Telos, "run_skill", return_value=0) as run_skill:
             self.experts("hire")
         run_skill.assert_called_once_with("telos-experts-hire")
 
     def test_hr_runs_skill(self):
-        with mock.patch.object(common.Telos, "run_skill", return_value=0) as run_skill:
+        with mock.patch.object(Telos, "run_skill", return_value=0) as run_skill:
             self.experts("hr")
         run_skill.assert_called_once_with("telos-experts-hr")
 

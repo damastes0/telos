@@ -1,6 +1,7 @@
 import subprocess
 from ..board import SRC_DIR
-from .common import Telos, add_agents, choose_agents, detect_agents
+from ..telos import Telos
+from .common import add_agents, choose_agents, detect_agents
 
 
 def cmd_init(args):

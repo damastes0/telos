@@ -1,22 +1,25 @@
 import os
 import shutil
-from ..board import ARCHIVED_FILE, BOARD_ARCHIVE_DIR, ORIGIN_DIR, Board, Task
+from ..board import (
+    ARCHIVED_FILE,
+    BOARD_ARCHIVE_DIR,
+    Board,
+    ORIGIN_DIR,
+    Task,
+    dependents,
+)
 from ..error import fail
 from pathlib import Path
+from ..telos import Telos
+from .menu import ask_yes, menu_label, menu_order, select_menu
 from .common import (
-    Telos,
-    ask_yes,
     check_not_in,
-    dependents,
     find_task,
-    menu_label,
-    menu_order,
     merging_task,
     move_tasks,
     next_hint,
     no_such_task,
     plan_move,
-    select_menu,
 )
 
 

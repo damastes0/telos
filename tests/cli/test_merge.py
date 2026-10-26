@@ -8,7 +8,8 @@ from unittest import mock
 from telos_loader import InTempDir, make_src, make_task
 from telos.board import BOARD_ARCHIVE_DIR, Task
 from telos.cli import merge
-from telos.cli.common import COMPACT_PENDING_MARKER, MERGED_MARKER, SPEC_DIR, Telos
+from telos.cli.common import COMPACT_PENDING_MARKER, MERGED_MARKER
+from telos.telos import SPEC_DIR, Telos
 
 
 def write_feature(self, name, *args, **kwargs):

@@ -4,7 +4,8 @@ import shutil
 from pathlib import Path
 from ..board import BOARD_ARCHIVE_DIR, Task
 from ..error import report
-from .common import COMPACT_PENDING_MARKER, Telos, features_dir, run_compaction
+from ..telos import Telos
+from .common import COMPACT_PENDING_MARKER, features_dir, run_compaction
 
 
 def cmd_compact(args):

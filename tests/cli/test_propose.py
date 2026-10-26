@@ -7,7 +7,7 @@ from unittest import mock
 from telos_loader import InTempDir
 from telos.board import Task
 from telos.cli import propose
-from telos.cli.common import Telos
+from telos.telos import Telos
 
 
 class TestPropose(InTempDir):

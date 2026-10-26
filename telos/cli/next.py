@@ -1,4 +1,5 @@
-from .common import Telos, build_plan
+from ..telos import Telos
+from ..board import build_plan
 
 
 def cmd_next(args):

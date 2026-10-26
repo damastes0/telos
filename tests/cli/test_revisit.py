@@ -7,7 +7,7 @@ from unittest import mock
 
 from telos_loader import InTempDir, make_src, make_task
 from telos.cli import common, revisit
-from telos.cli.common import Telos
+from telos.telos import Telos
 
 
 class TestRevisit(InTempDir):
