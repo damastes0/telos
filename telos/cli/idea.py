@@ -1,3 +1,5 @@
+import argparse
+
 from ..board import IDEA_FILE
 from ..error import fail
 from ..telos import Telos
@@ -46,12 +48,24 @@ def cmd_idea(args):
 
 
 def add_parser(sub):
-    parser = sub.add_parser("idea", help="run the agent on the ideas board prompt")
+    parser = sub.add_parser(
+        "idea",
+        help="run the agent on the ideas board prompt",
+        usage="""\
+telos idea [<text>...]
+   or: telos idea ls
+   or: telos idea show [<slug>]
+   or: telos idea suggest""",
+        description="""\
+telos idea [<text>]               capture an idea; no arg: interactive, <text>: non-interactive
+telos idea ls                     list raw ideas (board/ideas)
+telos idea show [<slug>]          print an idea; no slug: pick from a menu
+telos idea suggest                let the agent propose its own telos_* ideas""",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
     parser.add_argument(
         "description",
         nargs="*",
-        help="`ls` lists ideas, `show [<slug>]` prints one, "
-        "`suggest` lets the agent propose its own telos_* ideas; "
-        "otherwise an idea description (if given, runs non-interactively)",
+        help="the idea text",
     )
     parser.set_defaults(func=cmd_idea)

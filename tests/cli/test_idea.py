@@ -1,9 +1,10 @@
 import contextlib
 import io
+import unittest
 from pathlib import Path
 from types import SimpleNamespace
 
-from telos_loader import InTempDir, make_src, make_task
+from telos_loader import InTempDir, make_src, make_task, telos
 from telos.cli import idea
 from telos.telos import Telos
 
@@ -41,3 +42,18 @@ class TestIdeaErrors(InTempDir):
             "P has no idea.md",
             "telos propose P",
         )
+
+
+class TestIdeaHelp(unittest.TestCase):
+    def test_idea_help_shows_all_forms(self):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            with self.assertRaises(SystemExit) as cm:
+                telos.build_parser().parse_args(["idea", "-h"])
+
+        self.assertEqual(cm.exception.code, 0)
+        help_output = out.getvalue()
+        self.assertIn("telos idea [<text>...]", help_output)
+        self.assertIn("telos idea ls", help_output)
+        self.assertIn("telos idea show [<slug>]", help_output)
+        self.assertIn("telos idea suggest", help_output)
