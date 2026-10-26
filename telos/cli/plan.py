@@ -26,14 +26,14 @@ def cmd_plan(args):
             f"{slug} is a raw idea, not a proposal",
             hint_command("propose", slug),
         )
-    code = telos.run_skill("telos-plan", slug)
+    telos.run_skill("telos-plan", slug)
     # the planner writes project.md per subtask: refuse unplannable targets
     bad = False
     for task in telos.board.backlog.tasks():
         if problem := check_target(telos, task, "plan"):
             report(*problem)
             bad = True
-    return code or int(bad)
+    return int(bad)
 
 
 def add_parser(sub):

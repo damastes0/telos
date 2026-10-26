@@ -12,7 +12,7 @@ from telos.board import (
 )
 from telos.cli import accept, common, merge, reject
 from telos.telos import SPEC_DIR, Telos
-from telos.vcs import Repo
+from telos.vcs import Vcs
 
 
 class TestBoard(InTempDir):
@@ -125,14 +125,14 @@ class TestTask(InTempDir):
         git("seed", "push", "-q", "origin", "HEAD:develop")
 
         t = Telos()
-        t.config["src"] = {"repo": os.path.abspath("origin.git"), "branch": "develop"}
+        t.projects["src"].update(repo=os.path.abspath("origin.git"), branch="develop")
         t.update()
         subprocess.run(["git", "clone", "-q", "-b", "develop", "origin.git", "src"], check=True)
         name = "x"
         make_task("todo", name)
         task = t.board.todo.task(name)
         # as in sync_src: the task clones src/, never the remote
-        task.src.clone(SRC_DIR, t.config["src"]["branch"], name)
+        task.src.clone(SRC_DIR, t.projects["src"]["branch"], name)
         work_dir = task.src.path
         assert git(work_dir, "branch", "--show-current").strip() == name
 
@@ -192,7 +192,7 @@ class TestTask(InTempDir):
     def test_src_task_done_without_changes(self):
         make_src()
         t = Telos()
-        t.config["src"] = {"repo": "", "branch": "develop"}
+        t.projects["src"].update(repo="", branch="develop")
         t.update()
         name = "x"
         make_task("done", name)
@@ -252,7 +252,7 @@ class TestTask(InTempDir):
 
     def test_task_src_refresh(self):
         make_src()
-        task = Repo("task")
+        task = Vcs("task")
         task.clone("src", "develop", "x")
         Path("task/work.txt").write_text("wip\n")  # uncommitted work survives
 
@@ -277,7 +277,7 @@ class TestTask(InTempDir):
     def test_dir_without_git_is_not_a_clone(self):
         # e.g. only the agent sandbox's .claude/ left behind
         os.makedirs("task/.claude")
-        assert not Repo("task").exists()
+        assert not Vcs("task").exists()
 
 
 class TestTaskMetadata(InTempDir):

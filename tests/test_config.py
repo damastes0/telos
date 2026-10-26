@@ -92,7 +92,7 @@ class TestProjectConfig(InTempDir):
         Path(".telos.yaml").write_text("project:\n  src: {repo: a, branch: main}\n  lib: {repo: b}\n")
         t = Telos()
         self.assertEqual(t.projects["lib"], {"repo": "b", "branch": "develop", "mode": "rw"})
-        self.assertEqual(t.config["src"]["branch"], "main")
+        self.assertEqual(t.projects["src"]["branch"], "main")
 
     def test_save_writes_project_only(self):
         Path(".telos.yaml").write_text("src: {repo: a, branch: main}\n")

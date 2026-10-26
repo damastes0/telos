@@ -11,7 +11,7 @@ from fakes import FakeAgent
 from telos_loader import InTempDir, git, make_src, make_task
 from telos.cli import run
 from telos.telos import Telos
-from telos.vcs import Repo
+from telos.vcs import Vcs
 
 NAME = "x"
 
@@ -189,7 +189,7 @@ class TestRun(InTempDir):
 
     def test_git_failure_blocks_only_that_task(self):
         Path("board/todo/other").mkdir(parents=True)
-        real_refresh = Repo.refresh
+        real_refresh = Vcs.refresh
 
         def refresh(repo, branch):
             if repo.path.endswith("example/src"):
@@ -198,7 +198,7 @@ class TestRun(InTempDir):
                 )
             return real_refresh(repo, branch)
 
-        with mock.patch.object(Repo, "refresh", refresh):
+        with mock.patch.object(Vcs, "refresh", refresh):
             out = io.StringIO()
             with contextlib.redirect_stdout(out):
                 result, calls = self.run_with_agent(lambda board, task: None)
@@ -321,7 +321,7 @@ class TestRebaseTask(InTempDir):
 
         self.telos = Telos()
         repo = os.path.abspath("origin.git")
-        self.telos.config["src"] = {"repo": repo, "branch": "develop"}
+        self.telos.projects["src"].update(repo=repo, branch="develop")
         self.telos.update()
         Path("board/inprogress", NAME).mkdir(parents=True)
         self.task = self.telos.board.inprogress.task(NAME)
