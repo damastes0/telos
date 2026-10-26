@@ -227,7 +227,7 @@ def move_tasks(
 
 def active_boards(telos: "Telos") -> list[Board]:
     b = telos.board
-    return [b.todo, b.inprogress, b.review]
+    return [b.ready, b.inprogress, b.review]
 
 
 def merging_task(telos: "Telos") -> Task | None:
@@ -254,7 +254,7 @@ def check_target(telos: "Telos", task: Task, verb: str) -> tuple[str, str] | Non
 
 
 def settle_steps(
-    telos: "Telos", project: str = "src", allow_todo: bool = False
+    telos: "Telos", project: str = "src", allow_ready: bool = False
 ) -> list[str]:
     """What the user has to do before a project's clone is settled, one hint
     per issue."""
@@ -279,8 +279,8 @@ def settle_steps(
     for branch in repo.unmerged_branches(base):
         if merging and merging.name == branch:
             continue
-        # a todo task just waits, `telos-ready` stacks the new task on it
-        if allow_todo and telos.board.todo.task(branch):
+        # a ready task just waits, `telos-ready` stacks the new task on it
+        if allow_ready and telos.board.ready.task(branch):
             continue
         if telos.board.done.task(branch):
             steps.append(f"branch {branch}: run `telos merge {branch}`")
@@ -298,7 +298,7 @@ def settle_steps(
 
 
 def start_branch(telos: "Telos", task: Task) -> str | None:
-    """The src branch a todo task starts from, or None while it must wait.
+    """The src branch a ready task starts from, or None while it must wait.
     Every dependency has to be done, and at most one of them may have left
     an unmerged branch in src/ - the task then builds on top of it."""
     if not dependencies_met(telos, task):
@@ -402,9 +402,9 @@ def archive_task(telos: "Telos", task: Task) -> bool:
     return True
 
 
-def send_back_to_todo(task: Task, reason: str) -> None:
+def send_back_to_ready(task: Task, reason: str) -> None:
     # appended, so a second reject before the task is reworked keeps the first
     with open(os.path.join(task.path, REJECT_FILE), "a") as f:
         f.write(f"# Rejected at merge\n\n{reason}\n\n")
-    Board("todo", STAGES["todo"]).move(task)
-    print(f"rejected {task.name}: moved back to {STAGES['todo']}")
+    Board("ready", STAGES["ready"]).move(task)
+    print(f"rejected {task.name}: moved back to {STAGES['ready']}")

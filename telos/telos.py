@@ -161,6 +161,7 @@ class Telos:
 
     def update(self) -> int:
         self.migrate_ideas()
+        self.migrate_ready()
         self.remove_skills()
         variables = {
             "src_dir": SRC_DIR,
@@ -197,6 +198,33 @@ class Telos:
                 )
         for task in moving:
             ideas.move(task)
+
+    def migrate_ready(self) -> None:
+        """Move the tasks of the old board/todo stage to board/ready and remove
+        the old dir; refuses, moving nothing, when a name is already in
+        board/ready or the old dir holds anything besides tasks and .gitkeep."""
+        old = Path(BOARD_DIR, "todo")
+        if not old.is_dir():
+            return
+        ready = self.board.ready
+        moving = Board("todo", str(old)).tasks()
+        names = {task.name for task in moving}
+        extra = [name for name in os.listdir(old) if name != ".gitkeep" and name not in names]
+        if extra:
+            fail(
+                f"cannot remove {old}: it holds {', '.join(sorted(extra))}",
+                "move or remove them, then run telos update",
+            )
+        for task in moving:
+            if ready.task(task.name):
+                fail(
+                    f"cannot move {task.name} to {ready.path}: {ready.path}/{task.name} already exists",
+                    f"rename or remove one of {task.path} or {ready.path}/{task.name}, then run telos update",
+                )
+        for task in moving:
+            ready.move(task)
+        Path(old, ".gitkeep").unlink(missing_ok=True)
+        old.rmdir()
 
     def run_skill(
         self,

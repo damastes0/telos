@@ -7,7 +7,7 @@ from .common import (
     archive_task,
     check_target,
     get_task,
-    send_back_to_todo,
+    send_back_to_ready,
 )
 
 
@@ -39,7 +39,7 @@ def cmd_merge(args):
 
     if merge and not repo.has_branch(task.name):
         # the agent reported the work done but changed nothing in its clone
-        send_back_to_todo(
+        send_back_to_ready(
             task,
             "The task reached done without any change in its src clone: "
             "nothing was committed. Implement it in `<task dir>/src`.",
@@ -47,7 +47,7 @@ def cmd_merge(args):
         fail(
             f"task {task.name} reached done with no change in its src clone",
             f"telos run {task.name}",
-            why="nothing was committed on its branch; it was moved back to todo",
+            why="nothing was committed on its branch; it was moved back to ready",
         )
 
     # only a task without its branch in src/ may be archived straight away
@@ -67,7 +67,7 @@ def cmd_merge(args):
         f"merging {task.name} into {base} in {repo.path}/ - review it "
         "(e.g. VS Code Source Control), then\n"
         "  telos accept              to commit the merge and archive the task\n"
-        '  telos reject "<reason>"   to abort the merge and send the task back to todo'
+        '  telos reject "<reason>"   to abort the merge and send the task back to ready'
     )
     return 0
 

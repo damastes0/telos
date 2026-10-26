@@ -1,6 +1,6 @@
 ---
 name: telos-unblock
-description: Diagnose and fix one blocked task without moving it. Use when the user runs `telos unblock <task>`, or asks to unblock or fix a stuck task in {{ board_todo_dir }}, {{ board_inprogress_dir }} or {{ board_review_dir }}. A fixed task is picked up again by the next `telos run`.
+description: Diagnose and fix one blocked task without moving it. Use when the user runs `telos unblock <task>`, or asks to unblock or fix a stuck task in {{ board_ready_dir }}, {{ board_inprogress_dir }} or {{ board_review_dir }}. A fixed task is picked up again by the next `telos run`.
 ---
 
 # Unblock one task
@@ -16,7 +16,7 @@ One argument: `task` — the task directory name,
 `<slug>`. `blocked.md` describes the problem.
 
 The task lives at `{{ board_dir }}/<board>/<task>/` with `<board>` one of
-`todo`, `inprogress` or `review` (find it with a single `ls -d {{ board_dir }}/*/<task>`, no pipes or chains). If the
+`ready`, `inprogress` or `review` (find it with a single `ls -d {{ board_dir }}/*/<task>`, no pipes or chains). If the
 directory does not exist, say so and stop.
 
 Read `description.md`, `implementation.md`, `dependencies.md` (if present),
@@ -48,7 +48,7 @@ files inside it, so `mv` fails halfway.
   ```markdown
   # Blocked: <short title>
 
-  - **Stage:** <todo | inprogress | review | rebase onto <base>>
+  - **Stage:** <ready | inprogress | review | rebase onto <base>>
   - **What failed:** <the exact command or step, and its error output (trimmed)>
   - **Why:** <the cause as far as you can tell>
   - **Tried:** <what you already attempted, so it is not repeated>

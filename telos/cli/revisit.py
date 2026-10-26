@@ -26,7 +26,7 @@ from .common import (
 def revisit_boards(telos: "Telos") -> list[Board]:
     """Boards a task can be revisited from, in stage order."""
     board = telos.board
-    return [board.backlog, board.todo, board.inprogress, board.review, board.done]
+    return [board.backlog, board.ready, board.inprogress, board.review, board.done]
 
 
 def siblings(telos: "Telos", task: Task) -> list[tuple[Board, Task]]:

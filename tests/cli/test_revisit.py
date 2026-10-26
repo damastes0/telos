@@ -24,16 +24,16 @@ class TestRevisit(InTempDir):
         return code, out.getvalue()
 
     def test_lone_task_moves_without_confirmation(self):
-        make_task("todo", "A")
+        make_task("ready", "A")
         code, out = self.revisit("A")
         assert code == 0
         assert not self.asked.called
-        assert "A: todo -> propose" in out
+        assert "A: ready -> propose" in out
         assert "next: telos propose A" in out
         assert Path("board/propose/A").is_dir()
 
     def test_closed_stdin_counts_as_no(self):
-        make_task("todo", "A")
+        make_task("ready", "A")
         make_task("review", "B", dependencies=["A"])
         out = io.StringIO()
         with mock.patch("builtins.input", side_effect=EOFError):
@@ -41,15 +41,15 @@ class TestRevisit(InTempDir):
                 code = revisit.cmd_revisit(SimpleNamespace(slug="A"))
         assert code == 0
         assert "nothing moved" in out.getvalue()
-        assert Path("board/todo/A").is_dir()
+        assert Path("board/ready/A").is_dir()
 
     def test_declined_moves_nothing(self):
-        make_task("todo", "A")
+        make_task("ready", "A")
         make_task("review", "B", dependencies=["A"])
         code, out = self.revisit("A", answer="n")
         assert code == 0
         assert "nothing moved" in out
-        assert Path("board/todo/A").is_dir() and Path("board/review/B").is_dir()
+        assert Path("board/ready/A").is_dir() and Path("board/review/B").is_dir()
         assert not Path("board/propose/A").exists()
 
     def test_clone_and_branch_removed(self):
@@ -69,7 +69,7 @@ class TestRevisit(InTempDir):
 
     def test_menu_skips_propose_tasks(self):
         make_task("propose", "P")
-        make_task("todo", "T")
+        make_task("ready", "T")
         offered = []
 
         def fake_menu(names, prompt, **kwargs):
@@ -105,11 +105,11 @@ class TestRevisit(InTempDir):
 
     def test_refused_while_merging(self):
         make_task("done", "A")
-        make_task("todo", "B", dependencies=["A"])
+        make_task("ready", "B", dependencies=["A"])
         t = Telos()
         with mock.patch.object(common, "merging_task", return_value=t.board.done.task("A")):
             self.assert_error(lambda: self.revisit("A"), "is being merged", "telos reject")
-        assert Path("board/done/A").is_dir() and Path("board/todo/B").is_dir()
+        assert Path("board/done/A").is_dir() and Path("board/ready/B").is_dir()
 
     def make_origin_task(self, board, name, origin="O", **kwargs):
         path = make_task(board, name, **kwargs)
@@ -123,7 +123,7 @@ class TestRevisit(InTempDir):
         self.make_origin_task("backlog", "A")
         self.make_origin_task("inprogress", "B", dependencies=["A"])
         Path("board/inprogress/B/src").mkdir()
-        make_task("todo", "C", dependencies=["B"])
+        make_task("ready", "C", dependencies=["B"])
         code, out = self.revisit("A")
         assert code == 0
         assert out.rstrip().endswith("next: telos propose O  (or /telos-propose O in chat)")
@@ -136,7 +136,7 @@ class TestRevisit(InTempDir):
             assert not (origin / "subtasks" / name / "origin").exists()
         assert not (origin / "archived.md").exists()
         assert Path("board/propose/C").is_dir()
-        for board in ("backlog", "todo", "inprogress", "review", "done"):
+        for board in ("backlog", "ready", "inprogress", "review", "done"):
             assert not list(Path("board", board).glob("[A-Z]"))
 
     def test_done_sibling_refuses(self):
@@ -171,13 +171,13 @@ class TestRevisit(InTempDir):
 
     def test_revisit_moves_transitive_dependents_and_keeps_files(self):
         make_task("backlog", "base")
-        make_task("todo", "mid", dependencies=["base"])
+        make_task("ready", "mid", dependencies=["base"])
         make_task("done", "top", dependencies=["mid"])
-        make_task("todo", "other")
-        Path("board/todo/mid/implementation.md").write_text("steps\n")
+        make_task("ready", "other")
+        Path("board/ready/mid/implementation.md").write_text("steps\n")
         t = Telos()
         with mock.patch("builtins.input", return_value="y"), contextlib.redirect_stdout(io.StringIO()):
             assert revisit.revisit_task(t, t.board.backlog.task("base"), t.board.backlog) == 0
         assert [task.name for task in t.board.propose.tasks()] == ["base", "mid", "top"]
-        assert [task.name for task in t.board.todo.tasks()] == ["other"]
+        assert [task.name for task in t.board.ready.tasks()] == ["other"]
         assert Path("board/propose/mid/implementation.md").is_file()

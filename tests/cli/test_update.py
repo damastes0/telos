@@ -113,7 +113,7 @@ class TestUpdate(InTempDir):
         text = Path(SKILLS_DIR, "telos-ready", "SKILL.md").read_text()
         assert "shared file" in text
         assert "dependencies.md" in text
-        for board in ("todo", "inprogress", "review", "done"):
+        for board in ("ready", "inprogress", "review", "done"):
             assert f"board/{board}" in text
         assert "priority" in text and "slug order" in text
         assert "{{" not in text
@@ -167,3 +167,38 @@ class TestMigrateIdeas(InTempDir):
             lambda: Telos().update(), "cannot move idea raw", "telos update"
         )
         assert Path("board/propose/other/idea.md").exists()
+
+
+class TestMigrateReady(InTempDir):
+    def test_update_moves_todo_tasks_to_ready_and_removes_todo(self):
+        Path("board/todo/a").mkdir(parents=True)
+        Path("board/todo/a/implementation.md").write_text("x")
+        Path("board/todo/.gitkeep").touch()
+        Telos().update()
+        assert Path("board/ready/a/implementation.md").exists()
+        assert not Path("board/todo").exists()
+        assert Path("board/ready/.gitkeep").exists()
+
+    def test_update_refuses_on_a_name_clash_and_moves_nothing(self):
+        Path("board/todo/a").mkdir(parents=True)
+        Path("board/ready/a").mkdir(parents=True)
+        Path("board/todo/b").mkdir()
+        self.assert_error(
+            lambda: Telos().update(), "cannot move a to board/ready", "telos update"
+        )
+        assert Path("board/todo/a").is_dir() and Path("board/todo/b").is_dir()
+        assert not Path("board/ready/b").exists()
+
+    def test_update_refuses_when_todo_holds_a_non_task_and_moves_nothing(self):
+        Path("board/todo/a").mkdir(parents=True)
+        Path("board/todo/notes.txt").write_text("x")
+        self.assert_error(
+            lambda: Telos().update(), "cannot remove board/todo: it holds notes.txt", "telos update"
+        )
+        assert Path("board/todo/a").is_dir()
+        assert not Path("board/ready/a").exists()
+
+    def test_update_creates_ready_when_neither_exists(self):
+        Telos().update()
+        assert Path("board/ready/.gitkeep").exists()
+        assert not Path("board/todo").exists()

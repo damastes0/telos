@@ -30,39 +30,39 @@ class TestDependencyErrors(InTempDir):
 
     def test_duplicate_task_in_two_boards(self):
         make_task("backlog", "A")
-        make_task("todo", "A")
+        make_task("ready", "A")
         t = Telos()
         self.assert_error(
-            lambda: dependencies_tree(t.board.backlog, t.board.todo),
-            "task A exists in both backlog and todo",
-            "board/backlog/A or board/todo/A",
+            lambda: dependencies_tree(t.board.backlog, t.board.ready),
+            "task A exists in both backlog and ready",
+            "board/backlog/A or board/ready/A",
         )
 
     def test_missing_dependency(self):
-        make_task("todo", "A", dependencies=["ghost"])
+        make_task("ready", "A", dependencies=["ghost"])
         t = Telos()
         self.assert_error(
-            lambda: dependencies_tree(t.board.todo),
+            lambda: dependencies_tree(t.board.ready),
             "dependency ghost of task A",
-            "board/todo/A/dependencies.md",
+            "board/ready/A/dependencies.md",
         )
 
     def test_dependency_cycle(self):
-        make_task("todo", "A", dependencies=["B"])
-        make_task("todo", "B", dependencies=["A"])
+        make_task("ready", "A", dependencies=["B"])
+        make_task("ready", "B", dependencies=["A"])
         t = Telos()
         self.assert_error(
-            lambda: dependencies_tree(t.board.todo),
+            lambda: dependencies_tree(t.board.ready),
             "dependency cycle",
             "dependencies.md",
         )
 
     def test_board_move_onto_existing_task(self):
-        make_task("todo", "A")
+        make_task("ready", "A")
         make_task("backlog", "A")
         t = Telos()
         self.assert_error(
-            lambda: t.board.backlog.move(t.board.todo.task("A")),
+            lambda: t.board.backlog.move(t.board.ready.task("A")),
             "cannot move A",
             "board/backlog/A",
         )
@@ -73,31 +73,31 @@ class TestBuildPlan(InTempDir):
         super().setUp()
         make_src()
         Telos().update()
-        Path("board/todo/example").mkdir(parents=True)
+        Path("board/ready/example").mkdir(parents=True)
 
     def test_cross_project_dependency_waits_until_archived(self):
         Path("board/done/lib_dep").mkdir(parents=True)
         Path("board/done/lib_dep/project.md").write_text("lib\n")
-        Path("board/todo/example/dependencies.md").write_text("lib_dep\n")
+        Path("board/ready/example/dependencies.md").write_text("lib_dep\n")
 
         plan = build_plan(Telos())
         assert [task.name for _, task in plan] == []
 
         # archiving removes the name from dependencies.md
-        Path("board/todo/example/dependencies.md").write_text("")
+        Path("board/ready/example/dependencies.md").write_text("")
         plan = build_plan(Telos())
         assert [task.name for _, task in plan] == ["example"]
 
     def test_blank_dependency_lines_are_ignored(self):
-        Path("board/todo/example/dependencies.md").write_text("dep_a\n  \ndep_b\n\t\n")
-        assert Task("board/todo/example").dependencies == ["dep_a", "dep_b"]
+        Path("board/ready/example/dependencies.md").write_text("dep_a\n  \ndep_b\n\t\n")
+        assert Task("board/ready/example").dependencies == ["dep_a", "dep_b"]
 
     def test_dependencies_met(self):
-        task = Telos().board.todo.task("example")
+        task = Telos().board.ready.task("example")
         assert dependencies_met(Telos(), task)
 
-        Path("board/todo/example/dependencies.md").write_text("lib_dep\n")
-        task = Telos().board.todo.task("example")
+        Path("board/ready/example/dependencies.md").write_text("lib_dep\n")
+        task = Telos().board.ready.task("example")
         assert not dependencies_met(Telos(), task)
 
         Path("board/done/lib_dep").mkdir(parents=True)
@@ -129,23 +129,23 @@ class TestTask(InTempDir):
         t.update()
         subprocess.run(["git", "clone", "-q", "-b", "develop", "origin.git", "src"], check=True)
         name = "x"
-        make_task("todo", name)
-        task = t.board.todo.task(name)
+        make_task("ready", name)
+        task = t.board.ready.task(name)
         # as in sync_src: the task clones src/, never the remote
         task.src.clone(SRC_DIR, t.projects["src"]["branch"], name)
         work_dir = task.src.path
         assert git(work_dir, "branch", "--show-current").strip() == name
 
         Path(work_dir, "feature.txt").write_text("done\n")
-        shutil.move(f"board/todo/{name}", "board/done/")
+        shutil.move(f"board/ready/{name}", "board/done/")
         t.board.done.task(name).src_land()
         files = git("src", "ls-tree", "--name-only", name)
         assert files.split() == ["feature.txt"], files
         # landing pushes into src/ only, never to the shared remote
         assert not git("origin.git", "branch", "--list", name).strip()
 
-        make_task("todo", "y", dependencies=[name])
-        make_task("todo", "z", dependencies=[name, "y"])
+        make_task("ready", "y", dependencies=[name])
+        make_task("ready", "z", dependencies=[name, "y"])
         t.save()
         assert merge.cmd_merge(SimpleNamespace(task=name)) == 0
         assert t.src.rev("MERGE_HEAD")
@@ -165,14 +165,14 @@ class TestTask(InTempDir):
         editor = "sh -c 'echo rename feature.txt > \"$1\"' sh"
         with mock.patch.dict(os.environ, {"EDITOR": editor}):
             assert reject.cmd_reject(SimpleNamespace(reason=None)) == 0
-        assert name in Path("board/todo", dependent, "reject.md").read_text()
-        shutil.rmtree(f"board/todo/{dependent}")
+        assert name in Path("board/ready", dependent, "reject.md").read_text()
+        shutil.rmtree(f"board/ready/{dependent}")
         assert not t.src.rev("MERGE_HEAD")
-        assert "rename feature.txt" in Path("board/todo", name, "reject.md").read_text()
-        assert Path("board/todo", name, "src", "feature.txt").exists()
+        assert "rename feature.txt" in Path("board/ready", name, "reject.md").read_text()
+        assert Path("board/ready", name, "src", "feature.txt").exists()
 
         # reworked: rerun lands it again, then it is accepted
-        shutil.move(f"board/todo/{name}", "board/done/")
+        shutil.move(f"board/ready/{name}", "board/done/")
         assert merge.cmd_merge(SimpleNamespace(task=name)) == 0
         assert accept.cmd_accept(SimpleNamespace()) == 0
         assert not t.src.has_branch(name)
@@ -181,13 +181,13 @@ class TestTask(InTempDir):
         archived = Path(BOARD_ARCHIVE_DIR, name)
         assert archived.is_dir() and not Path(archived, "src").exists()
         assert not Path("board/done", name).exists()
-        assert not Path("board/todo/y/dependencies.md").exists()
-        assert Path("board/todo/z/dependencies.md").read_text() == "y\n"
+        assert not Path("board/ready/y/dependencies.md").exists()
+        assert Path("board/ready/z/dependencies.md").read_text() == "y\n"
 
-    def test_send_back_creates_missing_todo_dir(self):
+    def test_send_back_creates_missing_ready_dir(self):
         make_task("done", "x")
-        common.send_back_to_todo(Task("board/done/x"), "why")
-        assert "why" in Path("board/todo/x/reject.md").read_text()
+        common.send_back_to_ready(Task("board/done/x"), "why")
+        assert "why" in Path("board/ready/x/reject.md").read_text()
 
     def test_src_task_done_without_changes(self):
         make_src()
@@ -199,15 +199,15 @@ class TestTask(InTempDir):
         task = t.board.done.task(name)
         task.src.clone("src", "develop", name)
 
-        # nothing changed in the clone: sent back to todo, not archived
+        # nothing changed in the clone: sent back to ready, not archived
         with self.assertRaises(SystemExit) as raised:
             merge.cmd_merge(SimpleNamespace(task=name))
         assert raised.exception.code == 1
-        assert "without any change" in Path("board/todo", name, "reject.md").read_text()
-        assert Path("board/todo", name, "src").is_dir()
+        assert "without any change" in Path("board/ready", name, "reject.md").read_text()
+        assert Path("board/ready", name, "src").is_dir()
 
         # a commit the agent made itself still lands
-        shutil.move(f"board/todo/{name}", "board/done/")
+        shutil.move(f"board/ready/{name}", "board/done/")
         clone = Path("board/done", name, "src")
         Path(clone, "feature.txt").write_text("done\n")
         git(clone, "add", ".")
@@ -255,20 +255,20 @@ class TestTask(InTempDir):
             "branch main: no task on the board, merge it or delete it in src/ (git branch -D main)"
         ]
 
-    def test_settle_steps_allow_todo(self):
+    def test_settle_steps_allow_ready(self):
         make_src()
         git("src", "checkout", "-q", "-b", "x")
         Path("src/x.txt").write_text("x\n")
         git("src", "add", ".")
         git("src", "commit", "-q", "-m", "x")
         git("src", "checkout", "-q", "develop")
-        make_task("todo", "x")
+        make_task("ready", "x")
         assert "task is still active" in common.settle_steps(Telos())[0]
-        assert common.settle_steps(Telos(), allow_todo=True) == []
+        assert common.settle_steps(Telos(), allow_ready=True) == []
 
         Path("board/inprogress").mkdir(exist_ok=True)
-        shutil.move("board/todo/x", "board/inprogress/x")
-        assert "task is still active" in common.settle_steps(Telos(), allow_todo=True)[0]
+        shutil.move("board/ready/x", "board/inprogress/x")
+        assert "task is still active" in common.settle_steps(Telos(), allow_ready=True)[0]
 
     def test_task_src_refresh(self):
         make_src()
@@ -302,23 +302,23 @@ class TestTask(InTempDir):
 
 class TestTaskMetadata(InTempDir):
     def test_reads_metadata_files(self):
-        path = make_task("todo", "x", type="bug", priority=2)
+        path = make_task("ready", "x", type="bug", priority=2)
         task = Task(str(path))
         assert (task.type, task.priority) == ("bug", 2)
 
     def test_missing_or_unknown_metadata_is_none(self):
-        task = Task(str(make_task("todo", "x")))
+        task = Task(str(make_task("ready", "x")))
         assert (task.type, task.priority) == (None, None)
-        task = Task(str(make_task("todo", "y", type="nope", priority=9)))
+        task = Task(str(make_task("ready", "y", type="nope", priority=9)))
         assert (task.type, task.priority) == (None, None)
-        task = Task(str(make_task("todo", "z", priority="high")))
+        task = Task(str(make_task("ready", "z", priority="high")))
         assert task.priority is None
 
     def test_plan_order_reads_metadata(self):
-        make_task("todo", "low", type="bug", priority=3)
-        make_task("todo", "high_docs", type="docs", priority=0)
-        make_task("todo", "high_bug", type="bug", priority=0)
-        make_task("todo", "bare")
+        make_task("ready", "low", type="bug", priority=3)
+        make_task("ready", "high_docs", type="docs", priority=0)
+        make_task("ready", "high_bug", type="bug", priority=0)
+        make_task("ready", "bare")
         plan = build_plan(Telos())
         assert [task.name for _, task in plan] == [
             "high_bug", "high_docs", "low", "bare",
@@ -327,23 +327,23 @@ class TestTaskMetadata(InTempDir):
 
 class TestBoardSeam(InTempDir):
     def test_fake_board_records_moves(self):
-        Path("board/todo/example").mkdir(parents=True)
-        todo = FakeBoard("todo", "board/todo")
+        Path("board/ready/example").mkdir(parents=True)
+        ready = FakeBoard("ready", "board/ready")
         inprogress = FakeBoard("inprogress", "board/inprogress")
-        moved = inprogress.move(todo.task("example"))
+        moved = inprogress.move(ready.task("example"))
         assert inprogress.moved == ["example"]
         assert moved.path == "board/inprogress/example"
-        assert todo.task("example") is None
+        assert ready.task("example") is None
 
     def test_move_refuses_when_the_target_task_exists(self):
-        Path("board/todo/example").mkdir(parents=True)
+        Path("board/ready/example").mkdir(parents=True)
         Path("board/inprogress/example").mkdir(parents=True)
-        todo = FakeBoard("todo", "board/todo")
+        ready = FakeBoard("ready", "board/ready")
         inprogress = FakeBoard("inprogress", "board/inprogress")
         self.assert_error(
-            lambda: inprogress.move(todo.task("example")),
+            lambda: inprogress.move(ready.task("example")),
             "already exists",
             "rename or remove board/inprogress/example",
         )
-        assert Path("board/todo/example").is_dir()
+        assert Path("board/ready/example").is_dir()
         assert not Path("board/inprogress/example/example").exists()

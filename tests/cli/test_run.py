@@ -21,7 +21,7 @@ class TestRun(InTempDir):
         super().setUp()
         make_src()
         Telos().update()
-        Path("board/todo/example").mkdir(parents=True)
+        Path("board/ready/example").mkdir(parents=True)
         self.args = SimpleNamespace(interactive=False, force=False, task=None)
 
     def run_with_agent(self, agent):
@@ -52,7 +52,7 @@ class TestRun(InTempDir):
         assert len(calls) == run.MAX_TASK_RUNS
 
     def test_task_is_driven_to_done_before_the_next_starts(self):
-        Path("board/todo/second").mkdir(parents=True)
+        Path("board/ready/second").mkdir(parents=True)
 
         def advance(board, task):
             target = {"inprogress": "review", "review": "done"}[board]
@@ -65,7 +65,7 @@ class TestRun(InTempDir):
         assert tasks[0] != tasks[2]
 
     def test_force_retries_blocked_task(self):
-        blocked = Path("board/todo/blocked")
+        blocked = Path("board/ready/blocked")
         blocked.mkdir(parents=True)
         (blocked / "blocked.md").write_text("# Blocked: stuck\n")
         self.args.force = True
@@ -76,7 +76,7 @@ class TestRun(InTempDir):
         assert not (task_dir / "blocked.md").exists()
 
     def test_force_never_overwrites_an_addressed_note(self):
-        task_dir = Path("board/todo/example")
+        task_dir = Path("board/ready/example")
         (task_dir / "blocked.md").write_text("new\n")
         # blocked_0.md was deleted: counting alone would pick blocked_1.md
         (task_dir / "blocked_1.md").write_text("old\n")
@@ -90,7 +90,7 @@ class TestRun(InTempDir):
         for name in ("A", "B"):
             Path("board/done", name).mkdir(parents=True)
             git("src", "branch", name)
-        Path("board/todo/example/dependencies.md").write_text("A\nB\n")
+        Path("board/ready/example/dependencies.md").write_text("A\nB\n")
 
         text = self.run_captured(lambda board, task: None)
 
@@ -99,23 +99,23 @@ class TestRun(InTempDir):
         assert "waiting for its dependencies" not in text
 
     def test_task_argument_runs_only_that_task(self):
-        Path("board/todo/other").mkdir()
+        Path("board/ready/other").mkdir()
         self.args.task = "example"
         result, calls = self.run_with_agent(lambda board, task: None)
         assert [task for _, task in calls] == ["example"]
-        assert Path("board/todo/other").exists()
+        assert Path("board/ready/other").exists()
 
     def test_task_argument_unknown_task(self):
         self.args.task = "missing"
         self.assert_error(
             lambda: self.run_with_agent(lambda board, task: None),
-            "task missing is not in todo, inprogress or review",
+            "task missing is not in ready, inprogress or review",
             "telos status",
         )
 
     def test_task_argument_with_unfinished_dependency(self):
-        Path("board/todo/dep").mkdir()
-        Path("board/todo/example/dependencies.md").write_text("dep\n")
+        Path("board/ready/dep").mkdir()
+        Path("board/ready/example/dependencies.md").write_text("dep\n")
         self.args.task = "example"
         self.assert_error(
             lambda: self.run_with_agent(lambda board, task: None),
@@ -124,7 +124,7 @@ class TestRun(InTempDir):
         )
 
     def test_blocked_task_is_skipped(self):
-        blocked = Path("board/todo/blocked")
+        blocked = Path("board/ready/blocked")
         blocked.mkdir(parents=True)
         (blocked / "blocked.md").write_text("# Blocked: stuck\n")
 
@@ -136,11 +136,11 @@ class TestRun(InTempDir):
 
     def test_summary_buckets(self):
         # example task: agent leaves it in place -> stopped
-        Path("board/todo/example").rmdir()
+        Path("board/ready/example").rmdir()
         for name in ("done", "stopped", "blocked", "waiting"):
-            Path(f"board/todo/{name}").mkdir(parents=True)
-        Path("board/todo/blocked/blocked.md").write_text("# Blocked\n")
-        Path("board/todo/waiting/dependencies.md").write_text(
+            Path(f"board/ready/{name}").mkdir(parents=True)
+        Path("board/ready/blocked/blocked.md").write_text("# Blocked\n")
+        Path("board/ready/waiting/dependencies.md").write_text(
             "stopped\n"
         )
 
@@ -188,7 +188,7 @@ class TestRun(InTempDir):
         assert "example: sent back to inprogress, see " in text
 
     def test_git_failure_blocks_only_that_task(self):
-        Path("board/todo/other").mkdir(parents=True)
+        Path("board/ready/other").mkdir(parents=True)
         real_refresh = Vcs.refresh
 
         def refresh(repo, branch):
@@ -205,7 +205,7 @@ class TestRun(InTempDir):
 
         assert result == 1
         assert calls == [("inprogress", "other")]
-        blocked = Path("board/todo/example/blocked.md").read_text()
+        blocked = Path("board/ready/example/blocked.md").read_text()
         assert "git fetch" in blocked
         assert "fatal: boom" in blocked
         assert "- **To unblock:**" in blocked
@@ -236,7 +236,7 @@ class TestRun(InTempDir):
 
 
     def test_dependent_waits_for_dependency_in_same_run(self):
-        dependent = Path("board/todo/dependent")
+        dependent = Path("board/ready/dependent")
         dependent.mkdir(parents=True)
         (dependent / "dependencies.md").write_text("example\n")
 
@@ -269,7 +269,7 @@ class TestRunHint(InTempDir):
             run.cmd_run(self.args)
         return out.getvalue()
 
-    def test_backlog_task_hints_telos_todo(self):
+    def test_backlog_task_hints_telos_ready(self):
         Path("board/backlog/example").mkdir(parents=True)
         out = self.run_output()
         assert "no tasks available for execution" in out
@@ -282,7 +282,7 @@ class TestRunHint(InTempDir):
     def test_active_task_gets_no_hint(self):
         # dependency validation keeps `cmd_run` from reaching an empty plan
         # with active tasks, so check the helper directly
-        Path("board/todo/active").mkdir(parents=True)
+        Path("board/ready/active").mkdir(parents=True)
         assert run.next_step_hint(Telos()) is None
 
 
@@ -299,7 +299,7 @@ class TestRunStopped(InTempDir):
         return result, err.getvalue()
 
     def test_names_the_stopped_tasks(self):
-        make_task("todo", "example")
+        make_task("ready", "example")
         args = SimpleNamespace(interactive=False, force=False, task=None)
         with mock.patch.object(Telos, "run_skill", lambda *a, **k: None):
             code, err = self.stderr_of(lambda: run.cmd_run(args))
@@ -414,7 +414,7 @@ class TestDoneConflict(InTempDir):
         self.commit_file("develop", "f.txt", "base\n")
         self.commit_file("develop", "g.txt", "base\n")
         Telos().update()
-        Path("board/todo/example").mkdir(parents=True)
+        Path("board/ready/example").mkdir(parents=True)
         self.args = SimpleNamespace(interactive=False, force=False, task=None)
         self.add_done_task("other", "f.txt")
 
@@ -453,13 +453,13 @@ class TestDoneConflict(InTempDir):
         elif board == "review":
             (task_dir / "next").write_text("done")
 
-    def test_conflict_sends_task_back_to_todo(self):
+    def test_conflict_sends_task_back_to_ready(self):
         calls = self.run_with_agent(self.edit_f_and_finish)
 
-        assert Path("board/todo/example").is_dir()
+        assert Path("board/ready/example").is_dir()
         assert not Path("board/done/example").exists()
-        assert Path("board/todo/example/dependencies.md").read_text() == "other\n"
-        reject = Path("board/todo/example/reject.md").read_text()
+        assert Path("board/ready/example/dependencies.md").read_text() == "other\n"
+        reject = Path("board/ready/example/reject.md").read_text()
         assert "other" in reject and "f.txt" in reject
         assert calls == [("inprogress", "example"), ("review", "example")]
 
@@ -498,7 +498,7 @@ class TestDoneConflict(InTempDir):
         self.commit_file("example", "f.txt", "b\n", start="develop")
 
         instance = Telos()
-        task = instance.board.todo.task("example")
+        task = instance.board.ready.task("example")
         conflicts = run.conflicting_done_tasks(instance, task)
 
         assert conflicts == {"other": ["f.txt"], "other2": ["f.txt"]}
@@ -508,7 +508,7 @@ class TestRunEndToEnd(InTempDir):
     def test_run_drives_a_task_with_the_fake_agent(self):
         make_src()
         Telos().update()
-        Path("board/todo/example").mkdir(parents=True)
+        Path("board/ready/example").mkdir(parents=True)
         agent = FakeAgent(next_board="review")
         args = SimpleNamespace(interactive=False, force=False, task="example")
 

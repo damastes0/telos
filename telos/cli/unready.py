@@ -6,17 +6,17 @@ from .common import active_boards, check_not_in, get_task, no_selection
 
 
 def pop_task(telos: "Telos", task: Task) -> int:
-    """Move a todo task and the todo tasks depending on it back to backlog."""
+    """Move a ready task and the ready tasks depending on it back to backlog."""
     found = dependents({task.name}, active_boards(telos))
 
-    past_todo = [
-        (board, other) for board, other in found if board is not telos.board.todo
+    past_ready = [
+        (board, other) for board, other in found if board is not telos.board.ready
     ]
-    if past_todo:
-        blockers = ", ".join(f"{other.name} ({board.name})" for board, other in past_todo)
+    if past_ready:
+        blockers = ", ".join(f"{other.name} ({board.name})" for board, other in past_ready)
         fail(
-            f"cannot unready {task.name}: {blockers} depend on it and are past todo",
-            f"telos drop {past_todo[0][1].name}",
+            f"cannot unready {task.name}: {blockers} depend on it and are past ready",
+            f"telos drop {past_ready[0][1].name}",
             why="moving it back would strand tasks that already started",
         )
 
@@ -26,7 +26,7 @@ def pop_task(telos: "Telos", task: Task) -> int:
 
     for moved in moves:
         backlog.move(moved)
-        print(f"{moved.name}: todo -> {backlog.name}")
+        print(f"{moved.name}: ready -> {backlog.name}")
     return 0
 
 
@@ -34,18 +34,18 @@ def cmd_unready(args):
     telos = Telos()
 
     slug = args.slug or ""
-    if not slug and (slug := choose_task(telos.board.todo, allow_none=True)) is None:
+    if not slug and (slug := choose_task(telos.board.ready, allow_none=True)) is None:
         no_selection("telos unready <slug>")
 
-    return pop_task(telos, get_task(telos.board.todo, slug))
+    return pop_task(telos, get_task(telos.board.ready, slug))
 
 
 def add_parser(sub):
     parser = sub.add_parser(
         "unready",
-        help="move a todo task and the todo tasks depending on it back to backlog",
+        help="move a ready task and the ready tasks depending on it back to backlog",
     )
     parser.add_argument(
-        "slug", nargs="?", help="a todo task slug; omit to pick from a list"
+        "slug", nargs="?", help="a ready task slug; omit to pick from a list"
     )
     parser.set_defaults(func=cmd_unready)
