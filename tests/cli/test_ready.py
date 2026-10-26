@@ -147,15 +147,31 @@ class TestAdd(InTempDir):
             )
         assert calls == []
 
-    def test_ambiguous_near_miss_falls_through(self):
+    def test_ambiguous_near_miss_refuses_unknown_word(self):
         Path("board/backlog/caches").mkdir(parents=True)
         Path("board/backlog/cache").mkdir(parents=True)
         calls = []
         with mock.patch.object(ready, "settle_steps", return_value=[]), \
             mock.patch.object(Telos, "run_skill", self.recorder(calls)), \
             contextlib.redirect_stdout(io.StringIO()):
-            ready.cmd_ready(SimpleNamespace(slug=["CACHE"]))
-        assert [c[0] for c in calls] == ["telos-propose"]
+            self.assert_error(
+                lambda: ready.cmd_ready(SimpleNamespace(slug=["CACHE"])),
+                "task CACHE does not exist",
+                "telos tree",
+            )
+        assert calls == []
+
+    def test_unknown_single_word_refused(self):
+        calls = []
+        with mock.patch.object(ready, "settle_steps", return_value=[]), \
+            mock.patch.object(Telos, "run_skill", self.recorder(calls)), \
+            contextlib.redirect_stdout(io.StringIO()):
+            self.assert_error(
+                lambda: ready.cmd_ready(SimpleNamespace(slug=["unknown_word"])),
+                "task unknown_word does not exist",
+                "telos tree",
+            )
+        assert calls == []
 
     def test_add_refused_by_settle_steps(self):
         with mock.patch.object(ready, "settle_steps", return_value=["commit src"]):

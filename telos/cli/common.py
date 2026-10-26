@@ -151,6 +151,8 @@ def chain_to_plan(telos: "Telos", description: str) -> list[str]:
 
     Returns the new backlog task names; empty when a stage produced nothing.
     """
+    if len(description.split()) == 1:
+        no_such_task(description)  # a lone word is a typo, not a description
     board = telos.board
     proposed = run_skill_for_new_tasks(
         telos,

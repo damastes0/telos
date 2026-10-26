@@ -85,15 +85,15 @@ class TestPlan(InTempDir):
         assert exit_info.exception.code == 1
 
     def test_stops_when_propose_creates_nothing(self):
-        code, calls, err = self.backlog(["caching"], {})
+        code, calls, err = self.backlog(["add", "caching"], {})
         assert code == 1
         assert [c[0] for c in calls] == ["telos-propose"]
         assert "error: propose stopped, no task created" in err
-        assert 'fix: telos propose "caching"' in err
+        assert 'fix: telos propose "add caching"' in err
 
     def test_stops_when_backlog_creates_nothing(self):
         code, calls, err = self.backlog(
-            ["caching"], {"telos-propose": "board/propose/x"}
+            ["add", "caching"], {"telos-propose": "board/propose/x"}
         )
         assert code == 1
         assert "error: plan stopped, task left in board/propose/x" in err
@@ -123,3 +123,26 @@ class TestPlan(InTempDir):
             "raw is a raw idea",
             "telos propose raw",
         )
+
+    def test_unknown_single_word_refused(self):
+        calls = []
+
+        def fake_run_skill(self, name, *args, **kwargs):
+            calls.append(name)
+            return 0
+
+        with mock.patch.object(Telos, "run_skill", fake_run_skill):
+            self.assert_error(
+                lambda: plan.cmd_plan(SimpleNamespace(slug=["typo"])),
+                "task typo does not exist",
+                "telos tree",
+            )
+        assert calls == []
+
+    def test_several_words_still_chain(self):
+        code, calls, _ = self.backlog(
+            ["add", "caching"],
+            {"telos-propose": "board/propose/x", "telos-plan": "board/backlog/x"},
+        )
+        assert code == 0
+        assert [c[0] for c in calls] == ["telos-propose", "telos-plan"]
