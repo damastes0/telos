@@ -94,9 +94,7 @@ class Task:
 
     @property
     def proposal_state(self) -> str:
-        """`idea`, `proposed` or `revisited`, for a task in propose."""
-        if not self.is_proposal:
-            return "idea"
+        """`proposed` or `revisited`, for a task in propose."""
         extras = [
             p
             for p in Path(self.path).iterdir()

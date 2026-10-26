@@ -65,11 +65,37 @@ def menu_label(task: Task) -> str:
 
 
 def proposal_menu(tasks: list[Task]) -> tuple[list[Task], list[str]]:
-    """Proposals in menu order, idea first and revisited last, with `(state)` labels."""
-    states = ["idea", "proposed", "revisited"]
+    """Proposals in menu order, revisited last, with `(state)` labels."""
+    states = ["proposed", "revisited"]
     ordered = sorted(menu_order(tasks), key=lambda t: states.index(t.proposal_state))
     labels = [f"{menu_label(t)}  ({t.proposal_state})" for t in ordered]
     return ordered, labels
+
+
+def propose_menu(ideas: list[Task], proposals: list[Task]) -> str | None:
+    """Two-section pick for `telos propose`: the chosen slug, or None for
+    "create new task" (default `0`). Empty sections are left out; with both
+    empty nothing is asked."""
+    slugs: list[str] = []
+    sections = (("work on idea", ideas, False), ("update proposed tasks", proposals, True))
+    for header, tasks, tag_revisited in sections:
+        if not tasks:
+            continue
+        print(f"{header}:")
+        for task in menu_order(tasks):
+            slugs.append(task.name)
+            revisited = tag_revisited and task.proposal_state == "revisited"
+            tag = "  (revisited)" if revisited else ""
+            print(f"  {len(slugs)}. {menu_label(task)}{tag}")
+        print()
+    if not slugs:
+        return None
+    print("  0. create new task")
+    while True:
+        choice = input(f"[0-{len(slugs)}] (default 0): ").strip() or "0"
+        if choice.isdigit() and int(choice) <= len(slugs):
+            return slugs[int(choice) - 1] if int(choice) else None
+        print(f"Invalid choice, enter a number between 0 and {len(slugs)}.")
 
 
 def choose_task(

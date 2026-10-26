@@ -1,34 +1,32 @@
 from ..telos import Telos
-from .menu import proposal_menu, select_menu
+from .menu import propose_menu
 
 
 def cmd_propose(args):
     telos = Telos()
+    board = telos.board
     words = args.description or []
 
     if words:
-        text = " ".join(words)
-        existing = telos.board.propose.task(text)
-        if existing and existing.is_proposal:
-            print(f"revisiting proposal `{text}`")
-        elif existing:
-            print(f"proposing idea `{text}`")
+        slug = " ".join(words)
+        if board.ideas.task(slug):
+            print(f"proposing idea `{slug}`")
+        elif board.propose.task(slug):
+            print(f"revisiting proposal `{slug}`")
         else:
             print("new task from description")
-        return telos.run_skill("telos-propose", text)
+    else:
+        slug = propose_menu(board.ideas.tasks(), board.propose.proposals())
 
-    propose = telos.board.propose
-    ordered, labels = proposal_menu(propose.tasks())
-    if slug := select_menu(
-        [t.name for t in ordered],
-        "Choose a task",
-        allow_none=True,
-        default="None",
-        labels=labels,
-    ):
-        return telos.run_skill("telos-propose", slug)
+    if slug is None:
+        return telos.run_skill("telos-propose")
+    result = telos.run_skill("telos-propose", slug)
 
-    return telos.run_skill("telos-propose")
+    # only a sharpened idea (description.md written) leaves board/ideas
+    idea = board.ideas.task(slug)
+    if idea and idea.is_proposal:
+        board.propose.move(idea)
+    return result
 
 
 def add_parser(sub):
@@ -38,6 +36,6 @@ def add_parser(sub):
     parser.add_argument(
         "description",
         nargs="*",
-        help="an existing idea slug, or a fresh idea description; omit to pick from a list",
+        help="an idea or proposal slug, or a fresh idea description; omit to pick from a list",
     )
     parser.set_defaults(func=cmd_propose)

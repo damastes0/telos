@@ -12,6 +12,9 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   the supported platforms.
 
 ### Changed
+- `telos propose` finds ideas in `board/ideas/` and proposals in `board/propose/`; the bare menu has
+  "work on idea" and "update proposed tasks" sections with "create new task" as default `0`. An
+  idea moves to `board/propose/` only once the skill wrote its `description.md`.
 - Every error is an `error:` line, an optional `why:` line and a `fix:` line on stderr, exit 1.
   Scripts that read errors from stdout now see them on stderr.
 - A failed git command exits 1 instead of git's exit code.
