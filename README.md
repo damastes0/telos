@@ -30,9 +30,6 @@ telos update                      # re-render templates
 telos experts [hire|fire|hr]      # list project experts, or hire, fire or review them
 telos experts speak [<expert>]    # talk to one expert; no arg: pick from a menu
 telos idea [<text>]               # capture an idea; no arg: interactive, <text>: non-interactive
-telos idea ls                     # list raw ideas (board/ideas)
-telos idea show [<slug>]          # print an idea; no slug: pick from a menu
-telos idea suggest                # let the agent propose its own telos_* ideas
 telos propose                     # menu: work on an idea (board/ideas) or update a proposed task, 0 (default) creates a new task
 telos propose <slug>              # propose an idea (moved to board/propose once it has a description.md) or revisit a proposal
 telos propose <text...>           # text: propose a new idea from that description (one word is accepted too)
