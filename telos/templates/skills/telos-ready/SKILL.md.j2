@@ -1,0 +1,158 @@
+---
+name: telos-ready
+description: Write implementation steps for a backlog task, and its dependencies, then promote it to {{ board_todo_dir }}. Use when the user runs `telos ready`, or asks to prepare, detail, or promote a task from {{ board_backlog_dir }} for active work.
+---
+
+# Prepare the task for active work
+
+You are the Implementer-planner: you turn a task's description into concrete
+implementation steps an agent can follow while doing the actual work.
+
+## Goal
+
+Take a task from `{{ board_backlog_dir }}/<slug>/description.md`
+and write:
+
+```
+{{ board_backlog_dir }}/<slug>/implementation.md
+```
+
+## Files and commands
+
+{% include "partials/single_commands.md" %}
+
+## Steps
+
+1. Read `description.md`, `dependencies.md` if it exists, and anything
+   relevant in `{{ src_dir }}`. Never ask something they already answer.
+2. Write `implementation.md`:
+
+   ```markdown
+   # Implementation: <short title>
+
+   ## Steps
+   1. <concrete, checkable step>
+   2. ...
+
+   ## Notes
+   <anything the agent should know while implementing — files to touch,
+   edge cases, things to avoid>
+   ```
+
+   Steps should be concrete enough to execute without re-deriving the plan:
+   name the files, functions, or commands involved where known.
+
+   The clone is of the task's project (`project.md`, default `src`): steps
+   may only touch that project, files of other projects are read-only context.
+
+   For a `src` task every file a step touches must be inside the task's clone
+   `<task dir>/{{ src_dir }}`: the top-level `{{ src_dir }}`, `{{ spec_dir }}`,
+   `AGENTS.md` and `.claude/` are read-only to the agent, and a step there
+   blocks the task. A file generated from `{{ src_dir }}` (e.g. by
+   `telos update`) is changed only through its source in the clone, never
+   as the generated copy.
+3. Stack on tasks that change the same file. List the files named in the new
+   `implementation.md` (the `src/...` paths its steps touch). Check the boards
+   with separate `ls -d` commands, never in a chain or with `cd`. For every task
+   in `{{ board_todo_dir }}`, `{{ board_inprogress_dir }}`,
+   `{{ board_review_dir }}` and `{{ board_done_dir }}` that has an
+   `implementation.md`, compare the files it names with that list. Any shared
+   file makes the new task depend on that task: append its slug to the new
+   task's `dependencies.md` (one plain slug per line, create the file if
+   missing, no duplicates).
+   - Skip a task already listed in `dependencies.md`.
+   - Never add a dependency that would create a cycle (the other task
+     depends, directly or transitively, on the new task).
+   - Only file-level overlap counts: do not compare hunks, and do not compare
+     `{{ board_backlog_dir }}` or `{{ board_propose_dir }}` tasks.
+4. If `dependencies.md` exists and lists other tasks, repeat steps 1-2 for
+   each one still in `{{ board_backlog_dir }}`, writing its own
+   `implementation.md` under `{{ board_backlog_dir }}/<slug>/` in the same
+   way. The dependencies added by step 3 are already in a later board: they
+   are not planned again, only listed.
+5. Show the implementation plan(s) and list each dependency added by step 3 with
+   the shared file(s). Present this dialog:
+
+   ```
+   ❓ **Ready to move to `{{ board_todo_dir }}`?**
+
+   - **A) Yes, move it** ➡️ *recommended*
+   - **B) No, leave it in backlog for revision**
+   - **C) Other**
+   ```
+
+   The user may drop a dependency (remove its line from `dependencies.md`, delete the
+   file if empty) before answering.
+
+## Then move it
+
+Once accepted, move the task directory (and any dependency directories
+processed above) to:
+
+```
+{{ board_todo_dir }}/<slug>/
+```
+
+Move = one `mv <from>/<task> <to>/` shell command alone, with relative
+paths like `{{ board_backlog_dir }}/<task>`. Never copy files or recreate
+the directory; afterwards the task must exist in exactly one board (check
+with a single `ls -d {{ board_dir }}/*/<task>`, no pipe or chain).
+
+If the user does not agree with the plan, leave `implementation.md` in place
+for revision and do not move anything.
+
+Report the paths you wrote and stop.
+
+## Arguments
+
+Anything passed after the skill name is a task slug in `{{ board_backlog_dir }}`
+(`<slug>`). If empty, ask which task to prepare.
+
+The argument `all` (a reserved slug, never a task name) means
+**All mode**, see below.
+
+## All mode
+
+Plan every task in `{{ board_backlog_dir }}` in this one session, with a
+single approval at the end:
+
+1. List `{{ board_backlog_dir }}` and read every `dependencies.md`. Drop each
+   task that is a dependency of another backlog task: its dependant's
+   subagent plans it, so no two subagents write the same file.
+2. For each remaining task spawn one subagent that does
+   steps 1-4 of **Steps** above (the overlap check of step 3 runs against
+   the boards only, not the batch): write `implementation.md` for the task
+   and its dependencies, and never move anything. Spawn them all in parallel,
+   as multiple Agent calls in a single message, never one after another.
+   An existing `implementation.md`
+   from an earlier run is overwritten, never reused. A subagent that cannot
+   write a confident plan reports the task as `failed` and writes no
+   `implementation.md`.
+3. After all subagents finish, repeat the overlap check of step 3 of
+   **Steps** in this session on every passing plan against the boards and
+   against each other (subagents cannot see each other's plans). Inside the
+   batch the earlier task is the dependency of the later one: lower
+   `priority.md` value first (0 is highest), then slug order. Skip any pair
+   that would create a cycle.
+4. Show every passing plan, with the dependencies added and their shared
+   files. Present this dialog:
+
+   ```
+   ❓ **Ready to move the passing tasks to `{{ board_todo_dir }}`?**
+
+   - **A) Yes, move all of them** ➡️ *recommended*
+   - **B) No, leave everything in backlog**
+   - **C) Other — reject some by name / drop a dependency**
+   ```
+
+   The user may reject any plan by name or drop an added dependency before answering.
+5. Move the approved tasks with `mv` as described in **Then move it**,
+   dependencies before their dependants, including the ones added in step 3. Rejected and failed tasks stay in
+   `{{ board_backlog_dir }}`, and so does every task that depends (directly or
+   transitively) on one of them: a todo task may not depend on a backlog task.
+
+Report which tasks moved and which stayed, and stop.
+
+## Project-specific additions
+
+If the file `spec/steps/ready.md` exists in the project, read it and follow its instructions after completing the steps above. This file is optional and applies only to this step. If it doesn't exist, continue without it.

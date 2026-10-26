@@ -4,20 +4,27 @@ A board-driven workflow for projects run with an AI coding agent (Claude Code).
 Tasks move through `board/` stages: propose → backlog → todo →
 inprogress → review → done.
 
+The happy path: `init → idea → propose → plan → ready → run → merge / accept`.
+Every other command is listed under [Use](#use).
+
 ## Install
 
-Needs Python 3.11+, `jinja2` and `ruamel.yaml`, and an agent binary (`claude`) on
-your `PATH`. Put `telos/cli/telos` on your `PATH`:
+Needs Python 3.11+, Linux or macOS (Windows through WSL; native Windows is refused) and an
+agent binary (`claude`) on your `PATH`:
 
 ```bash
-pip install jinja2 ruamel.yaml
-ln -s "$PWD/telos/cli/telos" ~/.local/bin/telos
+pip install telos-board
 ```
+
+From a checkout, run `pip install .`. Check the install with `telos --version`.
+
+Upgrading? See [CHANGELOG.md](CHANGELOG.md) for what changed.
 
 ## Use
 
 ```bash
 telos                             # print help
+telos --version                   # print the installed version
 telos init [<repo> [<branch>]]    # write config, spec and skills; optionally clone <repo> into src/ (branch defaults to develop)
 telos update                      # re-render templates
 telos experts [hire|fire|hr]      # list project experts, or hire, fire or review them
@@ -28,11 +35,11 @@ telos idea show [<slug>]          # print an idea; no slug: pick from a menu
 telos idea suggest                # let the agent propose its own telos_* ideas
 telos propose                     # pick an idea from a menu and sharpen it into board/propose
 telos propose <slug>              # propose an existing idea
-telos propose <text...>           # two or more words: propose a new idea from that description
-telos plan [<slug>|<text...>]     # plan a proposed task into board/backlog; text: propose it first; no arg: pick from a menu
-telos add [<slug>|<text...>]      # write implementation steps into board/todo; text: propose and plan it first; no arg: pick from a menu, "All" (offered only with two or more backlog tasks) promotes every backlog task one by one
-telos pop [<slug>]                 # move a todo task and the todo tasks depending on it back to board/backlog; refused while a dependent is in inprogress/review
-telos drop [<slug>]                # move a task and every task depending on it to board/dropped, after a y/N prompt
+telos propose <text...>           # text: propose a new idea from that description (one word is accepted too)
+telos plan [<slug>|<text...>]     # plan a proposed task into board/backlog; two or more words: propose it first; one word that names no task fails; no arg: pick from a menu
+telos ready [<slug>|<text...>]    # write implementation steps into board/todo; two or more words: propose and plan it first; one word that names no task fails; no arg: pick from a menu, "All" (offered only with two or more backlog tasks) promotes every backlog task one by one
+telos unready [<slug>]            # move a todo task and the todo tasks depending on it back to board/backlog; refused while a dependent is in inprogress/review
+telos drop [<slug>]               # move a task and every task depending on it to board/dropped, after a y/N prompt
 telos revisit [<slug>]            # move a task and the tasks depending on it back to board/propose, deleting their src clones and branches (y/N first); subtasks of one proposal merge back into it
 telos tree                        # show task dependencies across done/review/inprogress/todo/backlog/propose (propose tasks tagged idea/proposed/revisited)
 telos next                        # show the next task `telos run` will pick
@@ -44,8 +51,8 @@ telos run [-i] [-f] [task]        # advance active tasks until all are done; -i 
 /telos-run <task>                 # agent chat: runs `telos run <task>` and reports the next step
 telos blocked                     # list active tasks with a blocked.md and how to unblock them
 telos unblock [task]              # run an interactive agent session on one blocked task (picked from a list if omitted) to diagnose and fix it, so you can step in; the stage stays
-telos done [<task>]               # start merging a done task's branch into src (archive it if it has none)
-telos accept                      # commit the merge started by `telos done` and archive the task (by default it is archived with a `compact_pending` marker, to be folded into `spec/features/` by `telos compact`; see `archive` in `.telos.yaml`; with `archive.compact_on_accept: true` its requirements are compacted immediately)
+telos merge [<task>]              # start merging a done task's branch into src (archive it if it has none)
+telos accept                      # commit the merge started by `telos merge` and archive the task (by default it is archived with a `compact_pending` marker, to be folded into `spec/features/` by `telos compact`; see `archive` in `.telos.yaml`; with `archive.compact_on_accept: true` its requirements are compacted immediately)
 telos compact                     # fold the archived tasks pending (the default, `archive.compact_on_accept: false`) into `spec/features/`, one skill run per project
 telos reject [<reason>]           # abort that merge and send the task back to todo; no reason opens $EDITOR
 ```
@@ -65,7 +72,7 @@ them, never replaces or skips them.
 | `spec/steps/idea.md`            | `telos idea`                                 |
 | `spec/steps/propose.md`         | `telos propose`                              |
 | `spec/steps/plan.md`            | `telos plan`                                 |
-| `spec/steps/add.md`             | `telos add`                                  |
+| `spec/steps/ready.md`           | `telos ready`                                |
 | `spec/steps/run.md`             | every `telos run` stage                      |
 | `spec/steps/run_todo.md`        | `telos run` on a todo task (→ inprogress)    |
 | `spec/steps/run_inprogress.md`  | `telos run` on an inprogress task (→ review) |
@@ -112,6 +119,21 @@ env:
 
 The shell wins over the config value. `.telos.yaml` is committed, so prefer
 `~/` paths over absolute home paths.
+
+## Errors
+
+Every failure prints to stderr an `error:` line naming the file, task or key, an
+optional `why:` line and a last `fix:` line with the command or edit that
+recovers, then exits 1:
+
+```
+error: task nope does not exist
+fix: list the tasks with telos tree
+```
+
+Usage errors, Ctrl-C and answering no to a confirmation (`nothing removed`,
+`nothing dropped`, `reject cancelled`) keep their plain message.
+`TELOS_DEBUG=1 telos ...` re-raises unexpected errors with the full traceback.
 
 ## Test
 

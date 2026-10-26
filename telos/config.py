@@ -1,0 +1,169 @@
+import os
+from dataclasses import dataclass, field
+import shutil
+import subprocess
+
+from ruamel.yaml import YAML
+from ruamel.yaml.comments import CommentedMap
+
+from .board import all_boards
+from .vcs import Vcs
+
+CONFIG_PATH = ".telos.yaml"
+PROJECT_DEFAULT = {"repo": "", "branch": "develop", "mode": "rw"}
+CONFIG_DEFAULT = {
+    "agent": {},
+    "sandbox": {"allow": []},
+    "env": {},
+    "skills": {},
+    "archive": {"compact": True, "compact_on_accept": False, "keep": True},
+}
+
+
+@dataclass
+class SkillSettings:
+    agent: str | None = None
+    model: str | None = None
+
+
+@dataclass
+class AgentSettings:
+    model: str | None = None
+    cli: str | None = None
+
+
+@dataclass
+class ArchiveSettings:
+    compact: bool
+    compact_on_accept: bool
+    keep: bool
+
+
+@dataclass
+class Project:
+    repo: str
+    branch: str
+    mode: str
+
+
+@dataclass
+class Config:
+    """Typed view of the loaded `.telos.yaml` dict; absent keys take defaults."""
+
+    archive: ArchiveSettings
+    projects: dict[str, Project]
+    default_agent: str | None = None
+    agents: dict[str, AgentSettings] = field(default_factory=dict)
+    skills: dict[str, SkillSettings] = field(default_factory=dict)
+    sandbox_allow: list[str] = field(default_factory=list)
+    env: dict[str, str] = field(default_factory=dict)
+
+    def agent_settings(self, name: str) -> AgentSettings:
+        return self.agents.get(name, AgentSettings())
+
+    @classmethod
+    def from_dict(cls, config: dict) -> "Config":
+        def fields_of(kind, values):
+            known = kind.__dataclass_fields__
+            return kind(**{k: v for k, v in (values or {}).items() if k in known})
+
+        def mappings(section):
+            """The mapping entries of `section`; a stanza that is not a
+            mapping is ignored."""
+            return {
+                name: values
+                for name, values in config.get(section, {}).items()
+                if isinstance(values, dict)
+            }
+
+        agent = config.get("agent", {})
+        return cls(
+            default_agent=agent.get("default"),
+            agents={n: fields_of(AgentSettings, v) for n, v in mappings("agent").items()},
+            skills={n: fields_of(SkillSettings, v) for n, v in mappings("skills").items()},
+            sandbox_allow=list(config.get("sandbox", {}).get("allow") or []),
+            env=dict(config.get("env") or {}),
+            archive=fields_of(ArchiveSettings, config.get("archive")),
+            projects={
+                n: fields_of(Project, v)
+                for n, v in mappings("project").items()
+            },
+        )
+
+
+def migrate_agent_model(config: dict) -> None:
+    """The legacy `agent.model` is the claude model."""
+    legacy_model = config["agent"].pop("model", None)
+    claude = config["agent"].get("claude")
+    claude = claude if isinstance(claude, dict) else {}
+    if legacy_model and not claude.get("model"):
+        config["agent"]["claude"] = {**claude, "model": legacy_model}
+
+
+class Projects(dict):
+    """The configured projects, `name -> {repo, branch, mode}`, and the
+    operations that change them and their clones."""
+
+    def __init__(self, telos: "Telos", projects: dict):
+        super().__init__(projects)
+        self.telos = telos
+
+    @staticmethod
+    def default_name(url: str) -> str:
+        return os.path.basename(url.rstrip("/")).removesuffix(".git")
+
+    def taken(self, name: str) -> bool:
+        return not name or name in self or os.path.exists(name)
+
+    def add(self, name: str, url: str, branch: str | None, ro: bool = False) -> None:
+        if self.taken(name):
+            raise ValueError(f"Project name `{name}` is taken")
+        # an ro project without a branch keeps the remote HEAD
+        branch = branch or (None if ro else PROJECT_DEFAULT["branch"])
+        clone = ["git", "clone", *(["-b", branch] if branch else []), url, name]
+        subprocess.run(clone, check=True)
+        if branch is None:
+            branch = Vcs(name).git("rev-parse", "--abbrev-ref", "HEAD").stdout.strip()
+        self[name] = {"repo": url, "branch": branch, "mode": "ro" if ro else "rw"}
+
+    def has_extra_rw(self) -> bool:
+        """True when a writable project besides `src` exists."""
+        return any(
+            project["mode"] == "rw" for name, project in self.items() if name != "src"
+        )
+
+    def check_removable(self, name: str) -> None:
+        """Raise ValueError unless `name` is a project nothing targets."""
+        if name == "src" or name not in self:
+            raise ValueError(f"`{name}` is not a removable project")
+        targeting = [
+            task.name
+            for board in all_boards(self.telos)
+            for task in board.tasks()
+            if task.project == name
+        ]
+        if targeting:
+            raise ValueError(f"{name} is targeted by: {', '.join(targeting)}")
+
+    def remove(self, name: str) -> None:
+        self.check_removable(name)
+        del self[name]
+        shutil.rmtree(name, ignore_errors=True)
+
+
+def config_yaml() -> YAML:
+    """Round-trip YAML: keeps the comments and key order of `.telos.yaml`."""
+    yml = YAML()
+    yml.width = 4096
+    return yml
+
+
+def sync_mapping(target, source):
+    """Make `target` hold `source`, editing in place so comments and order stay."""
+    for key in [key for key in target if key not in source]:
+        del target[key]
+    for key, value in source.items():
+        if isinstance(value, dict) and isinstance(target.get(key), CommentedMap):
+            sync_mapping(target[key], value)
+        elif key not in target or target[key] != value:
+            target[key] = value

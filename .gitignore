@@ -1,3 +1,6 @@
 __pycache__/
 .claude/.cc-writes
 .pytest_cache/
+build/
+dist/
+*.egg-info/

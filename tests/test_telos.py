@@ -1,0 +1,223 @@
+import contextlib
+import io
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+from unittest import mock
+
+from telos_loader import InTempDir
+from telos.config import CONFIG_PATH
+from telos.telos import Telos
+
+
+class TestRunSkillModel(InTempDir):
+    def model_for(self, name, **kwargs):
+        """The --model run_skill passes to claude for skill `name`."""
+        with mock.patch.object(subprocess, "run") as run:
+            Telos().run_skill(name, interactive=False, **kwargs)
+        cmd = run.call_args_list[-1].args[0]
+        return cmd[cmd.index("--model") + 1] if "--model" in cmd else None
+
+    def test_no_model_configured_passes_no_model_flag(self):
+        assert self.model_for("telos-init") is None
+
+    def test_agent_model_is_default_for_skills_not_listed(self):
+        Path(CONFIG_PATH).write_text("agent:\n  claude:\n    model: haiku\n")
+        assert self.model_for("telos-rebase") == "haiku"
+        assert self.model_for("telos-ready") == "haiku"
+
+    def test_skill_model_beats_agent_model(self):
+        Path(CONFIG_PATH).write_text(
+            "agent:\n  claude:\n    model: haiku\nskills:\n  review:\n    model: sonnet\n"
+        )
+        assert self.model_for("telos-review") == "sonnet"
+        assert self.model_for("telos-ready") == "haiku"
+
+    def test_skill_agent_beats_default_agent(self):
+        Path(CONFIG_PATH).write_text(
+            "agent:\n  default: claude\n  copilot:\n    model: sonnet\n"
+            "skills:\n  ready:\n    agent: copilot\n"
+        )
+        with mock.patch.object(subprocess, "run") as run:
+            Telos().run_skill("telos-ready", interactive=False)
+            assert run.call_args.args[0][0] == "copilot"
+            Telos().run_skill("telos-idea", interactive=False)
+            assert run.call_args.args[0][0] == "claude"
+        assert self.model_for("telos-ready") == "sonnet"
+
+    def test_copilot_argv_has_no_claude_only_flags(self):
+        Path(CONFIG_PATH).write_text("agent:\n  default: copilot\n")
+        with mock.patch.object(subprocess, "run") as run:
+            Telos().run_skill("telos-ready", interactive=False)
+        cmd = run.call_args.args[0]
+        assert cmd[:2] == ["copilot", "-p"]
+        for flag in ("--settings", "--append-system-prompt", "--allowedTools"):
+            assert flag not in cmd
+
+    def test_copilot_sandboxes_task_run_in_task_dir(self):
+        Path(CONFIG_PATH).write_text("agent:\n  default: copilot\n")
+        os.makedirs("task")
+        err = io.StringIO()
+        with mock.patch.object(subprocess, "run") as run, \
+                contextlib.redirect_stderr(err):
+            Telos().run_skill("telos-ready", allowed_dirs=["task"], interactive=False)
+        cmd = run.call_args.args[0]
+        assert cmd[0] == "copilot" and os.path.abspath("task") in cmd
+        assert "--sandbox" in cmd and "--allow-all-tools" in cmd
+        assert run.call_args.kwargs["cwd"] == os.path.abspath("task")
+        assert err.getvalue() == ""
+        for flag in ("--settings", "--append-system-prompt", "--allowedTools"):
+            assert flag not in cmd
+
+    def test_copilot_add_dirs_are_resolved_and_warn_read_only(self):
+        Path(CONFIG_PATH).write_text("agent:\n  default: copilot\n")
+        for name in ("board/review/t", "board/todo/t"):
+            Path(name).mkdir(parents=True)
+        err = io.StringIO()
+        with mock.patch.object(subprocess, "run") as run, \
+                contextlib.redirect_stderr(err):
+            Telos().run_skill(
+                "telos-ready", allowed_dirs=["board/*/t"], interactive=False
+            )
+        cmd = run.call_args.args[0]
+        add_dirs = [cmd[i + 1] for i, arg in enumerate(cmd) if arg == "--add-dir"]
+        assert f"{os.getcwd()}/board/todo/t" in add_dirs
+        assert all(os.path.isabs(d) and "*" not in d for d in add_dirs)
+        assert "stay read-only (unlike claude)" in err.getvalue()
+
+    def test_copilot_warns_when_sandbox_allow_is_set(self):
+        Path(CONFIG_PATH).write_text(
+            "agent:\n  default: copilot\nsandbox:\n  allow: [/venv]\n"
+        )
+        os.makedirs("task")
+        err = io.StringIO()
+        with mock.patch.object(subprocess, "run"), \
+                contextlib.redirect_stderr(err):
+            Telos().run_skill("telos-ready", allowed_dirs=["task"], interactive=False)
+        assert "/venv stay read-only" in err.getvalue()
+
+    def test_unknown_agent_exits(self):
+        Path(CONFIG_PATH).write_text("agent:\n  default: nope\n")
+        self.assert_error(
+            lambda: Telos().run_skill("telos-ready", interactive=False),
+            "unknown agent nope",
+            CONFIG_PATH,
+        )
+
+    def test_agent_model_is_per_agent(self):
+        Path(CONFIG_PATH).write_text(
+            "agent:\n  claude:\n    model: haiku\nskills:\n  ready:\n    agent: copilot\n"
+        )
+        assert self.model_for("telos-ready") is None
+        assert self.model_for("telos-idea") == "haiku"
+
+    def test_legacy_agent_model_becomes_claude_model(self):
+        Path(CONFIG_PATH).write_text(
+            "agent:\n  model: haiku\nskills:\n  ready:\n    agent: copilot\n"
+        )
+        config = Telos().config
+        assert config["agent"]["claude"]["model"] == "haiku"
+        assert "model" not in config["agent"]
+        assert self.model_for("telos-ready") is None
+        assert self.model_for("telos-idea") == "haiku"
+
+    def test_empty_agent_stanzas_are_not_saved(self):
+        t = Telos()
+        t.config["agent"].update(default="claude", claude={}, copilot={"model": "x"})
+        t.save()
+        agent = Telos().config["agent"]
+        assert "claude" not in agent and agent["copilot"] == {"model": "x"}
+
+    def test_skill_model_alone_leaves_other_skills_unset(self):
+        Path(CONFIG_PATH).write_text("skills:\n  ready:\n    model: opus\n")
+        assert self.model_for("telos-ready") == "opus"
+        assert self.model_for("telos-idea") is None
+
+    def test_partial_config_falls_back_to_defaults(self):
+        Path(CONFIG_PATH).write_text("sandbox:\n  allow: [~/venv]\n")
+        telos = Telos()
+        assert telos.config["sandbox"]["allow"] == ["~/venv"]
+        assert telos.projects["src"]["branch"] == "develop"
+        assert self.model_for("telos-init") is None
+
+
+class TestSkillEnv(InTempDir):
+    def env(self, config="env:\n  WEBCORE_PATH: ~/x\n", **shell):
+        if config:
+            Path(CONFIG_PATH).write_text(config)
+        with mock.patch.dict(os.environ, shell):
+            if "WEBCORE_PATH" not in shell:
+                os.environ.pop("WEBCORE_PATH", None)
+            return Telos().skill_env()
+
+    def test_config_value_set_and_home_expanded(self):
+        assert self.env()["WEBCORE_PATH"] == os.path.expanduser("~/x")
+
+    def test_shell_value_wins(self):
+        assert self.env(WEBCORE_PATH="/shell")["WEBCORE_PATH"] == "/shell"
+
+    def test_no_env_section(self):
+        assert "WEBCORE_PATH" not in self.env(config="")
+
+
+class TestRunSkillSandbox(InTempDir):
+    def run_call(self, **kwargs):
+        with mock.patch.object(subprocess, "run") as run:
+            Telos().run_skill("telos-review", interactive=False, **kwargs)
+        return run.call_args_list[-1]
+
+    def test_allowed_dirs_scope_bash_writes(self):
+        Path(CONFIG_PATH).write_text("sandbox:\n  allow: [/venv]\n")
+        for name in ("board/review/t", "board/todo/t", "board/todo/other"):
+            Path(name).mkdir(parents=True)
+
+        call = self.run_call(allowed_dirs=["board/*/t"])
+
+        root = os.getcwd()
+        cmd = call.args[0]
+        assert call.kwargs["cwd"] == f"{root}/board/review/t"
+        settings = json.loads(cmd[cmd.index("--settings") + 1])
+        sandbox = settings["sandbox"]
+        assert sandbox["enabled"] is True
+        assert sandbox["network"] == {"allowedDomains": ["*"]}
+        assert sandbox["filesystem"] == {
+            "allowWrite": [f"{root}/board/todo/t", "/venv"]
+        }
+        assert cmd[cmd.index("--add-dir") + 1] == root
+        assert f"Project root: {root}." in cmd[cmd.index("--append-system-prompt") + 1]
+
+    def test_claude_edit_rules_use_resolved_dirs(self):
+        for name in ("board/review/t", "board/todo/t"):
+            Path(name).mkdir(parents=True)
+
+        cmd = self.run_call(allowed_dirs=["board/*/t"]).args[0]
+
+        root = os.getcwd()
+        rules = cmd[cmd.index("--allowedTools") + 1].split(",")
+        assert rules == [
+            f"Edit(/{root}/board/review/t/**)",
+            f"Edit(/{root}/board/todo/t/**)",
+        ]
+
+    def test_missing_allowed_dir_exits(self):
+        self.assert_error(
+            lambda: self.run_call(allowed_dirs=["board/*/nope"]),
+            "board/*/nope",
+            "mkdir -p board/*/nope",
+        )
+
+    def test_no_allowed_dirs_passes_no_settings(self):
+        call = self.run_call()
+        assert call.kwargs["cwd"] is None
+        assert "--settings" not in call.args[0]
+
+    def test_interactive_run_passes_no_settings(self):
+        with mock.patch.object(subprocess, "run") as run, mock.patch.object(
+            sys.stdin, "isatty", return_value=True
+        ):
+            Telos().run_skill("telos-review")
+        cmd = run.call_args.args[0]
+        assert "--settings" not in cmd
+        assert "-p" not in cmd

@@ -1,7 +1,6 @@
-"""Shared test helpers: load the extensionless CLI as a module, run tests in a temp dir."""
+"""Shared test helpers: expose the CLI module as `telos`, run tests in a temp dir."""
 
-import importlib.machinery
-import importlib.util
+import contextlib
 import io
 import os
 import subprocess
@@ -11,12 +10,8 @@ from pathlib import Path
 
 from ruamel.yaml import YAML
 
-# Absolute path: tests chdir into temp dirs.
-TELOS_PATH = Path(__file__).resolve().parent.parent / "telos" / "cli" / "telos"
-
-spec = importlib.util.spec_from_loader("telos", importlib.machinery.SourceFileLoader("telos", str(TELOS_PATH)))
-telos = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(telos)
+from telos import cli as telos
+from telos.board import DEPENDENCIES_FILE, PRIORITY_FILE, TYPE_FILE
 
 
 def load_yaml(text):
@@ -38,19 +33,31 @@ class InTempDir(unittest.TestCase):
         self.addCleanup(os.chdir, os.getcwd())
         os.chdir(tmp.name)
 
+    def assert_error(self, call, what, fix):
+        """`call()` exits 1 with an `error:` line holding `what` and a `fix:`
+        line holding `fix` on stderr; returns the stderr."""
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err), self.assertRaises(SystemExit) as raised:
+            call()
+        assert raised.exception.code == 1
+        lines = err.getvalue().splitlines()
+        assert any(l.startswith("error:") and what in l for l in lines), err.getvalue()
+        assert any(l.startswith("fix:") and fix in l for l in lines), err.getvalue()
+        return err.getvalue()
+
 
 def make_task(board, slug, type=None, priority=None, dependencies=()):
     """Create board/<board>/<slug> with the metadata files given."""
     path = Path("board", board, slug)
     path.mkdir(parents=True)
     for filename, value in (
-        (telos.TYPE_FILE, type),
-        (telos.PRIORITY_FILE, priority),
+        (TYPE_FILE, type),
+        (PRIORITY_FILE, priority),
     ):
         if value is not None:
             (path / filename).write_text(f"{value}\n")
     if dependencies:
-        (path / telos.DEPENDENCIES_FILE).write_text("".join(f"{d}\n" for d in dependencies))
+        (path / DEPENDENCIES_FILE).write_text("".join(f"{d}\n" for d in dependencies))
     return path
 
 
@@ -65,3 +72,10 @@ def make_src():
     os.environ.update(env)
     subprocess.run(["git", "init", "-q", "-b", "develop", "src"], check=True)
     subprocess.run(["git", "-C", "src", "commit", "-q", "--allow-empty", "-m", "init"], check=True)
+
+
+def make_task_dir(path):
+    """Create a task dir; a propose one gets the description a proposal has."""
+    Path(path).mkdir(parents=True)
+    if Path(path).parent.name == "propose":
+        Path(path, "description.md").write_text("description")

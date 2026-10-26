@@ -1,0 +1,105 @@
+import contextlib
+import io
+import subprocess
+from pathlib import Path
+from types import SimpleNamespace
+from unittest import mock
+
+from telos_loader import InTempDir, make_src, make_task
+from telos.board import BOARD_ARCHIVE_DIR, Task
+from telos.cli import merge
+from telos.cli.common import COMPACT_PENDING_MARKER, MERGED_MARKER
+from telos.telos import SPEC_DIR, Telos
+
+
+def write_feature(self, name, *args, **kwargs):
+    """Stand-in for run_skill("telos-compact", ...): writes a feature file."""
+    Path(SPEC_DIR, "features", "f.md").write_text(f"# f\n\n- from {args[0]}\n")
+
+
+class TestMergeArchive(InTempDir):
+    def run_done(self, archive=None, skill=write_feature):
+        make_task("done", "x")
+        t = Telos()
+        t.config["archive"].update(archive or {})
+        calls = []
+
+        def run_skill(self, *args, **kwargs):
+            calls.append(args)
+            return skill(self, *args, **kwargs)
+
+        with mock.patch.object(Telos, "run_skill", run_skill):
+            with mock.patch.object(merge, "Telos", return_value=t):
+                with contextlib.redirect_stdout(io.StringIO()):
+                    return merge.cmd_merge(SimpleNamespace(task="x")), calls
+
+    def test_compact_writes_feature_and_archives(self):
+        code, calls = self.run_done({"compact_on_accept": True})
+        assert code == 0 and calls == [("telos-compact", "x", "spec/features")]
+        assert "from x" in Path("spec/features/f.md").read_text()
+        assert Path("board/archive/x").is_dir()
+
+    def test_keep_false_deletes(self):
+        code, _ = self.run_done({"compact_on_accept": True, "keep": False})
+        assert code == 0
+        assert not Path("board/done/x").exists()
+        assert not Path(BOARD_ARCHIVE_DIR, "x").exists()
+
+    def test_default_defers_compaction(self):
+        code, calls = self.run_done()
+        assert code == 0 and calls == []
+        assert Path(BOARD_ARCHIVE_DIR, "x", COMPACT_PENDING_MARKER).exists()
+
+    def test_compact_false_skips_skill(self):
+        code, calls = self.run_done({"compact": False})
+        assert code == 0 and calls == []
+        assert Path(BOARD_ARCHIVE_DIR, "x").is_dir()
+
+    def test_skill_failure_keeps_task_in_done(self):
+        def failing(self, *args, **kwargs):
+            raise subprocess.CalledProcessError(1, "claude")
+
+        code, _ = self.run_done({"compact_on_accept": True}, skill=failing)
+        assert code == 1
+        assert Path("board/done/x").is_dir()
+
+    def test_unchanged_features_count_as_success(self):
+        code, _ = self.run_done({"compact_on_accept": True}, skill=lambda *a, **k: None)
+        assert code == 0 and Path(BOARD_ARCHIVE_DIR, "x").is_dir()
+
+    def test_done_retries_archive_after_failed_accept(self):
+        make_task("done", "x")
+        Path("board/done/x", MERGED_MARKER).touch()
+        make_src()
+        t = Telos()
+        with mock.patch.object(Telos, "run_skill", write_feature):
+            with contextlib.redirect_stdout(io.StringIO()):
+                assert merge.cmd_merge(SimpleNamespace(task="x")) == 0
+        assert Path(BOARD_ARCHIVE_DIR, "x").is_dir()
+        assert not Path("board/todo/x").exists()
+
+
+class TestMerge(InTempDir):
+    def setUp(self):
+        super().setUp()
+        make_src()
+        Telos().update()
+
+    def test_done_without_a_branch_goes_back_to_todo(self):
+        make_task("done", "A")
+        repo = mock.Mock()
+        repo.exists.return_value = True
+        repo.is_clean.return_value = True
+        repo.has_branch.return_value = False
+        with (
+            mock.patch.object(merge, "check_target", return_value=None),
+            mock.patch.object(Telos, "repo", return_value=repo),
+            mock.patch.object(Telos, "base_branch", return_value="main"),
+            mock.patch.object(Task, "src_land"),
+            mock.patch.object(merge, "send_back_to_todo"),
+        ):
+            self.assert_error(
+                lambda: merge.cmd_merge(SimpleNamespace(task="A")),
+                "task A reached done with no change in its src clone",
+                "telos run A",
+            )
