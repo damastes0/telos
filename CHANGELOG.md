@@ -17,6 +17,9 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   "work on idea" and "update proposed tasks" sections with "create new task" as default `0`. An
   idea moves to `board/propose/` only once the skill wrote its `description.md`.
 
+### Removed
+- `spec/steps/<step>.md` hooks are no longer supported; migrate their instructions into `spec/rules.md` or a project skill.
+
 ## [0.5.0]
 
 ### Added
