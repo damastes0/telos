@@ -276,8 +276,9 @@ def settle_steps(
         return []
 
     steps = []
-    # merges only happen in src, so another project is never mid-merge
-    merging = merging_task(telos) if project == "src" else None
+    merging = merging_task(telos)
+    if merging and merging.project != project:
+        merging = None
     if merging:
         steps.append(
             f"{merging.name} is being merged in {repo.path}/: run `telos accept` "
