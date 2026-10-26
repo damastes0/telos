@@ -820,18 +820,10 @@ def sync_src(telos: "Telos", task: Task, base: str) -> bool:
 
 
 def run_compaction(telos: "Telos", project: str, what: str, *skill_args: str) -> bool:
-    """Run telos-compact on the project's features dir; True when it changed."""
+    """Run telos-compact on the project's features dir; False when the agent run fails."""
     target = features_dir(telos, project)
     os.makedirs(target, exist_ok=True)
 
-    def snapshot() -> dict[str, int]:
-        return {
-            f.name: f.stat().st_mtime_ns
-            for f in Path(target).iterdir()
-            if f.is_file()
-        }
-
-    before = snapshot()
     print(
         f"compacting {what} into {target}/ "
         "(telos-compact agent run, may take a few minutes)..."
@@ -845,8 +837,8 @@ def run_compaction(telos: "Telos", project: str, what: str, *skill_args: str) ->
             interactive=False,
         )
     except subprocess.CalledProcessError:
-        pass
-    return snapshot() != before
+        return False
+    return True
 
 
 def compact_task(telos: "Telos", task: Task) -> bool:

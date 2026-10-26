@@ -1,5 +1,6 @@
 import contextlib
 import io
+import subprocess
 from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
@@ -10,6 +11,11 @@ from telos.cli import common, compact
 from telos.cli.common import COMPACT_PENDING_MARKER, Telos
 from cli.test_merge import write_feature
 from cli.test_project import make_remote, run
+
+
+def crash_after_write(self, *args, **kwargs):
+    write_feature(self, *args, **kwargs)
+    raise subprocess.CalledProcessError(1, "telos-compact")
 
 
 class TestDeferredCompact(InTempDir):
@@ -51,9 +57,15 @@ class TestDeferredCompact(InTempDir):
 
     def test_compact_failure_keeps_markers(self):
         t = self.archive_deferred("x")
-        code, _ = self.compact(t, skill=lambda *a, **k: None)
+        code, _ = self.compact(t, skill=crash_after_write)
         assert code == 1
         assert Path(BOARD_ARCHIVE_DIR, "x", COMPACT_PENDING_MARKER).is_file()
+
+    def test_compact_no_change_succeeds(self):
+        t = self.archive_deferred("x")
+        code, _ = self.compact(t, skill=lambda *a, **k: None)
+        assert code == 0
+        assert not Path(BOARD_ARCHIVE_DIR, "x", COMPACT_PENDING_MARKER).exists()
 
     def test_compact_keep_false_deletes_tasks(self):
         t = self.archive_deferred("x", keep=False)
