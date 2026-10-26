@@ -9,7 +9,7 @@ from ..board import (
     STAGES,
     Task,
     all_boards,
-    dependency_met,
+    dependencies_met,
     dependents,
 )
 from ..error import fail, report
@@ -312,7 +312,7 @@ def start_branch(telos: "Telos", task: Task) -> str | None:
     """The src branch a todo task starts from, or None while it must wait.
     Every dependency has to be done, and at most one of them may have left
     an unmerged branch in src/ - the task then builds on top of it."""
-    if not all(dependency_met(telos, task, d) for d in task.dependencies):
+    if not dependencies_met(telos, task):
         return None
 
     repo = telos.repo(task.project)
@@ -322,6 +322,26 @@ def start_branch(telos: "Telos", task: Task) -> str | None:
     if branches:
         return branches[0]
     return telos.base_branch(task.project)
+
+
+def waiting_reason(telos: "Telos", task: Task) -> str:
+    """Why `start_branch` returned None for `task`."""
+    repo = telos.repo(task.project)
+    unmerged = [d for d in task.dependencies if repo.has_branch(d)]
+    if len(unmerged) > 1:
+        return (
+            "it can build on only one unmerged "
+            f"dependency branch, but {', '.join(unmerged)} are unmerged; "
+            "merge all but one with `telos merge <task>`"
+        )
+    for dependency in task.dependencies:
+        other = telos.board.done.task(dependency)
+        if other and other.project != task.project:
+            return (
+                f"waiting for {dependency} "
+                f"(project {other.project}) to be archived"
+            )
+    return "waiting for its dependencies"
 
 
 def sync_src(telos: "Telos", task: Task, base: str) -> bool:
