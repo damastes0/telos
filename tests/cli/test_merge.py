@@ -62,9 +62,9 @@ class TestMergeArchive(InTempDir):
         assert code == 1
         assert Path("board/done/x").is_dir()
 
-    def test_unchanged_features_count_as_failure(self):
+    def test_unchanged_features_count_as_success(self):
         code, _ = self.run_done({"compact_on_accept": True}, skill=lambda *a, **k: None)
-        assert code == 1 and Path("board/done/x").is_dir()
+        assert code == 0 and Path(BOARD_ARCHIVE_DIR, "x").is_dir()
 
     def test_done_retries_archive_after_failed_accept(self):
         make_task("done", "x")
