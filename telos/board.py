@@ -249,6 +249,10 @@ def dependency_met(telos: "Telos", task: Task, dependency: str) -> bool:
     return bool(done) and done.project == task.project
 
 
+def dependencies_met(telos: "Telos", task: Task) -> bool:
+    return all(dependency_met(telos, task, d) for d in task.dependencies)
+
+
 def build_plan(telos: "Telos") -> list[tuple[Board, Task]]:
     """Order the ready active tasks in the sequence `telos run` will execute them."""
     active_boards = [telos.board.review, telos.board.inprogress, telos.board.todo]

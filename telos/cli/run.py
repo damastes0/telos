@@ -3,7 +3,7 @@ import os
 import subprocess
 from collections import Counter
 from pathlib import Path
-from ..board import BOARD_DIR, Board, Task, all_boards, build_plan, dependency_met
+from ..board import BOARD_DIR, Board, Task, all_boards, build_plan, dependencies_met, dependency_met
 from ..error import fail, report
 from ..telos import Telos
 from .menu import say
@@ -14,6 +14,7 @@ from .common import (
     send_back_to_todo,
     start_branch,
     sync_src,
+    waiting_reason,
 )
 
 # agent sessions one task may use per `telos run`: ~3 inprogress/review rounds
@@ -130,26 +131,7 @@ def run_task(
     if board.name == telos.board.todo.name:
         branch = start_branch(telos, task)
         if branch is None:
-            repo = telos.repo(task.project)
-            unmerged = [d for d in task.dependencies if repo.has_branch(d)]
-            if len(unmerged) > 1:
-                say(
-                    "stop",
-                    f"skipping {task.name}: it can build on only one unmerged "
-                    f"dependency branch, but {', '.join(unmerged)} are unmerged; "
-                    "merge all but one with `telos merge <task>`",
-                )
-            else:
-                for dependency in task.dependencies:
-                    other = telos.board.done.task(dependency)
-                    if other and other.project != task.project:
-                        say(
-                            "stop",
-                            f"skipping {task.name}: waiting for {dependency} "
-                            f"(project {other.project}) to be archived",
-                        )
-                        return False
-                say("stop", f"skipping {task.name}: waiting for its dependencies")
+            say("stop", f"skipping {task.name}: {waiting_reason(telos, task)}")
             return False
 
     # the task dir (with its src/ clone) in whichever board it moves to
@@ -308,7 +290,7 @@ def cmd_run(args):
         ready = [
             (b, t)
             for b, t in plan
-            if all(dependency_met(telos, t, d) for d in t.dependencies)
+            if dependencies_met(telos, t)
         ]
         if not ready:
             break
@@ -363,9 +345,7 @@ def run_summary(
         for task in board.tasks():
             if task.is_blocked:
                 buckets["blocked"].append(task.name)
-            elif task.name in stopped and all(
-                dependency_met(telos, task, d) for d in task.dependencies
-            ):
+            elif task.name in stopped and dependencies_met(telos, task):
                 buckets["stopped"].append(task.name)
             else:
                 buckets["waiting"].append(task.name)

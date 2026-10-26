@@ -1,7 +1,7 @@
 from pathlib import Path
 
 from telos_loader import InTempDir, make_src, make_task
-from telos.board import STAGES, build_plan, dependencies_tree
+from telos.board import STAGES, build_plan, dependencies_met, dependencies_tree
 from telos.telos import Telos
 
 
@@ -77,3 +77,15 @@ class TestBuildPlan(InTempDir):
         Path("board/todo/example/dependencies.md").write_text("")
         plan = build_plan(Telos())
         assert [task.name for _, task in plan] == ["example"]
+
+    def test_dependencies_met(self):
+        task = Telos().board.todo.task("example")
+        assert dependencies_met(Telos(), task)
+
+        Path("board/todo/example/dependencies.md").write_text("lib_dep\n")
+        task = Telos().board.todo.task("example")
+        assert not dependencies_met(Telos(), task)
+
+        Path("board/done/lib_dep").mkdir(parents=True)
+        Path("board/done/lib_dep/project.md").write_text("src\n")
+        assert dependencies_met(Telos(), task)

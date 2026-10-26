@@ -75,3 +75,23 @@ class TestStartBranch(unittest.TestCase):
     def test_cross_project_dependency_archived_is_met(self):
         fake_telos, task = make(done=set(), branches=set(), deps=[])
         self.assertEqual(common.start_branch(fake_telos, task), "develop")
+
+    def test_waiting_reason(self):
+        fake_telos, task = make(done=set(), branches=set(), deps=["dep"])
+        self.assertEqual(
+            common.waiting_reason(fake_telos, task), "waiting for its dependencies"
+        )
+
+        fake_telos, task = make(
+            done={"dep"}, branches=set(), deps=["dep"], projects={"dep": "lib"}
+        )
+        self.assertEqual(
+            common.waiting_reason(fake_telos, task),
+            "waiting for dep (project lib) to be archived",
+        )
+
+    def test_waiting_reason_two_unmerged_branches(self):
+        fake_telos, task = make(
+            done={"A", "B"}, branches={"A", "B"}, deps=["A", "B"]
+        )
+        self.assertIn("A, B are unmerged", common.waiting_reason(fake_telos, task))
