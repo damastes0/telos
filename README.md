@@ -58,24 +58,6 @@ Every command except `init` needs a `.telos.yaml` in the current directory (an e
 
 `telos init` writes `spec/telos.md`, which explains the workflow in full.
 
-## Customizing steps
-
-A project can add instructions to a step by creating `spec/steps/<step>.md`.
-The file is optional and applied *after* the built-in instructions: it adds to
-them, never replaces or skips them.
-
-| File                            | Applies to                                   |
-|---------------------------------|----------------------------------------------|
-| `spec/steps/idea.md`            | `telos idea`                                 |
-| `spec/steps/propose.md`         | `telos propose`                              |
-| `spec/steps/plan.md`            | `telos plan`                                 |
-| `spec/steps/ready.md`           | `telos ready`                                |
-| `spec/steps/run.md`             | every `telos run` stage                      |
-| `spec/steps/run_inprogress.md`  | `telos run` on an inprogress task (→ review) |
-| `spec/steps/run_review.md`      | `telos run` on a review task (→ done / back) |
-
-For `telos run`, `run.md` is applied first, then the stage-specific file.
-
 ## Agent sandbox
 
 A non-interactive `telos run` agent has network access and can run any
