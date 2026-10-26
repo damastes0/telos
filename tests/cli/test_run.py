@@ -392,6 +392,19 @@ class TestRebaseTask(InTempDir):
         # aborted: back on the task's original commit, base not applied
         assert self.src.rev("HEAD") == original
         assert not self.src.contains("origin/develop")
+        blocked = Path(self.task.blocked_md).read_text()
+        assert "Stage:** rebase onto develop" in blocked
+        assert "What failed" in blocked
+        assert "Tried" in blocked
+        assert f"telos unblock {NAME}" in blocked
+
+    def test_restart_moves_review_task_to_inprogress(self):
+        self.advance_base("other\n")
+        self.task = self.telos.board.review.move(self.task)
+        self.src = self.task.src
+        self.run_rebase(lambda: None)
+        assert os.path.isdir(os.path.join("board/inprogress", NAME))
+        assert not os.path.exists(os.path.join("board/inprogress", NAME, "next"))
 
 
 class TestDoneConflict(InTempDir):
