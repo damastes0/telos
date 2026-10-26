@@ -23,5 +23,5 @@ class TestNext(InTempDir):
         assert self.run_next() == "no tasks available for execution\n"
 
     def test_prints_the_next_task(self):
-        make_task("todo", "x")
-        assert self.run_next() == "todo: x\n"
+        make_task("ready", "x")
+        assert self.run_next() == "ready: x\n"

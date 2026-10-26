@@ -6,7 +6,7 @@ from pathlib import Path
 from ..error import fail
 from ..telos import Telos
 from ..board import dependents
-from .common import merging_task, send_back_to_todo
+from .common import merging_task, send_back_to_ready
 
 
 def editor_text() -> str:
@@ -31,9 +31,9 @@ def cmd_reject(args):
         return 1
 
     telos.repo(task.project).git("merge", "--abort", check=True)
-    send_back_to_todo(task, reason)
+    send_back_to_ready(task, reason)
 
-    # tasks past todo that build on a rejected task would block the board
+    # tasks past ready that build on a rejected task would block the board
     # (a dependency in an earlier board), so they are sent back as well
     rejected = {task.name}
     later_boards = [telos.board.inprogress, telos.board.review, telos.board.done]
@@ -44,7 +44,7 @@ def cmd_reject(args):
             "Revisit this task once it is fixed and done: rebuild on top "
             "of its new work."
         )
-        send_back_to_todo(other, reason)
+        send_back_to_ready(other, reason)
         rejected.add(other.name)
     return 0
 
@@ -52,7 +52,7 @@ def cmd_reject(args):
 def add_parser(sub):
     parser = sub.add_parser(
         "reject",
-        help="abort the merge started by `telos merge` and send the task back to todo",
+        help="abort the merge started by `telos merge` and send the task back to ready",
     )
     parser.add_argument(
         "reason",

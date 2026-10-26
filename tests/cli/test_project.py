@@ -82,7 +82,7 @@ class TestProjectCommand(InTempDir):
 
     def test_remove_refused_while_a_task_targets_it(self):
         run("project", "add", make_remote("lib"))
-        task = make_task("todo", "t")
+        task = make_task("ready", "t")
         (task / "project.md").write_text("lib\n")
         code, _, err = run("project", "remove", "lib", answers=["y"])
         self.assertEqual(code, 1)
@@ -160,38 +160,38 @@ class TestProjectTarget(InTempDir):
             (path / PROJECT_FILE).write_text(f"{project}\n")
         return Task(str(path))
 
-    def run_task(self, task, board="todo"):
+    def run_task(self, task, board="ready"):
         t = Telos()
         board = getattr(t.board, board)
         with redirect_stdout(StringIO()), mock.patch.object(Telos, "run_skill"):
             return run_cmd.run_task(t, board, board.task(task.name), interactive=False)
 
     def test_missing_project_is_src(self):
-        self.assertEqual(self.make_task("todo", "a").project, "src")
+        self.assertEqual(self.make_task("ready", "a").project, "src")
 
     def test_project_file_names_the_project(self):
-        self.assertEqual(self.make_task("todo", "a", "lib").project, "lib")
+        self.assertEqual(self.make_task("ready", "a", "lib").project, "lib")
 
     def test_ro_target_is_refused_without_clone(self):
-        task = self.make_task("todo", "a", "docs")
+        task = self.make_task("ready", "a", "docs")
         self.assertFalse(self.run_task(task))
-        self.assertFalse(Path("board/todo/a/src").exists())
+        self.assertFalse(Path("board/ready/a/src").exists())
 
     def test_unknown_target_is_refused(self):
-        task = self.make_task("todo", "a", "nope")
+        task = self.make_task("ready", "a", "nope")
         what, fix = common.check_target(Telos(), task, "run")
         self.assertIn("unknown", what)
-        self.assertEqual(fix, "edit board/todo/a/project.md")
+        self.assertEqual(fix, "edit board/ready/a/project.md")
 
     def test_run_clones_from_the_project(self):
-        task = self.make_task("todo", "a", "lib")
+        task = self.make_task("ready", "a", "lib")
         self.run_task(task)
         clone = Path("board/inprogress/a/src")
         self.assertEqual(os.path.basename(git(clone, "remote", "get-url", "origin").strip()), "lib")
         self.assertEqual(git(clone, "branch", "--show-current").strip(), "a")
 
     def test_done_and_accept_merge_into_the_project(self):
-        task = self.make_task("todo", "a", "lib")
+        task = self.make_task("ready", "a", "lib")
         self.run_task(task)
         clone = Path("board/inprogress/a/src")
         Path(clone, "f.txt").write_text("x")

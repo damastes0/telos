@@ -73,7 +73,7 @@ class TestRunSkillModel(InTempDir):
 
     def test_copilot_add_dirs_are_resolved_and_warn_read_only(self):
         Path(CONFIG_PATH).write_text("agent:\n  default: copilot\n")
-        for name in ("board/review/t", "board/todo/t"):
+        for name in ("board/review/t", "board/ready/t"):
             Path(name).mkdir(parents=True)
         err = io.StringIO()
         with mock.patch.object(subprocess, "run") as run, \
@@ -83,7 +83,7 @@ class TestRunSkillModel(InTempDir):
             )
         cmd = run.call_args.args[0]
         add_dirs = [cmd[i + 1] for i, arg in enumerate(cmd) if arg == "--add-dir"]
-        assert f"{os.getcwd()}/board/todo/t" in add_dirs
+        assert f"{os.getcwd()}/board/ready/t" in add_dirs
         assert all(os.path.isabs(d) and "*" not in d for d in add_dirs)
         assert "stay read-only (unlike claude)" in err.getvalue()
 
@@ -170,26 +170,26 @@ class TestRunSkillSandbox(InTempDir):
 
     def test_allowed_dirs_scope_bash_writes(self):
         Path(CONFIG_PATH).write_text("sandbox:\n  allow: [/venv]\n")
-        for name in ("board/review/t", "board/todo/t", "board/todo/other"):
+        for name in ("board/done/t", "board/ready/t", "board/ready/other"):
             Path(name).mkdir(parents=True)
 
         call = self.run_call(allowed_dirs=["board/*/t"])
 
         root = os.getcwd()
         cmd = call.args[0]
-        assert call.kwargs["cwd"] == f"{root}/board/review/t"
+        assert call.kwargs["cwd"] == f"{root}/board/done/t"
         settings = json.loads(cmd[cmd.index("--settings") + 1])
         sandbox = settings["sandbox"]
         assert sandbox["enabled"] is True
         assert sandbox["network"] == {"allowedDomains": ["*"]}
         assert sandbox["filesystem"] == {
-            "allowWrite": [f"{root}/board/todo/t", "/venv"]
+            "allowWrite": [f"{root}/board/ready/t", "/venv"]
         }
         assert cmd[cmd.index("--add-dir") + 1] == root
         assert f"Project root: {root}." in cmd[cmd.index("--append-system-prompt") + 1]
 
     def test_claude_edit_rules_use_resolved_dirs(self):
-        for name in ("board/review/t", "board/todo/t"):
+        for name in ("board/done/t", "board/ready/t"):
             Path(name).mkdir(parents=True)
 
         cmd = self.run_call(allowed_dirs=["board/*/t"]).args[0]
@@ -197,8 +197,8 @@ class TestRunSkillSandbox(InTempDir):
         root = os.getcwd()
         rules = cmd[cmd.index("--allowedTools") + 1].split(",")
         assert rules == [
-            f"Edit(/{root}/board/review/t/**)",
-            f"Edit(/{root}/board/todo/t/**)",
+            f"Edit(/{root}/board/done/t/**)",
+            f"Edit(/{root}/board/ready/t/**)",
         ]
 
     def test_missing_allowed_dir_exits(self):

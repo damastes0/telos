@@ -1,7 +1,7 @@
 # Telos
 
 A board-driven workflow for projects run with an AI coding agent (Claude Code).
-Tasks move through `board/` stages: ideas → propose → backlog → todo →
+Tasks move through `board/` stages: ideas → propose → backlog → ready →
 inprogress → review → done.
 
 The happy path: `init → idea → propose → plan → ready → run → merge / accept`.
@@ -34,11 +34,11 @@ telos propose                     # menu: work on an idea (board/ideas) or updat
 telos propose <slug>              # propose an idea (moved to board/propose once it has a description.md) or revisit a proposal
 telos propose <text...>           # text: propose a new idea from that description (one word is accepted too)
 telos plan [<slug>|<text...>]     # plan a proposed task into board/backlog; two or more words: propose it first; one word that names no task fails; no arg: pick from a menu
-telos ready [<slug>|<text...>]    # write implementation steps into board/todo; two or more words: propose and plan it first; one word that names no task fails; no arg: pick from a menu, "All" (offered only with two or more backlog tasks) promotes every backlog task one by one
-telos unready [<slug>]            # move a todo task and the todo tasks depending on it back to board/backlog; refused while a dependent is in inprogress/review
+telos ready [<slug>|<text...>]    # write implementation steps into board/ready; two or more words: propose and plan it first; one word that names no task fails; no arg: pick from a menu, "All" (offered only with two or more backlog tasks) promotes every backlog task one by one
+telos unready [<slug>]            # move a ready task and the ready tasks depending on it back to board/backlog; refused while a dependent is in inprogress/review
 telos drop [<slug>]               # move a task and every task depending on it to board/dropped, after a y/N prompt
 telos revisit [<slug>]            # move a task and the tasks depending on it back to board/propose, deleting their src clones and branches (y/N first); subtasks of one proposal merge back into it
-telos tree                        # show task dependencies across done/review/inprogress/todo/backlog/propose/ideas (propose tasks tagged proposed/revisited)
+telos tree                        # show task dependencies across done/review/inprogress/ready/backlog/propose/ideas (propose tasks tagged proposed/revisited)
 telos next                        # show the next task `telos run` will pick
 telos status                      # count tasks per stage and check every rw project
 telos project                     # list projects: name, repo, branch, mode
@@ -51,7 +51,7 @@ telos unblock [task]              # run an interactive agent session on one bloc
 telos merge [<task>]              # start merging a done task's branch into src (archive it if it has none)
 telos accept                      # commit the merge started by `telos merge` and archive the task (by default it is archived with a `compact_pending` marker, to be folded into `spec/features/` by `telos compact`; see `archive` in `.telos.yaml`; with `archive.compact_on_accept: true` its requirements are compacted immediately)
 telos compact                     # fold the archived tasks pending (the default, `archive.compact_on_accept: false`) into `spec/features/`, one skill run per project
-telos reject [<reason>]           # abort that merge and send the task back to todo; no reason opens $EDITOR
+telos reject [<reason>]           # abort that merge and send the task back to ready; no reason opens $EDITOR
 ```
 
 Every command except `init` needs a `.telos.yaml` in the current directory (an empty one is fine) and exits 1 without it; `-h` always works.
@@ -71,7 +71,6 @@ them, never replaces or skips them.
 | `spec/steps/plan.md`            | `telos plan`                                 |
 | `spec/steps/ready.md`           | `telos ready`                                |
 | `spec/steps/run.md`             | every `telos run` stage                      |
-| `spec/steps/run_todo.md`        | `telos run` on a todo task (→ inprogress)    |
 | `spec/steps/run_inprogress.md`  | `telos run` on an inprogress task (→ review) |
 | `spec/steps/run_review.md`      | `telos run` on a review task (→ done / back) |
 

@@ -16,11 +16,11 @@ Telos guides ideas generation and task management through a kanban-style board o
 
 Tasks move left to right.
 ```
-ideas -> propose -> backlog -> todo -> inprogress -> review -> done -> archive
+ideas -> propose -> backlog -> ready -> inprogress -> review -> done -> archive
 
 ```
 User can skip the ideas, propose and backlog stages if appropriate.
-todo -> inprogress -> review -> done are the main stages for active tasks.
+ready -> inprogress -> review -> done are the main stages for active tasks.
 `telos drop` moves a task from any stage to `{{ board_dir }}/dropped/`, a side exit, not a stage.
 
 ## Stages
@@ -52,11 +52,11 @@ creates `{{ board_propose_dir }}/<slug>/plan.md` with the execution plan for the
 A revisited task that was not re-proposed (the directory holds files beyond `idea.md`, `description.md`, `type.md` and `plan.md`) makes `telos plan` warn, ask whether to plan anyway, and on yes plan with all its files as input.
 `telos plan` without a slug shows the same menu as `telos propose` limited to proposals, tagged `(proposed)` or `(revisited)`, revisited last.
 `telos plan <description...>` (an argument that is not a task in `{{ board_propose_dir }}`) first runs `telos propose` on the description, then plans the new task; each stage is a separate skill run (propose and plan write first, then ask for adjustments), and the chain stops with a `next:` hint if a stage creates no task.
-`telos unready [<task>]` for a task in `{{ board_todo_dir }}` moves it and every todo task depending on it (transitively, via `dependencies.md`) back to `{{ board_backlog_dir }}` unchanged (`implementation.md`, `blocked*.md`, `reject*.md` and the `src/` clone are kept). If a dependent is in inprogress or review, it moves nothing, lists them and exits non-zero. It runs no agent and asks no confirmation.
+`telos unready [<task>]` for a task in `{{ board_ready_dir }}` moves it and every ready task depending on it (transitively, via `dependencies.md`) back to `{{ board_backlog_dir }}` unchanged (`implementation.md`, `blocked*.md`, `reject*.md` and the `src/` clone are kept). If a dependent is in inprogress or review, it moves nothing, lists them and exits non-zero. It runs no agent and asks no confirmation.
 
 `telos drop [<task>]` moves a task from any board, plus every task depending on it (transitively), to `{{ board_dir }}/dropped/`, which is a side exit, not a stage: `tree`, `plan`, `run` and `status` ignore it. When there are dependents it lists them and asks `y/N` first (no answer counts as no). It deletes their `src/` clones and is refused while one of them is being merged (`telos reject` first). It runs no agent.
 
-`telos revisit [<task>]` moves a task from backlog, todo, inprogress, review or done back to `{{ board_propose_dir }}`, together with every task depending on it (transitively, via `dependencies.md`). The task's `src/` clone and its `<slug>` branch in `src/` are deleted (their code changes are lost); everything else in the task directory is kept. It refuses (non-zero, nothing moved) when the task or a dependent is the one `telos merge` is merging (`telos reject` it first) or when a moved name already exists in propose, and rejects archived and unknown tasks; a task already in propose just prints `next: telos propose <slug>`. When dependents move or a clone or branch is deleted it lists them and asks one y/N confirmation; `n` changes nothing. Without a slug it shows a menu of every task on backlog, todo, inprogress, review and done with its board, or prints `nothing to revisit` when there is none. It ends with `next: telos propose <slug>`.
+`telos revisit [<task>]` moves a task from backlog, ready, inprogress, review or done back to `{{ board_propose_dir }}`, together with every task depending on it (transitively, via `dependencies.md`). The task's `src/` clone and its `<slug>` branch in `src/` are deleted (their code changes are lost); everything else in the task directory is kept. It refuses (non-zero, nothing moved) when the task or a dependent is the one `telos merge` is merging (`telos reject` it first) or when a moved name already exists in propose, and rejects archived and unknown tasks; a task already in propose just prints `next: telos propose <slug>`. When dependents move or a clone or branch is deleted it lists them and asks one y/N confirmation; `n` changes nothing. Without a slug it shows a menu of every task on backlog, ready, inprogress, review and done with its board, or prints `nothing to revisit` when there is none. It ends with `next: telos propose <slug>`.
 A task with `origin/<origin_slug>/` is revisited as that proposal instead: every task on backlog..done with the same origin (plus their dependents) merges into one `{{ board_propose_dir }}/<origin_slug>/` holding the origin's `description.md`, `type.md` (and `idea.md`), with each sibling's own files under `subtasks/<sibling>/` and the slugs of siblings already in `{{ board_dir }}/archive/` in `archived.md`. It refuses (non-zero, nothing moved) while a sibling is in done (`telos merge` it first) or when `{{ board_propose_dir }}/<origin_slug>/` exists; dependents with another origin or none move to propose as separate tasks, and it always asks the y/N confirmation. It ends with `next: telos propose <origin_slug>`.
 A task without `origin/` (including an unsplit plan) takes the plain path back to propose.
 
@@ -76,40 +76,40 @@ Each directory contains the following files:
   `telos ready all` adds nothing when any backlog task targets an unknown or
   `ro` project: fix its `project.md` first.
 
-### Todo
+### Ready
 Tasks in this phase are prepared for active work. An execution plan for the task is created and the task is prepared for active work.
 `telos ready <slug>` creates `{{ board_backlog_dir }}/<slug>/implementation.md`` with implementation steps for agent.
 If task has dependencies, they are also analyzed and for each one of them `implementation.md` is created under the corresponding directory in `{{ board_backlog_dir }}/<slug>/`.
-If user accepts the implementation plan, the task is moved to the todo stage to `{{ board_todo_dir }}/<slug>/`.
-`telos ready` without a slug and with at least one backlog task offers a menu ending with a None entry (exits without running a session), and, with two or more backlog tasks, "All" as the default entry (with one task the menu is just that task and None): it runs one agent session that plans every backlog task with one subagent each (sequentially) and asks for a single approval at the end. Approved tasks move to todo; rejected or failed plans, and the tasks depending on them, stay in the backlog, while the others are unaffected.
+If user accepts the implementation plan, the task is moved to the ready stage to `{{ board_ready_dir }}/<slug>/`.
+`telos ready` without a slug and with at least one backlog task offers a menu ending with a None entry (exits without running a session), and, with two or more backlog tasks, "All" as the default entry (with one task the menu is just that task and None): it runs one agent session that plans every backlog task with one subagent each (sequentially) and asks for a single approval at the end. Approved tasks move to ready; rejected or failed plans, and the tasks depending on them, stay in the backlog, while the others are unaffected.
 
-`telos ready` also adds to the new task's `dependencies.md` every task in `{{ board_todo_dir }}`, `{{ board_inprogress_dir }}`, `{{ board_review_dir }}` or `{{ board_done_dir }}` whose `implementation.md` names a file the new plan touches; the plan shows each such dependency with the shared files and the user can drop it. In All mode the check also covers the batch (priority first, then slug order). Existing `start_branch` stacking is unchanged.
+`telos ready` also adds to the new task's `dependencies.md` every task in `{{ board_ready_dir }}`, `{{ board_inprogress_dir }}`, `{{ board_review_dir }}` or `{{ board_done_dir }}` whose `implementation.md` names a file the new plan touches; the plan shows each such dependency with the shared files and the user can drop it. In All mode the check also covers the batch (priority first, then slug order). Existing `start_branch` stacking is unchanged.
 
-`telos ready <description...>` (an argument that is not a task in `{{ board_backlog_dir }}`) runs the `telos plan <description...>` chain, then `telos-ready` on each new backlog task, so one command takes a description to `{{ board_todo_dir }}`. Each stage is a separate skill run (only `telos-ready` asks for approval); the chain stops with `error:` / `fix:` lines if a stage creates no task. The description goes only to propose.
+`telos ready <description...>` (an argument that is not a task in `{{ board_backlog_dir }}`) runs the `telos plan <description...>` chain, then `telos-ready` on each new backlog task, so one command takes a description to `{{ board_ready_dir }}`. Each stage is a separate skill run (only `telos-ready` asks for approval); the chain stops with `error:` / `fix:` lines if a stage creates no task. The description goes only to propose.
 
 ### Inprogress -> Review -> Done
 Tasks in this phase are actively worked on by the agent. Task are chosen automatically based on priority and dependencies and based on the phase they are in.
-`telos run` is used to move tasks through the stages from todo to inprogress, and eventually to review and done. It keeps going until every active task is done, or until all remaining tasks are skipped. It works depth-first: the best ready task is driven through its stages until it is done or stopped before any other task starts, then it re-plans. `telos run -f/--force` retries blocked tasks instead of skipping them: their `blocked.md` is renamed to the next `blocked_<n>.md` and the task runs; a task that blocks again sits out the rest of the run. `-i` and `-f` are independent and can be combined (`-if`).
+`telos run` is used to move tasks through the stages from ready to inprogress, and eventually to review and done. It keeps going until every active task is done, or until all remaining tasks are skipped. It works depth-first: the best ready task is driven through its stages until it is done or stopped before any other task starts, then it re-plans. `telos run -f/--force` retries blocked tasks instead of skipping them: their `blocked.md` is renamed to the next `blocked_<n>.md` and the task runs; a task that blocks again sits out the rest of the run. `-i` and `-f` are independent and can be combined (`-if`).
 Tasks are selected for execution as follows:
 - pick the next task from the review based on priority and dependencies, if any
 - pick the next task from the inprogress based on priority and dependencies, if any
-- pick the next task from the todo based on priority and dependencies, if any
-- no tasks available for execution; when todo, inprogress and review are all empty, `telos run` also hints at the next step: add backlog tasks to todo with `telos ready`, or, if the backlog is empty, define new tasks with `telos idea` / `telos propose`
+- pick the next task from ready based on priority and dependencies, if any
+- no tasks available for execution; when ready, inprogress and review are all empty, `telos run` also hints at the next step: add backlog tasks to ready with `telos ready`, or, if the backlog is empty, define new tasks with `telos idea` / `telos propose`
 If task is from:
 - review phase - review is done and if there are some issues or feedback, the `{{ board_review_dir }}/<slug>/review.md` is created, 
   and task is sent back to the inprogress stage to `{{ board_inprogress_dir }}/<slug>/`, if there are no issues or feedback
   task is moved to the done stage to `{{ board_done_dir }}/<slug>/` (name unchanged, so dependencies keep resolving).
-  Before a task is left in done, telos test-merges its branch (`git merge-tree`, no working tree change) against the branch of every other done task not yet merged into the base; on a conflict the task gets those tasks added to its `dependencies.md`, a note naming them and the conflicting files is appended to `reject.md`, and it goes to `{{ board_todo_dir }}` instead of done, then waits like any task with unmerged dependencies. Conflicts with the base branch are not checked (review already rebases).
+  Before a task is left in done, telos test-merges its branch (`git merge-tree`, no working tree change) against the branch of every other done task not yet merged into the base; on a conflict the task gets those tasks added to its `dependencies.md`, a note naming them and the conflicting files is appended to `reject.md`, and it goes to `{{ board_ready_dir }}` instead of done, then waits like any task with unmerged dependencies. Conflicts with the base branch are not checked (review already rebases).
 - inprogress phase and review.md exists - task applies the feedback from the review and when completed renames review.md to the next free review_<n>.md (review_0.md, review_1.md, ...) and sends task to `{{ board_review_dir }}/<slug>/`.
 - inprogress phase - if all implementation steps are completed successfully, the task is moved to the review stage to `{{ board_review_dir }}/<slug>/`.
-- todo phase - task is selected for execution and moved to the inprogress stage to `{{ board_inprogress_dir }}/<slug>/`.
+- ready phase - task is selected for execution and moved to the inprogress stage to `{{ board_inprogress_dir }}/<slug>/`.
 
 Stuck tasks:
-- `telos blocked` lists the tasks in todo, inprogress and review that have a `blocked.md`, with their "To unblock" line.
+- `telos blocked` lists the tasks in ready, inprogress and review that have a `blocked.md`, with their "To unblock" line.
 - `telos project` lists the projects in the config's `project:` map (`<name>: {repo, branch, mode}`, `mode` `rw` by default or `ro`; a legacy top-level `src:` is read as `project.src`). `telos project add <url> [<branch>] [--ro] [--name <name>]` clones into `./<name>/` (name from the URL, asked again on a clash; `--name <name>` sets it and never prompts, a taken name exits 1), records it; an `ro` project is checked out once at its branch or tag and never pulled. `telos project remove <name>` is refused while a non-archived task targets the project, otherwise asks `y/N`, then deletes the entry and the clone. `telos status` reports every `rw` project.
-- `telos unblock [task]` runs an interactive agent session on that one blocked task so you can step in, picked from a menu of the blocked tasks when omitted (it must be in todo, inprogress or review, and have a `blocked.md`). The agent finds the cause, fixes it and runs the checks; on success `blocked.md` is renamed to `blocked_<n>.md`, otherwise it is overwritten with what was found. The task never changes stage: the next `telos run` continues from there.
+- `telos unblock [task]` runs an interactive agent session on that one blocked task so you can step in, picked from a menu of the blocked tasks when omitted (it must be in ready, inprogress or review, and have a `blocked.md`). The agent finds the cause, fixes it and runs the checks; on success `blocked.md` is renamed to `blocked_<n>.md`, otherwise it is overwritten with what was found. The task never changes stage: the next `telos run` continues from there.
 
-`implementation.md` is never modified once the task is in todo. Agent notes live in separate files in the task directory:
+`implementation.md` is never modified once the task is in ready. Agent notes live in separate files in the task directory:
 - `blocked.md` - written by the agent when it has to stop without finishing (stage, what failed, why, what was tried, how to unblock). It is overwritten on a new block and renamed to the next free `blocked_<n>.md` once the problem is resolved (by `telos unblock`, or by `telos run -f`, which moves it aside and runs the task; plain `telos run` skips tasks that have a `blocked.md`, printing where to look). `ls {{ board_dir }}/*/*/blocked.md` lists the tasks that are stuck right now.
 - `restarted.md` - written when a rebase is given up and the branch is rebuilt from the base. It means every step must be redone, and is renamed to the next free `restarted_<n>.md` when the work is done. A restart is not a block.
 
@@ -128,7 +128,7 @@ in `{{ src_dir }}/` (`git merge --no-commit --no-ff`) and waits for your review:
 
 - `telos accept` commits the merge, deletes the branch and archives the task.
 - `telos reject ["<reason>"]` aborts the merge, appends the reason to the task's
-  `reject.md` and moves the task back to `{{ board_dir }}/todo/`. The next `telos run` uses
+  `reject.md` and moves the task back to `{{ board_dir }}/ready/`. The next `telos run` uses
   `reject.md` as its guide for the fix, and when the fix is done renames it to the
   next free `reject_<n>.md` (`reject_0.md`, `reject_1.md`, ...), as with reviews.
   Without a reason it opens `$EDITOR` (default `vi`); an empty text cancels the reject

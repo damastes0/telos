@@ -13,9 +13,9 @@ from .common import (
 def cmd_ready(args):
     telos = Telos()
 
-    if steps := settle_steps(telos, allow_todo=True):
+    if steps := settle_steps(telos, allow_ready=True):
         fail(
-            "cannot move a new task to todo: not everything is done, merged and clean",
+            "cannot move a new task to ready: not everything is done, merged and clean",
             "; ".join(steps),
         )
 
@@ -68,7 +68,7 @@ def add_from_description(telos: "Telos", description: str) -> int:
             report(*problem)
             report(f"plan stopped, task left in board/backlog/{slug}", f"telos ready {slug}")
             return 1
-        planned = run_skill_for_new_tasks(telos, board.todo, "telos-ready", slug)
+        planned = run_skill_for_new_tasks(telos, board.ready, "telos-ready", slug)
         if not planned:
             report(f"plan stopped, task left in board/backlog/{slug}", f"telos ready {slug}")
             return 1
@@ -77,7 +77,7 @@ def add_from_description(telos: "Telos", description: str) -> int:
 
 def add_parser(sub):
     parser = sub.add_parser(
-        "ready", help="write implementation steps for a backlog task and move it to todo"
+        "ready", help="write implementation steps for a backlog task and move it to ready"
     )
     parser.add_argument(
         "slug",

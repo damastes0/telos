@@ -25,7 +25,7 @@ def cmd_unblock(args):
     found = find_task(active_boards(telos), name)
     if found is None:
         fail(
-            f"task {name} is not in todo, inprogress or review",
+            f"task {name} is not in ready, inprogress or review",
             "list the blocked tasks with telos blocked",
         )
     _, task = found
@@ -55,6 +55,6 @@ def add_parser(sub):
     parser.add_argument(
         "task",
         nargs="?",
-        help="a blocked task in todo, inprogress or review; omit to pick from a list",
+        help="a blocked task in ready, inprogress or review; omit to pick from a list",
     )
     parser.set_defaults(func=cmd_unblock)

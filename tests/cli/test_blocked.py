@@ -29,7 +29,7 @@ class TestBlocked(InTempDir):
             (path / "blocked.md").write_text(BLOCKED)
 
     def test_lists_only_active_blocked_tasks(self):
-        self.make_task("todo", "alpha", blocked=True)
+        self.make_task("ready", "alpha", blocked=True)
         self.make_task("inprogress", "beta", blocked=True)
         self.make_task("review", "gamma", blocked=True)
         self.make_task("inprogress", "delta")

@@ -1,6 +1,6 @@
 ---
 name: telos-ready
-description: Write implementation steps for a backlog task, and its dependencies, then promote it to {{ board_todo_dir }}. Use when the user runs `telos ready`, or asks to prepare, detail, or promote a task from {{ board_backlog_dir }} for active work.
+description: Write implementation steps for a backlog task, and its dependencies, then promote it to {{ board_ready_dir }}. Use when the user runs `telos ready`, or asks to prepare, detail, or promote a task from {{ board_backlog_dir }} for active work.
 ---
 
 # Prepare the task for active work
@@ -54,7 +54,7 @@ and write:
 3. Stack on tasks that change the same file. List the files named in the new
    `implementation.md` (the `src/...` paths its steps touch). Check the boards
    with separate `ls -d` commands, never in a chain or with `cd`. For every task
-   in `{{ board_todo_dir }}`, `{{ board_inprogress_dir }}`,
+   in `{{ board_ready_dir }}`, `{{ board_inprogress_dir }}`,
    `{{ board_review_dir }}` and `{{ board_done_dir }}` that has an
    `implementation.md`, compare the files it names with that list. Any shared
    file makes the new task depend on that task: append its slug to the new
@@ -74,7 +74,7 @@ and write:
    the shared file(s). Present this dialog:
 
    ```
-   ❓ **Ready to move to `{{ board_todo_dir }}`?**
+   ❓ **Ready to move to `{{ board_ready_dir }}`?**
 
    - **A) Yes, move it** ➡️ *recommended*
    - **B) No, leave it in backlog for revision**
@@ -90,7 +90,7 @@ Once accepted, move the task directory (and any dependency directories
 processed above) to:
 
 ```
-{{ board_todo_dir }}/<slug>/
+{{ board_ready_dir }}/<slug>/
 ```
 
 Move = one `mv <from>/<task> <to>/` shell command alone, with relative
@@ -138,7 +138,7 @@ single approval at the end:
    files. Present this dialog:
 
    ```
-   ❓ **Ready to move the passing tasks to `{{ board_todo_dir }}`?**
+   ❓ **Ready to move the passing tasks to `{{ board_ready_dir }}`?**
 
    - **A) Yes, move all of them** ➡️ *recommended*
    - **B) No, leave everything in backlog**
@@ -149,7 +149,7 @@ single approval at the end:
 5. Move the approved tasks with `mv` as described in **Then move it**,
    dependencies before their dependants, including the ones added in step 3. Rejected and failed tasks stay in
    `{{ board_backlog_dir }}`, and so does every task that depends (directly or
-   transitively) on one of them: a todo task may not depend on a backlog task.
+   transitively) on one of them: a ready task may not depend on a backlog task.
 
 Report which tasks moved and which stayed, and stop.
 

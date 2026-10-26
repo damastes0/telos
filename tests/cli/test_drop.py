@@ -14,11 +14,11 @@ class TestDrop(InTempDir):
     def setUp(self):
         super().setUp()
         Telos().update()
-        make_task("todo", "A")
+        make_task("ready", "A")
         make_task("review", "B", dependencies=["A"])
         make_task("backlog", "C", dependencies=["B"])
         make_task("done", "U")
-        Path("board/todo/A", DEPENDENCIES_FILE).write_text("U\n")
+        Path("board/ready/A", DEPENDENCIES_FILE).write_text("U\n")
         Path("board/review/B/src").mkdir()
 
     def drop(self, slug, answer="y"):
@@ -31,7 +31,7 @@ class TestDrop(InTempDir):
         return code, out.getvalue(), ask
 
     def assert_nothing_moved(self):
-        for board, name in (("todo", "A"), ("review", "B"), ("backlog", "C")):
+        for board, name in (("ready", "A"), ("review", "B"), ("backlog", "C")):
             assert Path("board", board, name).is_dir()
         assert not Path("board/dropped").exists()
 
@@ -67,5 +67,5 @@ class TestDrop(InTempDir):
         self.assert_nothing_moved()
 
     def test_path_outside_board_is_unknown(self):
-        self.assert_error(lambda: self.drop("../todo"), "../todo", "telos tree")
+        self.assert_error(lambda: self.drop("../ready"), "../ready", "telos tree")
         self.assert_nothing_moved()

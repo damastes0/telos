@@ -11,7 +11,7 @@ from .common import (
     active_boards,
     check_target,
     find_task,
-    send_back_to_todo,
+    send_back_to_ready,
     start_branch,
     sync_src,
     waiting_reason,
@@ -150,7 +150,7 @@ def run_task(
         return False
 
     branch = None
-    if board.name == telos.board.todo.name:
+    if board.name == telos.board.ready.name:
         branch = start_branch(telos, task)
         if branch is None:
             say("stop", f"skipping {task.name}: {waiting_reason(telos, task)}")
@@ -172,7 +172,7 @@ def run_task(
             )
             return False
 
-    if board.name == telos.board.todo.name:
+    if board.name == telos.board.ready.name:
         board = telos.board.inprogress
         board.move(task)
         task = board.task(task.name)
@@ -208,7 +208,7 @@ def run_task(
                 "them. Rebase onto their work and resolve the conflicts:"
             ]
             lines += [f"- {n}: {', '.join(files)}" for n, files in conflicts.items()]
-            send_back_to_todo(task, "\n".join(lines))
+            send_back_to_ready(task, "\n".join(lines))
             say("back", f"{task.name} conflicts with done {', '.join(conflicts)}")
             return False
     return True
@@ -243,7 +243,7 @@ def next_step_hint(telos: "Telos") -> str | None:
     if any(board.tasks() for board in active_boards(telos)):
         return None
     if telos.board.backlog.tasks():
-        return "backlog has tasks: add them to todo with `telos ready`"
+        return "backlog has tasks: add them to ready with `telos ready`"
     return "backlog is empty: define new tasks with `telos idea` / `telos propose`"
 
 
@@ -284,7 +284,7 @@ def cmd_run(args):
         found = find_task(active_boards(telos), only)
         if found is None:
             fail(
-                f"task {only} is not in todo, inprogress or review",
+                f"task {only} is not in ready, inprogress or review",
                 "list the tasks with telos status",
             )
         _, task = found
@@ -304,7 +304,7 @@ def cmd_run(args):
     # then re-plan for the next one: a task reaching done unblocks its
     # dependents and the user can merge it before the next task starts.
     # A task that was skipped, got blocked or used up its runs sits out the rest
-    # of this run. A done task sent back to todo by the merge-conflict check
+    # of this run. A done task sent back to ready by the merge-conflict check
     # makes run_task return False, so it is stopped the same way.
     runs = Counter()
     stopped = set()

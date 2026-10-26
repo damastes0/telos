@@ -44,13 +44,13 @@ class TestTree(InTempDir):
 
     def test_dependency_in_earlier_board_shows_details_and_board(self):
         make_task("done", "base", type="feature", priority=1)
-        make_task("todo", "next_up", dependencies=["base"])
+        make_task("ready", "next_up", dependencies=["base"])
 
         assert tree_output() == (
             "done\n"
             "    base  [P1 feature]\n"
             "\n"
-            "todo\n"
+            "ready\n"
             "    next_up\n"
             "        base  [P1 feature] [done]\n"
         )
@@ -58,14 +58,14 @@ class TestTree(InTempDir):
     def test_blocked_task_is_marked_everywhere_it_is_listed(self):
         stuck = make_task("inprogress", "stuck", type="feature", priority=1)
         (stuck / BLOCKED_FILE).write_text("# Blocked\n")
-        make_task("todo", "waiting", dependencies=["stuck"])
-        make_task("todo", "fine")
+        make_task("ready", "waiting", dependencies=["stuck"])
+        make_task("ready", "fine")
 
         assert tree_output() == (
             "inprogress\n"
             "    stuck  [P1 feature] (blocked)\n"
             "\n"
-            "todo\n"
+            "ready\n"
             "    fine\n"
             "    waiting\n"
             "        stuck  [P1 feature] [inprogress] (blocked)\n"
@@ -73,11 +73,11 @@ class TestTree(InTempDir):
 
     def test_empty_line_only_between_printed_boards(self):
         make_task("done", "first")
-        make_task("todo", "second")
+        make_task("ready", "second")
         make_task("propose", "third")
 
         assert tree_output() == (
-            "done\n    first\n\ntodo\n    second\n\npropose\n    third (proposed)\n"
+            "done\n    first\n\nready\n    second\n\npropose\n    third (proposed)\n"
         )
 
     def test_proposal_state_tags(self):
@@ -86,10 +86,10 @@ class TestTree(InTempDir):
         revisited = make_task("propose", "again")
         (revisited / DESCRIPTION_FILE).write_text("# Again\n")
         (revisited / "implementation.md").write_text("# Plan\n")
-        make_task("todo", "plain")
+        make_task("ready", "plain")
 
         assert tree_output() == (
-            "todo\n"
+            "ready\n"
             "    plain\n"
             "\n"
             "propose\n"

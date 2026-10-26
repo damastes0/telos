@@ -15,7 +15,7 @@ BOARD_DIR = "board"
 BOARD_ARCHIVE_DIR = os.path.join(BOARD_DIR, "archive")
 # not a stage: `telos drop` parks tasks here and nothing else reads it
 BOARD_DROPPED_DIR = os.path.join(BOARD_DIR, "dropped")
-STAGE_NAMES = ("ideas", "propose", "backlog", "todo", "inprogress", "review", "done")
+STAGE_NAMES = ("ideas", "propose", "backlog", "ready", "inprogress", "review", "done")
 STAGES = {name: os.path.join(BOARD_DIR, name) for name in STAGE_NAMES}
 
 SRC_DIR = "src"
@@ -249,7 +249,7 @@ def dependencies_met(telos: "Telos", task: Task) -> bool:
 
 def build_plan(telos: "Telos") -> list[tuple[Board, Task]]:
     """Order the ready active tasks in the sequence `telos run` will execute them."""
-    active_boards = [telos.board.review, telos.board.inprogress, telos.board.todo]
+    active_boards = [telos.board.review, telos.board.inprogress, telos.board.ready]
     dependencies_tree(telos.board.done, *active_boards)
 
     # task name -> project of the tasks the simulation pretends are done
@@ -264,7 +264,7 @@ def build_plan(telos: "Telos") -> list[tuple[Board, Task]]:
 
     def order(item):
         """Sort key for ready tasks, each part more important than the next:
-        1. board: review, inprogress, todo
+        1. board: review, inprogress, ready
         2. priority: 0 first
         3. type: order of TYPES
         Tasks with a missing or unknown part go last within that part.

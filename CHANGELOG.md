@@ -10,6 +10,9 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   moves idea-only directories out of `board/propose/` (refusing on a name clash).
 
 ### Changed
+- The board stage `todo` is renamed `ready`: tasks move to `board/ready/` (the stage name in help
+  text, errors, skills and the spec is `ready`). Run `telos update` to migrate existing projects;
+  it moves `board/todo/` tasks to `board/ready/` and refuses, moving nothing, on a name clash.
 - `telos propose` finds ideas in `board/ideas/` and proposals in `board/propose/`; the bare menu has
   "work on idea" and "update proposed tasks" sections with "create new task" as default `0`. An
   idea moves to `board/propose/` only once the skill wrote its `description.md`.
