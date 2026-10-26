@@ -57,6 +57,22 @@ def conflicting_done_tasks(telos: "Telos", task: Task) -> dict[str, list[str]]:
     return conflicts
 
 
+def block_on_stuck_rebase(task: Task, base: str, failure: str) -> None:
+    """Write blocked.md for a rebase that stopped without conflicts."""
+    output = "\n".join(f"  {line}" for line in failure.splitlines())
+    Path(task.blocked_md).write_text(
+        "# Blocked: rebase stuck\n"
+        "\n"
+        f"- **Stage:** rebase onto {base}\n"
+        f"- **What failed:** `git rebase --continue` stopped without conflicts:\n"
+        f"{output}\n"
+        "- **Why:** the agent's resolution left the rebase in a state git\n"
+        "  cannot continue (e.g. an unstaged edit or an empty commit).\n"
+        "- **Tried:** `git rebase --abort`.\n"
+        f"- **To unblock:** run `telos unblock {task.name}`.\n"
+    )
+
+
 def rebase_task(
     telos: "Telos", task: Task, base: str, interactive: bool, task_dir: str
 ) -> None:
@@ -90,11 +106,17 @@ def rebase_task(
                 f"origin/{base}",
                 check=True,
             )
+            # nothing is left to review: telos moves it, not the agent
+            board, current = find_task(all_boards(telos), task.name)
+            if board.name == "review":
+                telos.board.inprogress.move(current)
             return
         src.git("-c", "core.editor=true", "rebase", "--continue")
         if src.rebasing() and not src.conflicted():
             # stuck without conflicts (e.g. an empty commit): give up cleanly
+            failure = src.failure
             src.git("rebase", "--abort")
+            block_on_stuck_rebase(task, base, failure)
             return
 
 
