@@ -7,6 +7,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
 
+from fakes import FakeAgent
 from telos_loader import InTempDir, git, make_src, make_task
 from telos.cli import run
 from telos.telos import Telos
@@ -488,3 +489,23 @@ class TestDoneConflict(InTempDir):
         conflicts = run.conflicting_done_tasks(instance, task)
 
         assert conflicts == {"other": ["f.txt"], "other2": ["f.txt"]}
+
+
+class TestRunEndToEnd(InTempDir):
+    def test_run_drives_a_task_with_the_fake_agent(self):
+        make_src()
+        Telos().update()
+        Path("board/todo/example").mkdir(parents=True)
+        agent = FakeAgent(next_board="review")
+        args = SimpleNamespace(interactive=False, force=False, task="example")
+
+        real_telos = Telos
+
+        def telos_with_fake_agent():
+            return real_telos(agents={"claude": agent, "copilot": agent})
+
+        with mock.patch.object(run, "Telos", telos_with_fake_agent):
+            run.cmd_run(args)
+
+        assert agent.prompts[0] == "/telos-inprogress example"
+        assert Path("board/review/example").is_dir()

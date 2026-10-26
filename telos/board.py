@@ -119,9 +119,8 @@ class Task:
 
     @cached_property
     def dependencies(self) -> list[str]:
-        return [
-            line.strip() for line in self._read(DEPENDENCIES_FILE).splitlines() if line
-        ]
+        lines = (line.strip() for line in self._read(DEPENDENCIES_FILE).splitlines())
+        return [line for line in lines if line]
 
     def remove_dependency(self, name: str) -> None:
         """Drop `name` from dependencies.md; delete the file once it is empty."""
