@@ -1,7 +1,7 @@
 # Telos
 
 A board-driven workflow for projects run with an AI coding agent (Claude Code).
-Tasks move through `board/` stages: propose → backlog → todo →
+Tasks move through `board/` stages: ideas → propose → backlog → todo →
 inprogress → review → done.
 
 The happy path: `init → idea → propose → plan → ready → run → merge / accept`.
@@ -30,7 +30,7 @@ telos update                      # re-render templates
 telos experts [hire|fire|hr]      # list project experts, or hire, fire or review them
 telos experts speak [<expert>]    # talk to one expert; no arg: pick from a menu
 telos idea [<text>]               # capture an idea; no arg: interactive, <text>: non-interactive
-telos idea ls                     # list raw ideas
+telos idea ls                     # list raw ideas (board/ideas)
 telos idea show [<slug>]          # print an idea; no slug: pick from a menu
 telos idea suggest                # let the agent propose its own telos_* ideas
 telos propose                     # pick an idea from a menu and sharpen it into board/propose
@@ -41,7 +41,7 @@ telos ready [<slug>|<text...>]    # write implementation steps into board/todo; 
 telos unready [<slug>]            # move a todo task and the todo tasks depending on it back to board/backlog; refused while a dependent is in inprogress/review
 telos drop [<slug>]               # move a task and every task depending on it to board/dropped, after a y/N prompt
 telos revisit [<slug>]            # move a task and the tasks depending on it back to board/propose, deleting their src clones and branches (y/N first); subtasks of one proposal merge back into it
-telos tree                        # show task dependencies across done/review/inprogress/todo/backlog/propose (propose tasks tagged idea/proposed/revisited)
+telos tree                        # show task dependencies across done/review/inprogress/todo/backlog/propose/ideas (propose tasks tagged proposed/revisited)
 telos next                        # show the next task `telos run` will pick
 telos status                      # count tasks per stage and check every rw project
 telos project                     # list projects: name, repo, branch, mode

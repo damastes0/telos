@@ -1,7 +1,7 @@
 from pathlib import Path
 from unittest import mock
 
-from telos_loader import InTempDir, make_src
+from telos_loader import InTempDir, make_src, make_task
 from telos.cli import common
 from telos.telos import Telos
 from cli.test_project import make_remote, run
@@ -16,6 +16,15 @@ class TestStatus(InTempDir):
         self.assertIn("src          clean", out)
         self.assertIn("lib          clean", out)
         self.assertNotIn("pinned", out)
+
+    def test_status_counts_ideas_and_proposals_apart(self):
+        make_src()
+        make_task("ideas", "raw")
+        make_task("propose", "sharp")
+        Path("board/propose/sharp/description.md").write_text("x")
+        out = run("status")[1]
+        self.assertIn("ideas        1\n", out)
+        self.assertIn("proposal     1\n", out)
 
     def test_status_shows_archived_and_pending_compaction(self):
         make_src()

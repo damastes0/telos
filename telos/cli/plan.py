@@ -9,6 +9,8 @@ def cmd_plan(args):
 
     text = " ".join(args.slug or [])
     propose = telos.board.propose
+    if text and telos.board.ideas.task(text):
+        fail(f"{text} is a raw idea, not a proposal", hint_command("propose", text))
     if text and not propose.task(text):
         return 0 if chain_to_plan(telos, text) else 1
 
@@ -21,11 +23,7 @@ def cmd_plan(args):
         if slug is None:
             no_selection("telos plan <slug>")
 
-    if get_task(propose, slug).is_idea:
-        fail(
-            f"{slug} is a raw idea, not a proposal",
-            hint_command("propose", slug),
-        )
+    get_task(propose, slug)
     telos.run_skill("telos-plan", slug)
     # the planner writes project.md per subtask: refuse unplannable targets
     bad = False

@@ -14,7 +14,7 @@ def cmd_status(args):
     active = active_boards(telos)
     active_details = ", ".join(f"{board.name} {count(board)}" for board in active)
 
-    print(f"ideas        {len(b.propose.ideas())}")
+    print(f"ideas        {count(b.ideas)}")
     print(f"proposal     {len(b.propose.proposals())}")
     print(f"backlog      {count(b.backlog)}")
     print(f"active       {sum(map(count, active))} ({active_details})")

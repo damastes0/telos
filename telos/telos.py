@@ -44,6 +44,7 @@ CLAUDE_ALLOW = [
 ] + [
     "Bash(ls board/:*)",
     "Bash(mv board/:*)",
+    "Bash(rm -r board/ideas/:*)",
     "Bash(rm -r board/propose/:*)",
     "Bash(telos project)",
     "Bash(telos status)",
@@ -159,6 +160,7 @@ class Telos:
                 shutil.rmtree(skill_dir)
 
     def update(self) -> int:
+        self.migrate_ideas()
         self.remove_skills()
         variables = {
             "src_dir": SRC_DIR,
@@ -181,6 +183,20 @@ class Telos:
             Path(path, ".gitkeep").touch()
         merge_claude_allowlist(".claude/settings.json", CLAUDE_ALLOW)
         return 0
+
+    def migrate_ideas(self) -> None:
+        """Move idea-only dirs from board/propose to board/ideas; refuses, moving
+        nothing, when a name is already in board/ideas."""
+        ideas = self.board.ideas
+        moving = [task for task in self.board.propose.tasks() if task.is_idea]
+        for task in moving:
+            if ideas.task(task.name):
+                fail(
+                    f"cannot move idea {task.name} to {ideas.path}: {ideas.path}/{task.name} already exists",
+                    f"rename or remove one of {task.path} or {ideas.path}/{task.name}, then run telos update",
+                )
+        for task in moving:
+            ideas.move(task)
 
     def run_skill(
         self,

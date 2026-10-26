@@ -17,7 +17,7 @@ approves the draft. It uses path/topic matching, not participation logs.
 For each expert, read `paths.md` and `topics.md` in its directory, then match them against:
 
 - the task files (`description.md`, `implementation.md`) in every `{{ board_dir }}/` column
-  (propose, backlog, todo, inprogress, review, done) and the whole archive;
+  (ideas, propose, backlog, todo, inprogress, review, done) and the whole archive;
 - the files in `{{ src_dir }}` (`git ls-files`).
 
 A path matches a task or file when it is a prefix of, or is mentioned in, it; a topic
@@ -57,7 +57,7 @@ Write nothing before A. Then:
 
 - promote / demote: edit that expert's `paths.md` / `topics.md`;
 - fire: remove the expert's line from `{{ spec_dir }}/experts.md` and keep its directory;
-- new hires: write each as an idea under `{{ board_dir }}/propose/` (follow the
+- new hires: write each as an idea under `{{ board_ideas_dir }}/` (follow the
   `telos-idea` skill) instead of creating the expert.
 
 Do not hire experts here. Finally report the files changed.
