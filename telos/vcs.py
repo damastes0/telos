@@ -102,7 +102,12 @@ class Vcs:
             "--format=%(refname:short)",
             check=True,
         )
-        return unmerged.stdout.split()
+        # a release branch only carries merge commits from base: not unmerged
+        return [
+            branch
+            for branch in unmerged.stdout.split()
+            if self.git("log", "--no-merges", "--format=%H", f"{base}..{branch}", check=True).stdout
+        ]
 
     def is_clean(self) -> bool:
         status = self.git("status", "--porcelain", check=True)

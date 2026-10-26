@@ -235,6 +235,26 @@ class TestTask(InTempDir):
         git("src", "merge", "-q", "x")
         assert common.settle_steps(Telos()) == []
 
+    def test_settle_steps_ignores_release_merge(self):
+        make_src()
+        git("src", "branch", "main")
+        Path("src/dev.txt").write_text("x\n")
+        git("src", "add", ".")
+        git("src", "commit", "-q", "-m", "dev")
+        git("src", "checkout", "-q", "main")
+        git("src", "merge", "-q", "--no-ff", "-m", "release", "develop")
+        git("src", "checkout", "-q", "develop")
+        assert common.settle_steps(Telos()) == []
+
+        git("src", "checkout", "-q", "main")
+        Path("src/hotfix.txt").write_text("x\n")
+        git("src", "add", ".")
+        git("src", "commit", "-q", "-m", "hotfix")
+        git("src", "checkout", "-q", "develop")
+        assert common.settle_steps(Telos()) == [
+            "branch main: no task on the board, merge it or delete it in src/ (git branch -D main)"
+        ]
+
     def test_settle_steps_allow_todo(self):
         make_src()
         git("src", "checkout", "-q", "-b", "x")
