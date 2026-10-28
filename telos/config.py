@@ -13,7 +13,6 @@ CONFIG_PATH = ".telos.yaml"
 PROJECT_DEFAULT = {"repo": "", "branch": "develop", "mode": "rw"}
 CONFIG_DEFAULT = {
     "agent": {},
-    "sandbox": {"allow": []},
     "env": {},
     "skills": {},
     "archive": {"compact": True, "compact_on_accept": False, "keep": True},
@@ -55,7 +54,6 @@ class Config:
     default_agent: str | None = None
     agents: dict[str, AgentSettings] = field(default_factory=dict)
     skills: dict[str, SkillSettings] = field(default_factory=dict)
-    sandbox_allow: list[str] = field(default_factory=list)
     env: dict[str, str] = field(default_factory=dict)
 
     def agent_settings(self, name: str) -> AgentSettings:
@@ -81,7 +79,6 @@ class Config:
             default_agent=agent.get("default"),
             agents={n: fields_of(AgentSettings, v) for n, v in mappings("agent").items()},
             skills={n: fields_of(SkillSettings, v) for n, v in mappings("skills").items()},
-            sandbox_allow=list(config.get("sandbox", {}).get("allow") or []),
             env=dict(config.get("env") or {}),
             archive=fields_of(ArchiveSettings, config.get("archive")),
             projects={

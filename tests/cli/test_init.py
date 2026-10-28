@@ -129,7 +129,6 @@ class TestPlatform(InTempDir):
         code, err = self.run_main("win32")
         assert code == 1
         assert "error: telos does not run on native Windows" in err
-        assert "why: the agent sandbox needs Linux or macOS" in err
         assert "fix: run `wsl --install`, then install and run telos inside WSL" in err
 
     def test_linux_is_not_refused(self):

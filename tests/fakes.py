@@ -1,5 +1,6 @@
 """Fakes for the Agent, Vcs and Board seams."""
 
+import glob
 import subprocess
 import sys
 
@@ -9,16 +10,20 @@ from telos.vcs import Vcs
 
 
 class FakeAgent(Agent):
-    """Records each prompt; the launched process only writes `next` (the board
-    the test asks for) into the task dir, which is the agent's cwd."""
+    """Records each prompt; the launched process writes `next` (the board the
+    test asks for) into the task dir named by the prompt's last word."""
 
     def __init__(self, next_board="review"):
         self.next_board = next_board
         self.prompts = []
 
-    def argv(self, prompt, model, headless, sandbox, root):
+    def argv(self, prompt, model, root):
         self.prompts.append(prompt)
-        script = f"open('next', 'w').write({self.next_board!r})"
+        task_dirs = glob.glob(f"board/*/{prompt.split()[-1]}")
+        if not task_dirs:
+            return [sys.executable, "-c", "pass"]
+        next_path = f"{task_dirs[0]}/next"
+        script = f"open({next_path!r}, 'w').write({self.next_board!r})"
         return [sys.executable, "-c", script]
 
 

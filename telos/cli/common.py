@@ -360,8 +360,6 @@ def run_compaction(telos: "Telos", project: str, what: str, *skill_args: str) ->
             "telos-compact",
             *skill_args,
             target,
-            allowed_dirs=[target],
-            interactive=False,
         )
     except subprocess.CalledProcessError:
         return False

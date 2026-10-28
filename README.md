@@ -44,10 +44,10 @@ telos status                      # count tasks per stage and check every rw pro
 telos project                     # list projects: name, repo, branch, mode
 telos project add <url> [<branch>] [--ro] [--name <name>]   # clone a project into ./<name>/; --ro pins the branch or tag; --name sets the name and never prompts (exits 1 if taken)
 telos project remove <name>       # delete a project's clone and config entry, refused while a task targets it
-telos run [-i] [-f] [task]        # advance active tasks until all are done; -i runs the agent interactively; -f retries blocked tasks; task runs only that task until it is done; with nothing active, hints at the next step
+telos run [-f] [task]           # advance active tasks until all are done; -f retries blocked tasks; task runs only that task until it is done; with nothing active, hints at the next step
 /telos-run <task>                 # agent chat: runs `telos run <task>` and reports the next step
 telos blocked                     # list active tasks with a blocked.md and how to unblock them
-telos unblock [task]              # run an interactive agent session on one blocked task (picked from a list if omitted) to diagnose and fix it, so you can step in; the stage stays
+telos unblock [task]              # run an agent session on one blocked task (picked from a list if omitted) to diagnose and fix it, so you can step in; the stage stays
 telos merge [<task>]              # start merging a done task's branch into src (archive it if it has none)
 telos accept                      # commit the merge started by `telos merge` and archive the task (by default it is archived with a `compact_pending` marker, to be folded into `spec/features/` by `telos compact`; see `archive` in `.telos.yaml`; with `archive.compact_on_accept: true` its requirements are compacted immediately)
 telos compact                     # fold the archived tasks pending (the default, `archive.compact_on_accept: false`) into `spec/features/`, one skill run per project
@@ -58,31 +58,13 @@ Every command except `init` needs a `.telos.yaml` in the current directory (an e
 
 `telos init` writes `spec/telos.md`, which explains the workflow in full.
 
-## Agent sandbox
+## Interactive sessions
 
-A non-interactive `telos run` agent has network access and can run any
-command and read anywhere, but its Bash commands can write only in the task
-dir, `$TMPDIR` and the dirs listed under `sandbox.allow` in `.telos.yaml`,
-e.g. a virtualenv:
-
-```yaml
-sandbox:
-  allow:
-    - ~/venv
-```
-
-Activate the venv before running, the agent inherits `PATH` and
-`VIRTUAL_ENV`:
-
-```bash
-source ~/venv/bin/activate
-telos run
-```
-
-Interactive sessions are not sandboxed. `telos update` merges a fixed
-board/spec allowlist into `permissions.allow` of `.claude/settings.json`: it
-adds only missing entries, and leaves a file with invalid JSON untouched with a
-warning.
+Every skill runs as an interactive agent session in the project root: the
+agent opens and you end it before telos moves the task. `telos update` merges
+a fixed board/spec allowlist into `permissions.allow` of `.claude/settings.json`:
+it adds only missing entries, and leaves a file with invalid JSON untouched with
+a warning.
 
 ## Environment variables
 

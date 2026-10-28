@@ -8,7 +8,7 @@ from types import SimpleNamespace
 from unittest import mock
 
 from fakes import FakeAgent
-from telos_loader import InTempDir, git, make_src, make_task
+from telos_loader import InTempDir, git, make_src, make_task, telos
 from telos.cli import run
 from telos.telos import Telos
 from telos.vcs import Vcs
@@ -22,7 +22,7 @@ class TestRun(InTempDir):
         make_src()
         Telos().update()
         Path("board/ready/example").mkdir(parents=True)
-        self.args = SimpleNamespace(interactive=False, force=False, task=None)
+        self.args = SimpleNamespace(force=False, task=None)
 
     def run_with_agent(self, agent):
         calls = []
@@ -256,12 +256,22 @@ class TestRun(InTempDir):
         ]
 
 
+class TestRunArgs(InTempDir):
+    def test_interactive_flag_is_gone(self):
+        parser = telos.build_parser()
+        with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+            parser.parse_args(["run", "-i"])
+
+    def test_force_flag_still_parses(self):
+        args = telos.build_parser().parse_args(["run", "-f"])
+        assert args.force is True
+
 
 class TestRunHint(InTempDir):
     def setUp(self):
         super().setUp()
         Telos().update()
-        self.args = SimpleNamespace(interactive=False, force=False, task=None)
+        self.args = SimpleNamespace(force=False, task=None)
 
     def run_output(self):
         out = io.StringIO()
@@ -300,7 +310,7 @@ class TestRunStopped(InTempDir):
 
     def test_names_the_stopped_tasks(self):
         make_task("ready", "example")
-        args = SimpleNamespace(interactive=False, force=False, task=None)
+        args = SimpleNamespace(force=False, task=None)
         with mock.patch.object(Telos, "run_skill", lambda *a, **k: None):
             code, err = self.stderr_of(lambda: run.cmd_run(args))
         assert code == 1
@@ -347,7 +357,7 @@ class TestRebaseTask(InTempDir):
             return 0
 
         with mock.patch.object(Telos, "run_skill", fake_run_skill):
-            run.rebase_task(self.telos, self.task, "develop", False, "board/*/" + NAME)
+            run.rebase_task(self.telos, self.task, "develop")
 
     def branch(self):
         result = self.src.git("branch", "--show-current", capture_output=True, text=True)
@@ -415,7 +425,7 @@ class TestDoneConflict(InTempDir):
         self.commit_file("develop", "g.txt", "base\n")
         Telos().update()
         Path("board/ready/example").mkdir(parents=True)
-        self.args = SimpleNamespace(interactive=False, force=False, task=None)
+        self.args = SimpleNamespace(force=False, task=None)
         self.add_done_task("other", "f.txt")
 
     def commit_file(self, branch, name, text, start=None):
@@ -510,7 +520,7 @@ class TestRunEndToEnd(InTempDir):
         Telos().update()
         Path("board/ready/example").mkdir(parents=True)
         agent = FakeAgent(next_board="review")
-        args = SimpleNamespace(interactive=False, force=False, task="example")
+        args = SimpleNamespace(force=False, task="example")
 
         real_telos = Telos
 

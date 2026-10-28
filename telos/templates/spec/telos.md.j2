@@ -89,7 +89,7 @@ If user accepts the implementation plan, the task is moved to the ready stage to
 
 ### Inprogress -> Review -> Done
 Tasks in this phase are actively worked on by the agent. Task are chosen automatically based on priority and dependencies and based on the phase they are in.
-`telos run` is used to move tasks through the stages from ready to inprogress, and eventually to review and done. It keeps going until every active task is done, or until all remaining tasks are skipped. It works depth-first: the best ready task is driven through its stages until it is done or stopped before any other task starts, then it re-plans. `telos run -f/--force` retries blocked tasks instead of skipping them: their `blocked.md` is renamed to the next `blocked_<n>.md` and the task runs; a task that blocks again sits out the rest of the run. `-i` and `-f` are independent and can be combined (`-if`).
+`telos run` is used to move tasks through the stages from ready to inprogress, and eventually to review and done. It keeps going until every active task is done, or until all remaining tasks are skipped. It works depth-first: the best ready task is driven through its stages until it is done or stopped before any other task starts, then it re-plans. `telos run -f/--force` retries blocked tasks instead of skipping them: their `blocked.md` is renamed to the next `blocked_<n>.md` and the task runs; a task that blocks again sits out the rest of the run.
 Tasks are selected for execution as follows:
 - pick the next task from the review based on priority and dependencies, if any
 - pick the next task from the inprogress based on priority and dependencies, if any
@@ -140,7 +140,7 @@ in `{{ src_dir }}/` (`git merge --no-commit --no-ff`) and waits for your review:
 `<features dir>/<feature>.md` holds the current, code-verified requirements of one
 component: a summary, `## Requirements` (one checkable behavior per bullet) and
 `## Sources` (the folded task slugs). Whenever a task is archived (`telos accept`, or
-`telos merge` for a task without a branch or with nothing to merge), the headless
+`telos merge` for a task without a branch or with nothing to merge), the
 `telos-compact` skill first updates the matching feature file from the task's
 `description.md`, `implementation.md` and the current `{{ src_dir }}/`: it adds new
 requirements, rewrites changed ones and drops those `{{ src_dir }}/` no longer satisfies.
@@ -166,11 +166,8 @@ skills:
 ```
 
 A skill's agent is `skills.<name>.agent`, else `agent.default`, else claude. Its model
-is `skills.<name>.model`, else `agent.<agent>.model`, else none: the agent runs with its own default model. Copilot task runs
-(inprogress, review, rebase, compact, unblock and idea with text) get `--sandbox`, which
-allows writes only in the task directory; other allowed dirs and `sandbox.allow` stay
-read-only to copilot (telos warns), so route those skills to claude with
-`skills.<name>.agent` if that matters. `telos init` detects the
+is `skills.<name>.model`, else `agent.<agent>.model`, else none: the agent runs with its own default model. Every skill runs as an
+interactive session in the project root: the agent opens and the user ends it. `telos init` detects the
 agent CLIs on PATH and asks which to add and which is the default.
 `telos experts` manages the project experts after init: no argument lists them, `hire` (`/telos-experts-hire`) adds some, `fire` removes the ones you pick, `hr` (`/telos-experts-hr`) gives keep/fire/promote/demote verdicts, and `speak [expert]` (`/telos-experts-speak`) opens a talk with one expert.
 `telos rules` (`/telos-rules`) discusses and maintains the project rules in `{{ spec_dir }}/rules.md` and the experts' `rules.md` files: it audits them against `{{ src_dir }}` and keeps each rule concrete, checkable and with a one-line *Why*. `telos propose` challenges an idea that contradicts a rule.

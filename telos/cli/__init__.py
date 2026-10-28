@@ -68,7 +68,6 @@ def main():
         fail(
             "telos does not run on native Windows",
             "run `wsl --install`, then install and run telos inside WSL",
-            "the agent sandbox needs Linux or macOS",
         )
     parser = build_parser()
     if len(sys.argv) == 1:

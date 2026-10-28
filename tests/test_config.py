@@ -19,7 +19,7 @@ class TestConfig(InTempDir):
         assert Telos().settings.agent_settings("claude").model == "haiku"
 
     def test_save_keeps_comments_and_order(self):
-        Path(CONFIG_PATH).write_text("# mine\nenv:\n  A: b\nsandbox:\n  allow: []\n")
+        Path(CONFIG_PATH).write_text("# mine\nenv:\n  A: b\n")
         Telos().save()
         saved = Path(CONFIG_PATH).read_text()
         assert saved.startswith("# mine\nenv:")
@@ -37,7 +37,7 @@ class TestConfigDuplicateKeys(InTempDir):
 
     def test_nested_duplicate_exits(self):
         with self.assertRaises(SystemExit):
-            self.load_config("sandbox:\n  allow: []\n  allow: []\n")
+            self.load_config("env:\n  A: b\n  A: b\n")
 
     def fail_message(self, text):
         buf = io.StringIO()
@@ -73,13 +73,13 @@ class TestConfigDuplicateKeys(InTempDir):
 
 class TestConfigSavePreserves(InTempDir):
     def test_save_keeps_comments_and_key_order(self):
-        text = "# my config\nsandbox:\n  allow: []  # extra dirs\nagent:\n  default: claude\n"
+        text = "# my config\nenv:\n  A: b  # extra env\nagent:\n  default: claude\n"
         Path(CONFIG_PATH).write_text(text)
         Telos().save()
         saved = Path(CONFIG_PATH).read_text()
         assert "# my config" in saved
-        assert "# extra dirs" in saved
-        assert saved.index("sandbox:") < saved.index("agent:")
+        assert "# extra env" in saved
+        assert saved.index("env:") < saved.index("agent:")
 
 
 class TestProjectConfig(InTempDir):
