@@ -1,5 +1,4 @@
-import os
-from ..board import BLOCKED_FILE, BOARD_DIR
+from ..board import BLOCKED_FILE
 from ..error import fail
 from .blocked import blocked_tasks
 from ..telos import Telos
@@ -39,18 +38,14 @@ def cmd_unblock(args):
     # a rebase left in progress is the agent's to diagnose
     sync_src(telos, task, base)
 
-    telos.run_skill(
-        "telos-unblock",
-        task.name,
-        allowed_dirs=[os.path.join(BOARD_DIR, "*", task.name)],
-    )
+    telos.run_skill("telos-unblock", task.name)
     return 0
 
 
 def add_parser(sub):
     parser = sub.add_parser(
         "unblock",
-        help="run an interactive agent session on one blocked task to diagnose and fix it",
+        help="run the agent on one blocked task to diagnose and fix it",
     )
     parser.add_argument(
         "task",

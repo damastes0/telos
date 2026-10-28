@@ -164,7 +164,7 @@ class TestProjectTarget(InTempDir):
         t = Telos()
         board = getattr(t.board, board)
         with redirect_stdout(StringIO()), mock.patch.object(Telos, "run_skill"):
-            return run_cmd.run_task(t, board, board.task(task.name), interactive=False)
+            return run_cmd.run_task(t, board, board.task(task.name))
 
     def test_missing_project_is_src(self):
         self.assertEqual(self.make_task("ready", "a").project, "src")

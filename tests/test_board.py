@@ -295,7 +295,7 @@ class TestTask(InTempDir):
         assert Path("task/base.txt").read_text() == "mine\n"
 
     def test_dir_without_git_is_not_a_clone(self):
-        # e.g. only the agent sandbox's .claude/ left behind
+        # e.g. only a .claude/ left behind by an agent run
         os.makedirs("task/.claude")
         assert not Vcs("task").exists()
 

@@ -117,10 +117,10 @@ class TestCompactFeaturesDir(InTempDir):
         (path / PROJECT_FILE).write_text("lib\n")
         seen = {}
 
-        def fake_skill(self, name, *args, allowed_dirs=None, interactive=True):
-            seen["dirs"] = allowed_dirs
-            Path(allowed_dirs[0], "x.md").write_text("# x\n")
+        def fake_skill(self, name, *args):
+            seen["target"] = args[-1]
+            Path(args[-1], "x.md").write_text("# x\n")
 
         with mock.patch.object(Telos, "run_skill", fake_skill):
             self.assertTrue(common.compact_task(Telos(), Task(str(path))))
-        self.assertEqual(seen["dirs"], ["spec/lib/features"])
+        self.assertEqual(seen["target"], "spec/lib/features")

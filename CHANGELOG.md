@@ -19,6 +19,8 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Removed
 - `spec/steps/<step>.md` hooks are no longer supported; migrate their instructions into `spec/rules.md` or a project skill.
+- The agent sandbox, headless runs, `sandbox.allow` in `.telos.yaml` (ignored now) and `telos run -i`: every skill runs as an interactive session.
+- `/telos-run` no longer works with interactive sessions; it is kept unchanged until headless runs return.
 
 ## [0.5.0]
 

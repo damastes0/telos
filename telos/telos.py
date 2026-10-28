@@ -1,4 +1,3 @@
-import glob
 import jinja2
 import json
 import os
@@ -226,16 +225,10 @@ class Telos:
         Path(old, ".gitkeep").unlink(missing_ok=True)
         old.rmdir()
 
-    def run_skill(
-        self,
-        name: str,
-        *args: str,
-        allowed_dirs: list[str] = None,
-        interactive: bool = True,
-    ) -> None:
-        """Run skill `name` in its agent. The agent and model are configured under
-        the skill name without the `telos-` prefix, falling back as in
-        `Telos.agent` and `Telos.model`."""
+    def run_skill(self, name: str, *args: str) -> None:
+        """Run skill `name` in its agent, interactively, from the project root. The
+        agent and model are configured under the skill name without the `telos-`
+        prefix, falling back as in `Telos.agent` and `Telos.model`."""
         prompt = " ".join([f"/{name}", *filter(None, args)])
         skill = name.removeprefix("telos-")
         agent = self.agent(skill)
@@ -244,30 +237,16 @@ class Telos:
                 f"unknown agent {agent} for {name}",
                 f"set the agent to one of {', '.join(self.agents)} in {CONFIG_PATH}",
             )
-        # task runs (allowed_dirs) get a sandbox limiting writes only;
-        # interactive runs get no sandbox
-        cwd = sandbox = None
-        if allowed_dirs:
-            extra_allow = self.sandbox_allow()
-            cwd, settings, dirs = task_sandbox(allowed_dirs, extra_allow)
-            sandbox = (settings, dirs, extra_allow)
-        headless = not interactive or not sys.stdin.isatty()
-        cmd = self.agents[agent].argv(
-            prompt, self.model(skill), headless, sandbox, os.getcwd()
-        )
+        cmd = self.agents[agent].argv(prompt, self.model(skill), os.getcwd())
         cli = self.settings.agent_settings(agent).cli
         if cli:
             cmd[0] = cli
-        subprocess.run(cmd, check=True, env=self.skill_env(), cwd=cwd)
-
-    def sandbox_allow(self) -> list[str]:
-        """Extra writable dirs, `sandbox.allow` in .telos.yaml."""
-        return [os.path.expanduser(d) for d in self.settings.sandbox_allow]
+        subprocess.run(cmd, check=True, env=self.skill_env())
 
     def skill_env(self) -> dict[str, str]:
-        """os.environ plus the git author/committer read here: the agent's
-        sandbox may hide the global git config, so its `git rebase --continue`
-        could not commit. The `env:` config entries are added too; the shell wins."""
+        """os.environ plus the git author/committer read here, so the agent's
+        `git rebase --continue` can commit. The `env:` config entries are added
+        too; the shell wins."""
         env = dict(os.environ)
         for key, value in self.settings.env.items():
             env.setdefault(key, os.path.expanduser(str(value)))
@@ -296,35 +275,3 @@ def merge_claude_allowlist(path: str, rules: list[str]) -> None:
         return
     file.parent.mkdir(parents=True, exist_ok=True)
     file.write_text(json.dumps(settings, indent=2) + "\n")
-
-
-def task_sandbox(
-    allowed_dirs: list[str], extra_allow: list[str]
-) -> tuple[str, dict, list[str]]:
-    """(cwd, claude settings, resolved dirs) for a task run: network open, any
-    command, reads anywhere, writes only in `allowed_dirs` plus `extra_allow`.
-
-    - sandbox allowWrite does not accept globs, so they are resolved here, and
-      the resolved dirs are returned for the agent argv too;
-    The sandbox always allows writing to cwd, so cwd is the first dir."""
-    dirs = []
-    for pattern in allowed_dirs:
-        dirs += [d for d in sorted(glob.glob(os.path.abspath(pattern))) if os.path.isdir(d)]
-    if not dirs:
-        fail(
-            f"no existing directory for {', '.join(allowed_dirs)}",
-            f"create it with mkdir -p {allowed_dirs[0]}",
-        )
-    extra = [d for d in extra_allow if d not in dirs]
-    settings = {
-        "sandbox": {
-            "enabled": True,
-            "autoAllowBashIfSandboxed": True,
-            "allowUnsandboxedCommands": False,
-            # shortcut: bare "*" opening the network is unverified (claude is
-            # not installed where this was built), check on a real run.
-            "network": {"allowedDomains": ["*"]},
-            "filesystem": {"allowWrite": dirs[1:] + extra},
-        }
-    }
-    return dirs[0], settings, dirs

@@ -3,7 +3,7 @@ import os
 import subprocess
 from collections import Counter
 from pathlib import Path
-from ..board import BOARD_DIR, Board, Task, all_boards, build_plan, dependencies_met, dependency_met
+from ..board import Board, Task, all_boards, build_plan, dependencies_met, dependency_met
 from ..error import fail, report
 from ..telos import Telos
 from .menu import say
@@ -73,23 +73,15 @@ def block_on_stuck_rebase(task: Task, base: str, failure: str) -> None:
     )
 
 
-def rebase_task(
-    telos: "Telos", task: Task, base: str, interactive: bool, task_dir: str
-) -> None:
+def rebase_task(telos: "Telos", task: Task, base: str) -> None:
     """Finish the task's conflicted rebase onto `base`. Base code wins: the
     agent adapts each conflicted commit and stages it, telos continues the
-    rebase (the agent's sandbox may not be allowed to). Conflicts the agent
+    rebase. Conflicts the agent
     left unresolved mean it gave up: the task starts over on the base."""
     src = task.src
     while src.rebasing():
         say("start", f"rebasing {task.name} onto {base}")
-        telos.run_skill(
-            "telos-rebase",
-            task.name,
-            base,
-            interactive=interactive,
-            allowed_dirs=[task_dir],
-        )
+        telos.run_skill("telos-rebase", task.name, base)
         if not src.rebasing():
             return
         if src.conflicted():
@@ -124,7 +116,6 @@ def run_task(
     telos: "Telos",
     board: Board,
     task: Task,
-    interactive: bool,
     force: bool = False,
     run: int = 1,
 ) -> bool:
@@ -156,12 +147,9 @@ def run_task(
             say("stop", f"skipping {task.name}: {waiting_reason(telos, task)}")
             return False
 
-    # the task dir (with its src/ clone) in whichever board it moves to
-    task_dir = os.path.join(BOARD_DIR, "*", task.name)
-
     base = branch or start_branch(telos, task) or telos.base_branch(task.project)
     if not sync_src(telos, task, base):
-        rebase_task(telos, task, base, interactive, task_dir)
+        rebase_task(telos, task, base)
         # a restart may send the task back to inprogress
         board, task = move_task(telos, task)
         if not task.src.contains(f"origin/{base}"):
@@ -182,12 +170,7 @@ def run_task(
         "start",
         f"{action} {task.name} ({board.name}, run {run}/{MAX_TASK_RUNS})",
     )
-    telos.run_skill(
-        f"telos-{board.name}",
-        task.name,
-        interactive=interactive,
-        allowed_dirs=[task_dir],
-    )
+    telos.run_skill(f"telos-{board.name}", task.name)
     started = board
     board, task = move_task(telos, task)
     if board is started:
@@ -216,8 +199,7 @@ def run_task(
 
 def move_task(telos: "Telos", task: Task) -> tuple[Board, Task]:
     """Move the task to the board the agent wrote into its `next` file. The
-    agent cannot move it: its sandbox pins protected files (.git/config,
-    .claude/...) inside the task dir, so a rename there fails."""
+    agent does not move it itself: telos does, after the agent stops."""
     board, task = find_task(all_boards(telos), task.name)
     next_path = os.path.join(task.path, "next")
     if not os.path.isfile(next_path):
@@ -320,9 +302,7 @@ def cmd_run(args):
         while True:
             runs[task.name] += 1
             try:
-                ran = run_task(
-                    telos, board, task, args.interactive, args.force, runs[task.name]
-                )
+                ran = run_task(telos, board, task, args.force, runs[task.name])
             except subprocess.CalledProcessError as error:
                 block_on_command_error(telos, task, error)
                 ran = False
@@ -385,12 +365,6 @@ def print_run_summary(buckets: dict[str, list[str]]) -> None:
 
 def add_parser(sub):
     parser = sub.add_parser("run", help="advance the next task one stage")
-    parser.add_argument(
-        "-i",
-        "--interactive",
-        action="store_true",
-        help="run the agent in an interactive session",
-    )
     parser.add_argument(
         "-f",
         "--force",

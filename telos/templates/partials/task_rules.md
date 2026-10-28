@@ -9,15 +9,14 @@ writable. If a step asks to edit a file generated from `{{ src_dir }}` (e.g.
 step as done; it is regenerated after the merge.
 
 Never start a command with an environment-variable assignment (`VAR=x cmd`,
-`env VAR=x cmd`): headless runs refuse such commands as "requires approval".
+`env VAR=x cmd`): such commands need approval.
 The `env:` entries from `.telos.yaml` are already set in your environment;
 run the command bare.
 
-Never move, copy or recreate the task directory yourself — your sandbox
-pins protected files inside it, so `mv` fails halfway. To move the task,
-write the target board name (`inprogress`, `review` or `done`) into
-`<task dir>/next`, e.g. `echo review > <task dir>/next`; telos moves it after
-you stop. No `next` file = the task stays where it is.
+Never move, copy or recreate the task directory yourself — a half-moved
+task loses its clone. To move the task, write the target board name
+(`inprogress`, `review` or `done`) into `<task dir>/next`, e.g.
+`echo review > <task dir>/next`; telos moves it after you stop. No `next` file = the task stays where it is.
 
 Progress is the goal. Redoing work costs time, a stuck task costs more: the
 task's code is never precious, it can always be rebuilt from `description.md`
