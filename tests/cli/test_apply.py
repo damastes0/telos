@@ -86,12 +86,12 @@ class TestApply(InTempDir):
         assert git("src", "status", "--porcelain").strip() == "M f.txt"
         assert Path("board/manual/A/src").is_dir()
 
-    def test_skill_runs_on_the_manual_task_and_work_lands(self):
+    def test_skill_works_directly_in_src(self):
         make_src()
         make_task("ready", "A")
 
         def implement(slug):
-            Path(f"board/manual/{slug}/src/new.txt").write_text("done\n")
+            Path("src/new.txt").write_text("done\n")
             Path(f"board/manual/{slug}/next").write_text("review\n")
 
         self.agent = implement
@@ -115,14 +115,13 @@ class TestApply(InTempDir):
         skill = Path(apply.__file__).parent.parent / "templates/skills/telos-apply/SKILL.md.j2"
         assert "If `implementation.md` is missing" in skill.read_text()
 
-    def test_blocked_skill_keeps_the_clone(self):
+    def test_blocked_skill_is_reported(self):
         make_src()
         make_task("ready", "A")
         self.agent = lambda slug: Path(f"board/manual/{slug}/blocked.md").write_text("# Blocked\n")
         code, out = self.apply("A")
         assert code == 1
         assert "blocked" in out
-        assert Path("board/manual/A/src").is_dir()
 
     def test_rebase_conflict_goes_to_the_rebase_skill(self):
         make_src()

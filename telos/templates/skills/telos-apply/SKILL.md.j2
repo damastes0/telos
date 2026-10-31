@@ -17,17 +17,16 @@ or the directory does not exist, say so and stop.
 Read `description.md`, `implementation.md` (if present) and `dependencies.md` (if present)
 before doing anything.
 
-The work happens in `<task dir>/{{ src_dir }}`, a clone of the task's project
-(`project.md`, default `src`; `ro` projects are never edited) already
-checked out on branch `<task>`. Make every code change and run every
-check there, never in the top-level `{{ src_dir }}`. Do not commit or push:
-telos applies the clone's diff to the project when you stop. Do not move the
+The work happens directly in the project's `{{ src_dir }}` (`project.md`,
+default `src`; `ro` projects are never edited), on its current branch: there
+is no task clone. Do not commit or push, the user commits. Do not move the
 task or write a `next` file.
 
 Follow `{{ spec_dir }}/rules.md`. The user is here: when a test fails and the
 cause is unclear, when a review point is doubtful, or when a requirement is
-unclear, ask them instead of guessing. Never start a command with an
-environment-variable assignment (`VAR=x cmd`): run it bare.
+unclear, ask them instead of guessing.
+
+{% include "partials/implement_rules.md" %}
 
 ## Steps
 
@@ -40,10 +39,8 @@ environment-variable assignment (`VAR=x cmd`): run it bare.
 
 {% include "partials/review_criteria.md" %}
 
-   No `evidence.md` is needed here: the checks you ran in step 1 are the
-   evidence. Fix every issue you find, then review again until none is left.
-3. If you cannot go on, write `<task dir>/blocked.md` (a title, what
-   failed, why, and what the user must do) and stop. Nothing else is stored:
-   no `review.md`, no `evidence.md`.
+   Fix every issue you find, then review again until none is left.
+3. If you cannot go on, write `<task dir>/blocked.md` as described above and
+   stop.
 
 Report what you built and stop.

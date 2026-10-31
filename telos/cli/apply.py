@@ -65,12 +65,15 @@ def cmd_apply(args):
         task = telos.board.manual.move(task)
         print(f"{task.name}: {board.name} -> manual")
 
-    # bring the task's clone up to the project's latest state; conflicts go to telos-rebase
-    base = telos.base_branch(task.project)
-    if not sync_src(telos, task, base):
-        rebase_task(telos, task, base)
-        if not task.src.contains(f"origin/{base}"):
-            print(f"{task.name}: rebasing onto {base} failed, see {task.blocked_md}")
+    # work already done in a clone (task came from inprogress/review) moves into the project
+    if task.src.exists():
+        base = telos.base_branch(task.project)
+        if not sync_src(telos, task, base):
+            rebase_task(telos, task, base)
+            if not task.src.contains(f"origin/{base}"):
+                print(f"{task.name}: rebasing onto {base} failed, see {task.blocked_md}")
+                return 1
+        if not land_clone_work(telos, task):
             return 1
 
     telos.run_skill("telos-apply", task.name)
@@ -80,8 +83,6 @@ def cmd_apply(args):
         print(f"{task.name}: blocked, see {task.blocked_md}")
         return 1
 
-    if not land_clone_work(telos, task):
-        return 1
     print(f"when committed: telos accept {task.name}")
     return 0
 
