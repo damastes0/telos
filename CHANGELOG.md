@@ -8,6 +8,11 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ### Added
 - `board/ideas/` is its own stage before `propose`: `telos idea` writes there, and `telos update`
   moves idea-only directories out of `board/propose/` (refusing on a name clash).
+- `telos apply [<slug>]` and the `board/manual/` stage: the task leaves the run flow,
+  the new `telos-apply` skill implements and self-reviews it in one session (no `review.md` or
+  `evidence.md` kept), the clone's diff is applied to the project and the clone is removed.
+- `telos accept <slug>`: archives a manual task once its work is committed, and is refused while
+  the project has uncommitted changes.
 
 ### Changed
 - The board stage `todo` is renamed `ready`: tasks move to `board/ready/` (the stage name in help

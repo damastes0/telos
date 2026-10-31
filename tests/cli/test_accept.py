@@ -15,7 +15,7 @@ class TestAccept(InTempDir):
         with mock.patch.object(accept, "merging_task", return_value=SimpleNamespace(project="src")):
             with mock.patch.object(Vcs, "git", autospec=True, side_effect=failing_git):
                 err = self.assert_error(
-                    lambda: accept.cmd_accept(SimpleNamespace()),
+                    lambda: accept.cmd_accept(SimpleNamespace(slug=None)),
                     "commit failed",
                     "telos accept",
                 )
@@ -24,7 +24,7 @@ class TestAccept(InTempDir):
         # without a merge in progress there is nothing to accept
         with mock.patch.object(accept, "merging_task", return_value=None):
             self.assert_error(
-                lambda: accept.cmd_accept(SimpleNamespace()),
+                lambda: accept.cmd_accept(SimpleNamespace(slug=None)),
                 "no task is being merged",
                 "telos merge <task>",
             )

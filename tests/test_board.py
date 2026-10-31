@@ -174,7 +174,7 @@ class TestTask(InTempDir):
         # reworked: rerun lands it again, then it is accepted
         shutil.move(f"board/ready/{name}", "board/done/")
         assert merge.cmd_merge(SimpleNamespace(task=name)) == 0
-        assert accept.cmd_accept(SimpleNamespace()) == 0
+        assert accept.cmd_accept(SimpleNamespace(slug=None)) == 0
         assert not t.src.has_branch(name)
         log = git("src", "log", "-1", "--format=%s")
         assert log.startswith("Merge branch"), log
