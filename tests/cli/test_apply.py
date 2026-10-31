@@ -97,11 +97,23 @@ class TestApply(InTempDir):
         self.agent = implement
         code, _ = self.apply("A")
         assert code == 0
-        assert self.skills == [("telos-inprogress", ("A",))]
+        assert self.skills == [("telos-apply", ("A",))]
         assert Path("src/new.txt").read_text() == "done\n"
         assert not Path("board/manual/A/src").exists()
         assert not Path("board/manual/A/next").exists()
         assert Path("board/manual/A").is_dir()
+
+    def test_backlog_task_without_implementation_still_runs_the_skill(self):
+        make_src()
+        make_task("backlog", "A")
+        assert not Path("board/backlog/A/implementation.md").exists()
+        code, _ = self.apply("A")
+        assert code == 0
+        assert self.skills == [("telos-apply", ("A",))]
+
+    def test_skill_plans_when_implementation_is_missing(self):
+        skill = Path(apply.__file__).parent.parent / "templates/skills/telos-apply/SKILL.md.j2"
+        assert "If `implementation.md` is missing" in skill.read_text()
 
     def test_blocked_skill_keeps_the_clone(self):
         make_src()

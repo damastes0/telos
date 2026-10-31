@@ -73,8 +73,8 @@ def cmd_apply(args):
             print(f"{task.name}: rebasing onto {base} failed, see {task.blocked_md}")
             return 1
 
-    telos.run_skill("telos-inprogress", task.name)
-    # the skill asks for a move to review; a manual task stays where it is
+    telos.run_skill("telos-apply", task.name)
+    # a manual task stays where it is, whatever the agent wrote
     Path(task.path, "next").unlink(missing_ok=True)
     if task.is_blocked:
         print(f"{task.name}: blocked, see {task.blocked_md}")
