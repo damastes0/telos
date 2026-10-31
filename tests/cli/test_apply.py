@@ -103,17 +103,62 @@ class TestApply(InTempDir):
         assert not Path("board/manual/A/next").exists()
         assert Path("board/manual/A").is_dir()
 
-    def test_backlog_task_without_implementation_still_runs_the_skill(self):
+    def test_next_archive_archives_task_with_uncommitted_changes(self):
         make_src()
-        make_task("backlog", "A")
-        assert not Path("board/backlog/A/implementation.md").exists()
+        make_task("ready", "A")
+
+        def implement(slug):
+            Path("src/new.txt").write_text("done\n")
+            Path(f"board/manual/{slug}/next").write_text("archive\n")
+
+        self.agent = implement
         code, _ = self.apply("A")
         assert code == 0
-        assert self.skills == [("telos-apply", ("A",))]
+        assert not Path("board/manual/A").exists()
+        assert "?? new.txt" in git("src", "status", "--porcelain")
 
-    def test_skill_plans_when_implementation_is_missing(self):
+    def test_blocked_task_is_not_archived(self):
+        make_src()
+        make_task("ready", "A")
+
+        def block(slug):
+            Path(f"board/manual/{slug}/next").write_text("archive\n")
+            Path(f"board/manual/{slug}/blocked.md").write_text("# Blocked\n")
+
+        self.agent = block
+        code, _ = self.apply("A")
+        assert code == 1
+        assert Path("board/manual/A").is_dir()
+
+    def test_task_without_implementation_goes_back_to_propose(self):
+        make_src()
+        make_task("backlog", "A", implementation=False)
+        self.assert_error(
+            lambda: self.apply("A"), "A has no implementation.md, it was moved back to propose", "telos plan A"
+        )
+        assert Path("board/propose/A").is_dir()
+        assert not Path("board/backlog/A").exists()
+        assert self.skills == []
+
+    def test_task_without_implementation_with_dependents_asks_first(self):
+        make_src()
+        make_task("backlog", "A", implementation=False)
+        make_task("backlog", "B", dependencies=["A"])
+        self.assert_error(lambda: self.apply("A", answer="n"), "A has no implementation.md", "telos plan A")
+        assert Path("board/backlog/A").is_dir()
+        assert Path("board/backlog/B").is_dir()
+        assert self.skills == []
+
+    def test_manual_task_without_implementation_is_not_moved(self):
+        make_src()
+        make_task("manual", "A", implementation=False)
+        self.assert_error(lambda: self.apply("A"), "A has no implementation.md", "telos plan A")
+        assert Path("board/manual/A").is_dir()
+        assert self.skills == []
+
+    def test_skill_assumes_implementation_exists(self):
         skill = Path(apply.__file__).parent.parent / "templates/skills/telos-apply/SKILL.md.j2"
-        assert "If `implementation.md` is missing" in skill.read_text()
+        assert "`implementation.md` is missing" not in skill.read_text()
 
     def test_blocked_skill_is_reported(self):
         make_src()
@@ -151,8 +196,40 @@ class TestApply(InTempDir):
 
     def test_no_selection_from_menu(self):
         make_task("ready", "A")
-        with mock.patch.object(apply, "choose_task", return_value=None):
+        with mock.patch.object(apply, "apply_menu", return_value=None):
             self.assert_error(lambda: self.apply(""), "no task selected", "telos apply")
+
+    def test_menu_has_a_section_per_board(self):
+        make_task("backlog", "back")
+        make_task("ready", "rea")
+        make_task("review", "rev")
+        out = io.StringIO()
+        with mock.patch("builtins.input", return_value="0"), contextlib.redirect_stdout(out):
+            self.assert_error(lambda: apply.cmd_apply(SimpleNamespace(slug="")), "no task selected", "telos apply")
+        text = out.getvalue()
+        assert text.index("review:") < text.index("  1. rev") < text.index("ready:") < text.index("backlog:")
+        assert "  0. none" in text
+        assert Path("board/review/rev").is_dir()
+
+    def test_menu_picks_a_task_in_its_board(self):
+        make_src()
+        make_task("ready", "A")
+        make_task("backlog", "B")
+        with mock.patch("builtins.input", return_value="2"):
+            code, _ = self.apply("", answer="2")
+        assert code == 0
+        assert self.skills == [("telos-apply", ("B",))]
+
+    def test_proposal_is_refused(self):
+        make_task("propose", "P")
+        Path("board/propose/P/description.md").write_text("x")
+        self.assert_error(lambda: self.apply("P"), "it is a proposal", "telos plan P")
+        assert Path("board/propose/P").is_dir()
+
+    def test_idea_is_refused(self):
+        make_task("ideas", "I")
+        self.assert_error(lambda: self.apply("I"), "it is an idea", "telos propose I")
+        assert Path("board/ideas/I").is_dir()
 
     def test_accept_slug_not_in_manual(self):
         make_task("ready", "A")

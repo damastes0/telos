@@ -71,6 +71,19 @@ class TestTree(InTempDir):
             "        stuck  [P1 feature] [inprogress] (blocked)\n"
         )
 
+    def test_manual_board_is_shown_and_can_be_a_dependency(self):
+        make_task("manual", "urgent")
+        make_task("backlog", "waiting", dependencies=["urgent"])
+
+        assert tree_output() == (
+            "manual\n"
+            "    urgent\n"
+            "\n"
+            "backlog\n"
+            "    waiting\n"
+            "        urgent [manual]\n"
+        )
+
     def test_empty_line_only_between_printed_boards(self):
         make_task("done", "first")
         make_task("ready", "second")

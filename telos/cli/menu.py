@@ -1,5 +1,6 @@
 import os
 import sys
+from collections.abc import Callable
 from ..board import Board, Task, rank
 
 
@@ -72,30 +73,54 @@ def proposal_menu(tasks: list[Task]) -> tuple[list[Task], list[str]]:
     return ordered, labels
 
 
-def propose_menu(ideas: list[Task], proposals: list[Task]) -> str | None:
-    """Two-section pick for `telos propose`: the chosen slug, or None for
-    "create new task" (default `0`). Empty sections are left out; with both
-    empty nothing is asked."""
+def sectioned_menu(
+    sections: list[tuple[str, list[Task], Callable[[Task], str]]], none_label: str
+) -> str | None:
+    """Numbered pick over headed sections of (header, tasks, tag of a task):
+    the chosen slug, or None for `none_label` (default `0`). Empty sections
+    are left out; with no task at all nothing is asked."""
     slugs: list[str] = []
-    sections = (("work on idea", ideas, False), ("update proposed tasks", proposals, True))
-    for header, tasks, tag_revisited in sections:
+    for header, tasks, tag in sections:
         if not tasks:
             continue
         print(f"{header}:")
         for task in menu_order(tasks):
             slugs.append(task.name)
-            revisited = tag_revisited and task.proposal_state == "revisited"
-            tag = "  (revisited)" if revisited else ""
-            print(f"  {len(slugs)}. {menu_label(task)}{tag}")
+            print(f"  {len(slugs)}. {menu_label(task)}{tag(task)}")
         print()
     if not slugs:
         return None
-    print("  0. create new task")
+    print(f"  0. {none_label}")
     while True:
         choice = input(f"[0-{len(slugs)}] (default 0): ").strip() or "0"
         if choice.isdigit() and int(choice) <= len(slugs):
             return slugs[int(choice) - 1] if int(choice) else None
         print(f"Invalid choice, enter a number between 0 and {len(slugs)}.")
+
+
+def propose_menu(ideas: list[Task], proposals: list[Task]) -> str | None:
+    """Two-section pick for `telos propose`: the chosen slug, or None for
+    "create new task" (default `0`). Empty sections are left out; with both
+    empty nothing is asked."""
+    def revisited_tag(task: Task) -> str:
+        return "  (revisited)" if task.proposal_state == "revisited" else ""
+
+    return sectioned_menu(
+        [
+            ("work on idea", ideas, lambda task: ""),
+            ("update proposed tasks", proposals, revisited_tag),
+        ],
+        "create new task",
+    )
+
+
+def apply_menu(boards: list[Board]) -> str | None:
+    """Pick for `telos apply`: a section per board, the board's name as header.
+    Returns the chosen slug, or None for "none" (default `0`)."""
+    return sectioned_menu(
+        [(board.name, board.tasks(), lambda task: "") for board in boards],
+        "none",
+    )
 
 
 def choose_task(

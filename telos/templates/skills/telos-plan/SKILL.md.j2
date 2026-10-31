@@ -94,11 +94,25 @@ For each subtask, create:
 {{ board_backlog_dir }}/<slug>/description.md
 {{ board_backlog_dir }}/<slug>/type.md
 {{ board_backlog_dir }}/<slug>/priority.md
+{{ board_backlog_dir }}/<slug>/implementation.md
 ```
 
 - `description.md` — carried over from
   `{{ board_propose_dir }}/<slug>/description.md`, narrowed to that
   subtask's scope.
+- `implementation.md` — the implementation steps for that subtask, read from
+  its description and the code in `{{ src_dir }}`:
+
+  ```markdown
+  # Implementation: <short title>
+
+  ## Steps
+  1. <concrete, checkable step>
+  2. ...
+
+  ## Notes
+  <files to touch, edge cases, things to avoid>
+  ```
 - `type.md` — one of {% for name in types %}`{{ name }}`{% if not loop.last %}, {% endif %}{% endfor %}; carried over from
   `{{ board_propose_dir }}/<slug>/type.md` unless the subtask differs.
 - `priority.md` — the priority number.
@@ -136,18 +150,17 @@ Once every subtask directory (with its `origin/` for a split plan) is written, r
 
 Show the written subtasks (slugs, priorities, dependencies) and present this dialog:
 
-```
-❓ **Any adjustments?**
-
-- **A) No, this is ready** ➡️ *recommended*
-- **B) Yes, I have changes**
-- **C) Other**
-```
+{% include "partials/adjustments_dialog.md" %}
 
 An adjustment is applied by editing the files in `{{ board_backlog_dir }}/` directly. A or no answer means done.
 
-Report the paths you wrote, then print the final line and stop:
-`next: telos ready <slug>  (or /telos-ready <slug> in chat)`
+Report the paths you wrote, then print the final two lines and stop:
+```
+next: telos ready <slug>  (or /telos-ready <slug> in chat)   # plan for automatic running with telos run
+next: telos apply <slug>  (or /telos-apply <slug> in chat)   # apply it manually now
+```
+
+{% include "partials/quit_hint.md" %}
 
 ## Arguments
 

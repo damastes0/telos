@@ -26,6 +26,14 @@ class TestStatus(InTempDir):
         self.assertIn("ideas        1\n", out)
         self.assertIn("proposal     1\n", out)
 
+    def test_status_counts_manual_apart_from_active(self):
+        make_src()
+        make_task("manual", "urgent")
+        make_task("ready", "queued")
+        out = run("status")[1]
+        self.assertIn("active       1 (", out)
+        self.assertIn("manual       1\n", out)
+
     def test_status_shows_archived_and_pending_compaction(self):
         make_src()
         self.assertIn("archived     0\n", run("status")[1])

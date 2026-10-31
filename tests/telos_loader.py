@@ -46,10 +46,16 @@ class InTempDir(unittest.TestCase):
         return err.getvalue()
 
 
-def make_task(board, slug, type=None, priority=None, dependencies=()):
-    """Create board/<board>/<slug> with the metadata files given."""
+PLANNED_BOARDS = ("backlog", "ready", "inprogress", "review", "manual")
+
+
+def make_task(board, slug, type=None, priority=None, dependencies=(), implementation=True):
+    """Create board/<board>/<slug> with the metadata files given; a task
+    on a planned board gets an implementation.md unless `implementation` is False."""
     path = Path("board", board, slug)
     path.mkdir(parents=True)
+    if implementation and board in PLANNED_BOARDS:
+        (path / "implementation.md").write_text("steps\n")
     for filename, value in (
         (TYPE_FILE, type),
         (PRIORITY_FILE, priority),
@@ -75,7 +81,10 @@ def make_src():
 
 
 def make_task_dir(path):
-    """Create a task dir; a propose one gets the description a proposal has."""
+    """Create a task dir; a propose one gets the description a proposal has,
+    one on a planned board its implementation.md."""
     Path(path).mkdir(parents=True)
+    if Path(path).parent.name in PLANNED_BOARDS:
+        Path(path, "implementation.md").write_text("steps\n")
     if Path(path).parent.name == "propose":
         Path(path, "description.md").write_text("description")

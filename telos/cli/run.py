@@ -3,10 +3,19 @@ import os
 import subprocess
 from collections import Counter
 from pathlib import Path
-from ..board import Board, Task, all_boards, build_plan, dependencies_met, dependency_met
+from ..board import (
+    Board,
+    Task,
+    all_boards,
+    build_plan,
+    dependencies_met,
+    dependency_met,
+    dependents,
+)
 from ..error import fail, report
 from ..telos import Telos
 from .menu import say
+from .revisit import revisit_boards, revisit_task
 from .common import (
     active_boards,
     check_target,
@@ -112,6 +121,25 @@ def rebase_task(telos: "Telos", task: Task, base: str) -> None:
             return
 
 
+def refuse_without_implementation(telos: "Telos", board: Board, task: Task) -> None:
+    """Never work on a task without implementation.md: it goes back to propose
+    to be planned, unless that would need a confirmation (dependents, a clone,
+    a branch or an origin), then it stays and the user is told how."""
+    repo = telos.repo(task.project)
+    needs_prompt = (
+        task.origin
+        or task.src.exists()
+        or dependents({task.name}, revisit_boards(telos))
+        or (repo.exists() and repo.has_branch(task.name))
+    )
+    what = f"{task.name} has no implementation.md"
+    if needs_prompt:
+        report(what, f"telos revisit {task.name} && telos plan {task.name}")
+        return
+    revisit_task(telos, task, board)
+    report(f"{what}, it was moved back to propose", f"telos plan {task.name}")
+
+
 def run_task(
     telos: "Telos",
     board: Board,
@@ -138,6 +166,10 @@ def run_task(
 
     if problem := check_target(telos, task, "run"):
         report(*problem)
+        return False
+
+    if not task.has_implementation:
+        refuse_without_implementation(telos, board, task)
         return False
 
     branch = None

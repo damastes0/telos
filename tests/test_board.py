@@ -88,6 +88,13 @@ class TestBuildPlan(InTempDir):
         plan = build_plan(Telos())
         assert [task.name for _, task in plan] == ["example"]
 
+    def test_dependency_on_manual_task_waits_without_crashing(self):
+        Path("board/manual/urgent").mkdir(parents=True)
+        Path("board/ready/example/dependencies.md").write_text("urgent\n")
+
+        plan = build_plan(Telos())
+        assert [task.name for _, task in plan] == []
+
     def test_blank_dependency_lines_are_ignored(self):
         Path("board/ready/example/dependencies.md").write_text("dep_a\n  \ndep_b\n\t\n")
         assert Task("board/ready/example").dependencies == ["dep_a", "dep_b"]

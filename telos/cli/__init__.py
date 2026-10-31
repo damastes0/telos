@@ -73,6 +73,13 @@ def main():
     if len(sys.argv) == 1:
         parser.print_help()
         return 2
+    first = sys.argv[1]
+    known = [name for names in COMMAND_SECTIONS.values() for name in names]
+    if not first.startswith("-") and first not in known:
+        print(f"error: unknown command '{first}'", file=sys.stderr)
+        print(parser.format_help(), file=sys.stderr)
+        print("fix: run telos <command>, one of the commands above", file=sys.stderr)
+        return 1
     args = parser.parse_args()
     if args.command != "init" and not Path(CONFIG_PATH).exists():
         # board/ or spec/telos.md: made before the config existed, so `init` would redo the interview

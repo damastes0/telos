@@ -1,3 +1,4 @@
+import shutil
 import contextlib
 import io
 import os
@@ -8,7 +9,7 @@ from types import SimpleNamespace
 from unittest import mock
 
 from fakes import FakeAgent
-from telos_loader import InTempDir, git, make_src, make_task, telos
+from telos_loader import InTempDir, git, make_src, make_task, make_task_dir, telos
 from telos.cli import run
 from telos.telos import Telos
 from telos.vcs import Vcs
@@ -21,7 +22,7 @@ class TestRun(InTempDir):
         super().setUp()
         make_src()
         Telos().update()
-        Path("board/ready/example").mkdir(parents=True)
+        make_task_dir(Path("board/ready/example"))
         self.args = SimpleNamespace(force=False, task=None)
 
     def run_with_agent(self, agent):
@@ -52,7 +53,7 @@ class TestRun(InTempDir):
         assert len(calls) == run.MAX_TASK_RUNS
 
     def test_task_is_driven_to_done_before_the_next_starts(self):
-        Path("board/ready/second").mkdir(parents=True)
+        make_task_dir(Path("board/ready/second"))
 
         def advance(board, task):
             target = {"inprogress": "review", "review": "done"}[board]
@@ -66,7 +67,7 @@ class TestRun(InTempDir):
 
     def test_force_retries_blocked_task(self):
         blocked = Path("board/ready/blocked")
-        blocked.mkdir(parents=True)
+        make_task_dir(blocked)
         (blocked / "blocked.md").write_text("# Blocked: stuck\n")
         self.args.force = True
         result, calls = self.run_with_agent(lambda board, task: None)
@@ -99,7 +100,7 @@ class TestRun(InTempDir):
         assert "waiting for its dependencies" not in text
 
     def test_task_argument_runs_only_that_task(self):
-        Path("board/ready/other").mkdir()
+        make_task_dir(Path("board/ready/other"))
         self.args.task = "example"
         result, calls = self.run_with_agent(lambda board, task: None)
         assert [task for _, task in calls] == ["example"]
@@ -114,7 +115,7 @@ class TestRun(InTempDir):
         )
 
     def test_task_argument_with_unfinished_dependency(self):
-        Path("board/ready/dep").mkdir()
+        make_task_dir(Path("board/ready/dep"))
         Path("board/ready/example/dependencies.md").write_text("dep\n")
         self.args.task = "example"
         self.assert_error(
@@ -125,7 +126,7 @@ class TestRun(InTempDir):
 
     def test_blocked_task_is_skipped(self):
         blocked = Path("board/ready/blocked")
-        blocked.mkdir(parents=True)
+        make_task_dir(blocked)
         (blocked / "blocked.md").write_text("# Blocked: stuck\n")
 
         result, calls = self.run_with_agent(lambda board, task: None)
@@ -136,9 +137,9 @@ class TestRun(InTempDir):
 
     def test_summary_buckets(self):
         # example task: agent leaves it in place -> stopped
-        Path("board/ready/example").rmdir()
+        shutil.rmtree("board/ready/example")
         for name in ("done", "stopped", "blocked", "waiting"):
-            Path(f"board/ready/{name}").mkdir(parents=True)
+            make_task_dir(Path(f"board/ready/{name}"))
         Path("board/ready/blocked/blocked.md").write_text("# Blocked\n")
         Path("board/ready/waiting/dependencies.md").write_text(
             "stopped\n"
@@ -188,7 +189,7 @@ class TestRun(InTempDir):
         assert "example: sent back to inprogress, see " in text
 
     def test_git_failure_blocks_only_that_task(self):
-        Path("board/ready/other").mkdir(parents=True)
+        make_task_dir(Path("board/ready/other"))
         real_refresh = Vcs.refresh
 
         def refresh(repo, branch):
@@ -237,7 +238,7 @@ class TestRun(InTempDir):
 
     def test_dependent_waits_for_dependency_in_same_run(self):
         dependent = Path("board/ready/dependent")
-        dependent.mkdir(parents=True)
+        make_task_dir(dependent)
         (dependent / "dependencies.md").write_text("example\n")
 
         def agent(board, task):
@@ -254,6 +255,42 @@ class TestRun(InTempDir):
             "dependent",
             "dependent",
         ]
+
+
+class TestRunWithoutImplementation(InTempDir):
+    def setUp(self):
+        super().setUp()
+        make_src()
+        Telos().update()
+        self.skills = []
+
+    def run_task(self):
+        err = io.StringIO()
+        with (
+            mock.patch.object(Telos, "run_skill", lambda *a, **k: self.skills.append(a)),
+            contextlib.redirect_stdout(io.StringIO()),
+            contextlib.redirect_stderr(err),
+        ):
+            code = run.cmd_run(SimpleNamespace(force=False, task=None))
+        return code, err.getvalue()
+
+    def test_lone_task_goes_back_to_propose(self):
+        make_task("ready", "A", implementation=False)
+        _, err = self.run_task()
+        assert "error: A has no implementation.md, it was moved back to propose" in err
+        assert "fix: telos plan A" in err
+        assert Path("board/propose/A").is_dir()
+        assert self.skills == []
+
+    def test_task_with_dependents_stays_with_revisit_hint(self):
+        make_task("ready", "A", implementation=False)
+        make_task("backlog", "B", dependencies=["A"])
+        code, err = self.run_task()
+        assert code == 1
+        assert "error: A has no implementation.md" in err
+        assert "fix: telos revisit A && telos plan A" in err
+        assert Path("board/ready/A").is_dir()
+        assert self.skills == []
 
 
 class TestRunArgs(InTempDir):
@@ -292,7 +329,7 @@ class TestRunHint(InTempDir):
     def test_active_task_gets_no_hint(self):
         # dependency validation keeps `cmd_run` from reaching an empty plan
         # with active tasks, so check the helper directly
-        Path("board/ready/active").mkdir(parents=True)
+        make_task_dir(Path("board/ready/active"))
         assert run.next_step_hint(Telos()) is None
 
 
@@ -333,7 +370,7 @@ class TestRebaseTask(InTempDir):
         repo = os.path.abspath("origin.git")
         self.telos.projects["src"].update(repo=repo, branch="develop")
         self.telos.update()
-        Path("board/inprogress", NAME).mkdir(parents=True)
+        make_task_dir(Path("board/inprogress", NAME))
         self.task = self.telos.board.inprogress.task(NAME)
         self.src = self.task.src
         self.src.clone(repo, "develop", NAME)
@@ -424,7 +461,7 @@ class TestDoneConflict(InTempDir):
         self.commit_file("develop", "f.txt", "base\n")
         self.commit_file("develop", "g.txt", "base\n")
         Telos().update()
-        Path("board/ready/example").mkdir(parents=True)
+        make_task_dir(Path("board/ready/example"))
         self.args = SimpleNamespace(force=False, task=None)
         self.add_done_task("other", "f.txt")
 
@@ -518,7 +555,7 @@ class TestRunEndToEnd(InTempDir):
     def test_run_drives_a_task_with_the_fake_agent(self):
         make_src()
         Telos().update()
-        Path("board/ready/example").mkdir(parents=True)
+        make_task_dir(Path("board/ready/example"))
         agent = FakeAgent(next_board="review")
         args = SimpleNamespace(force=False, task="example")
 

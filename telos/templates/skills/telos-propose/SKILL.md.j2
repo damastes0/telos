@@ -160,18 +160,14 @@ file in the task dir (including `subtasks/` and `archived.md`) except `idea.md`.
 
 Show a one-paragraph summary and the content, then present this dialog:
 
-```
-❓ **Any adjustments?**
-
-- **A) No, this is ready** ➡️ *recommended*
-- **B) Yes, I have changes**
-- **C) Other**
-```
+{% include "partials/adjustments_dialog.md" %}
 
 An adjustment is applied by editing the written files in place. A or no answer means done.
 
 Report the path you wrote, then print the final line and stop:
 `next: telos plan <slug>  (or /telos-plan <slug> in chat)`
+
+{% include "partials/quit_hint.md" %}
 
 ## Arguments
 

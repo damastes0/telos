@@ -18,6 +18,7 @@ def cmd_status(args):
     print(f"proposal     {len(b.propose.proposals())}")
     print(f"backlog      {count(b.backlog)}")
     print(f"active       {sum(map(count, active))} ({active_details})")
+    print(f"manual       {count(b.manual)}")
     print(f"done         {count(b.done)}")
 
     archived = Board("archive", BOARD_ARCHIVE_DIR).tasks()

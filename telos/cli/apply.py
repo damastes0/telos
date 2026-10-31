@@ -1,10 +1,12 @@
 from pathlib import Path
+from typing import NoReturn
 
 from ..board import dependencies_met
 from ..error import fail
 from ..telos import Telos
-from .common import check_target, find_task, no_selection, no_such_task, sync_src
-from .menu import ask_yes, choose_task
+from .common import archive_task, check_target, find_task, no_selection, no_such_task, sync_src
+from .menu import apply_menu, ask_yes
+from .revisit import revisit_boards, revisit_task
 from .run import rebase_task
 
 
@@ -26,24 +28,45 @@ def land_clone_work(telos: Telos, task) -> bool:
     return True
 
 
+def refuse_without_implementation(telos: Telos, board, task) -> NoReturn:
+    """Send a task without implementation.md back to propose (unless the user
+    declines, or it is already in manual) and exit 1: it must be planned first."""
+    what = f"{task.name} has no implementation.md"
+    fix = f"telos plan {task.name}"
+    if board is not telos.board.manual:
+        revisit_task(telos, task, board)
+        if find_task(revisit_boards(telos), task.name) is None:
+            what += ", it was moved back to propose"
+    fail(what, fix)
+
+
 def cmd_apply(args):
     telos = Telos()
     boards = [
-        telos.board.backlog,
-        telos.board.ready,
-        telos.board.inprogress,
         telos.board.review,
+        telos.board.inprogress,
+        telos.board.ready,
+        telos.board.backlog,
         telos.board.manual,
     ]
 
     slug = args.slug or ""
     if not slug:
-        tasks = [task for board in boards for task in board.tasks()]
-        if (slug := choose_task(tasks=tasks, allow_none=True)) is None:
+        if (slug := apply_menu(boards)) is None:
             no_selection("telos apply <slug>")
 
     found = find_task(boards, slug)
     if found is None:
+        if telos.board.propose.task(slug):
+            fail(
+                f"cannot apply {slug}: it is a proposal, not planned yet",
+                f"plan it first: telos plan {slug}",
+            )
+        if telos.board.ideas.task(slug):
+            fail(
+                f"cannot apply {slug}: it is an idea, not described yet",
+                f"propose it first: telos propose {slug}",
+            )
         no_such_task(slug)
     board, task = found
 
@@ -54,6 +77,8 @@ def cmd_apply(args):
             f"cannot apply {task.name}: its dependencies are not done",
             f"plan it with telos ready, and finish: {', '.join(task.dependencies)}",
         )
+    if not task.has_implementation:
+        refuse_without_implementation(telos, board, task)
     others = [t.name for t in telos.board.manual.tasks() if t.name != task.name]
     if others:
         print(f"already applying: {', '.join(others)}")
@@ -77,11 +102,17 @@ def cmd_apply(args):
             return 1
 
     telos.run_skill("telos-apply", task.name)
-    # a manual task stays where it is, whatever the agent wrote
-    Path(task.path, "next").unlink(missing_ok=True)
+    # a manual task stays where it is, unless the user asked to archive it
+    next_file = Path(task.path, "next")
+    archive_requested = next_file.exists() and next_file.read_text().strip() == "archive"
+    next_file.unlink(missing_ok=True)
     if task.is_blocked:
         print(f"{task.name}: blocked, see {task.blocked_md}")
         return 1
+
+    if archive_requested:
+        # no clean-tree check: the project's changes stay uncommitted
+        return 0 if archive_task(telos, task) else 1
 
     print(f"when committed: telos accept {task.name}")
     return 0

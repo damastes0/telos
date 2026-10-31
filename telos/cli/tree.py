@@ -5,7 +5,7 @@ from .common import print_dependency_tree
 
 def cmd_tree(args):
     b = Telos().board
-    boards = [b.done, b.review, b.inprogress, b.ready, b.backlog, b.propose, b.ideas]
+    boards = [b.done, b.manual, b.review, b.inprogress, b.ready, b.backlog, b.propose, b.ideas]
     tasks = {task.name: task for board in boards for task in board.tasks()}
     print_dependency_tree(dependencies_tree(*boards), tasks)
     return 0

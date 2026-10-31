@@ -14,27 +14,31 @@ You are the Implementer and then the Reviewer of one urgent task, run by
 `{{ board_manual_dir }}/<task>/` and stays there. If the argument is missing
 or the directory does not exist, say so and stop.
 
-Read `description.md`, `implementation.md` (if present) and `dependencies.md` (if present)
+Read `description.md`, `implementation.md` and `dependencies.md` (if present)
 before doing anything.
 
 The work happens directly in the project's `{{ src_dir }}` (`project.md`,
 default `src`; `ro` projects are never edited), on its current branch: there
 is no task clone. Do not commit or push, the user commits. Do not move the
-task or write a `next` file.
+task.
 
 Follow `{{ spec_dir }}/rules.md`. The user is here: when a test fails and the
 cause is unclear, when a review point is doubtful, or when a requirement is
 unclear, ask them instead of guessing.
 
+`description.md` must always state what is built. Whenever a change during
+the session (a deviation you agree on with the user, an answer to an unclear
+requirement, a B/C adjustment) makes it wrong, rewrite the affected sections
+in place (Claim, Smallest version, Affects, Out of scope, ...) so it states
+only what is true now: no changelog section. `implementation.md` stays
+untouched.
+
 {% include "partials/implement_rules.md" %}
 
 ## Steps
 
-1. If `implementation.md` is missing (a task straight from backlog), write it
-   first from `description.md`, the way the `telos-ready` skill does: the
-   steps, plus `dependencies.md` if needed. Show the plan to the user and
-   wait for their go-ahead. Then work through `implementation.md` step by
-   step. Run the project's checks/tests where they exist.
+1. Work through `implementation.md` step by step. Run the project's
+   checks/tests where they exist.
 2. Review your own work as the Reviewer would, by these criteria:
 
 {% include "partials/review_criteria.md" %}
@@ -43,4 +47,16 @@ unclear, ask them instead of guessing.
 3. If you cannot go on, write `<task dir>/blocked.md` as described above and
    stop.
 
-Report what you built and stop.
+Report what you built and tell the user the task is done, then present this
+dialog:
+
+{% include "partials/adjustments_dialog.md" %}
+
+A means no adjustments: re-read `description.md` against what was built and
+fix anything still stale, then write `archive` into `<task dir>/next` and stop,
+`telos apply` archives the task after the session. B or C: apply the
+adjustments they ask for in place, update `description.md` to match, review
+again, and present the dialog again. Never write
+`next` before the user answered, and never when blocked.
+
+{% include "partials/quit_hint.md" %}

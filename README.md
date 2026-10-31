@@ -38,18 +38,18 @@ telos ready [<slug>|<text...>]    # write implementation steps into board/ready;
 telos unready [<slug>]            # move a ready task and the ready tasks depending on it back to board/backlog; refused while a dependent is in inprogress/review
 telos drop [<slug>]               # move a task and every task depending on it to board/dropped, after a y/N prompt
 telos revisit [<slug>]            # move a task and the tasks depending on it back to board/propose, deleting their src clones and branches (y/N first); subtasks of one proposal merge back into it
-telos tree                        # show task dependencies across done/review/inprogress/ready/backlog/propose/ideas (propose tasks tagged proposed/revisited)
+telos tree                        # show task dependencies across done/manual/review/inprogress/ready/backlog/propose/ideas (propose tasks tagged proposed/revisited)
 telos next                        # show the next task `telos run` will pick
 telos status                      # count tasks per stage and check every rw project
 telos project                     # list projects: name, repo, branch, mode
 telos project add <url> [<branch>] [--ro] [--name <name>]   # clone a project into ./<name>/; --ro pins the branch or tag; --name sets the name and never prompts (exits 1 if taken)
 telos project remove <name>       # delete a project's clone and config entry, refused while a task targets it
-telos run [-f] [task]           # advance active tasks until all are done; -f retries blocked tasks; task runs only that task until it is done; with nothing active, hints at the next step
+telos run [-f] [task]           # advance active tasks until all are done; -f retries blocked tasks; task runs only that task until it is done; with nothing active, hints at the next step; a task without `implementation.md` is not worked on, it goes back to propose (or stays, with a `telos revisit` hint, when that needs a confirmation)
 /telos-run <task>                 # agent chat: runs `telos run <task>` and reports the next step
 telos blocked                     # list active tasks with a blocked.md and how to unblock them
 telos unblock [task]              # run an agent session on one blocked task (picked from a list if omitted) to diagnose and fix it, so you can step in; the stage stays
 telos merge [<task>]              # start merging a done task's branch into src (archive it if it has none)
-telos apply [<slug>]              # take a backlog/ready/inprogress/review task and run it now in board/manual: the agent implements it, the result is applied to the project (dependencies must be done); finish with `telos accept <slug>`
+telos apply [<slug>]              # take a backlog/ready/inprogress/review task and run it now in board/manual: the agent implements it, the result is applied to the project (dependencies must be done; a task without `implementation.md` is moved back to propose, run `telos plan` first); changes made during the session are written back into `description.md`; at the end the agent asks "adjustments, or archive?" and archiving is done for you (changes stay uncommitted); or commit and run `telos accept <slug>`
 telos accept [<slug>]             # commit the merge started by `telos merge` and archive the task (by default it is archived with a `compact_pending` marker, to be folded into `spec/features/` by `telos compact`; see `archive` in `.telos.yaml`; with `archive.compact_on_accept: true` its requirements are compacted immediately)
 telos compact                     # fold the archived tasks pending (the default, `archive.compact_on_accept: false`) into `spec/features/`, one skill run per project
 telos reject [<reason>]           # abort that merge and send the task back to ready; no reason opens $EDITOR

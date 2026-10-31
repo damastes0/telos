@@ -9,6 +9,11 @@ from telos.cli import plan
 from telos.telos import Telos
 
 
+def test_plan_skill_writes_implementation():
+    skill = Path(plan.__file__).parent.parent / "templates/skills/telos-plan/SKILL.md.j2"
+    assert "/<slug>/implementation.md" in skill.read_text()
+
+
 class TestPlan(InTempDir):
     def setUp(self):
         super().setUp()

@@ -85,6 +85,10 @@ class Task:
         return os.path.isfile(self.blocked_md)
 
     @property
+    def has_implementation(self) -> bool:
+        return Path(self.path, "implementation.md").is_file()
+
+    @property
     def is_proposal(self) -> bool:
         return Path(self.path, DESCRIPTION_FILE).is_file()
 
@@ -250,7 +254,7 @@ def dependencies_met(telos: "Telos", task: Task) -> bool:
 def build_plan(telos: "Telos") -> list[tuple[Board, Task]]:
     """Order the ready active tasks in the sequence `telos run` will execute them."""
     active_boards = [telos.board.review, telos.board.inprogress, telos.board.ready]
-    dependencies_tree(telos.board.done, *active_boards)
+    dependencies_tree(telos.board.done, telos.board.manual, *active_boards)
 
     # task name -> project of the tasks the simulation pretends are done
     simulated = {}
