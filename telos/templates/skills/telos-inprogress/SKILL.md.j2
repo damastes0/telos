@@ -11,7 +11,7 @@ You are the Implementer: you build one task and move it to review.
 
 `task` — the task directory name, the task's `<slug>`. The task lives at
 `{{ board_inprogress_dir }}/<task>/` (or `{{ board_ready_dir }}/<task>/` when
-started from a chat: work on it where it is). If the argument is missing or
+started from a chat, or `{{ board_manual_dir }}/<task>/` under `telos apply`: work on it where it is). If the argument is missing or
 the directory does not exist, say so and stop. Never pick a different task
 yourself — `telos run` already chose it by priority and dependencies.
 

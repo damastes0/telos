@@ -1,33 +1,40 @@
+from pathlib import Path
+
 from ..board import dependencies_met
 from ..error import fail
 from ..telos import Telos
-from .common import check_target, find_task, no_selection, no_such_task
+from .common import check_target, find_task, no_selection, no_such_task, sync_src
 from .menu import ask_yes, choose_task
+from .run import rebase_task
 
 
-def carry_clone_work(telos: Telos, task) -> None:
-    """Replay what the task's src clone changed onto its project, then drop
-    the clone. Work that does not apply is discarded: the task restarts."""
-    if not task.src.exists():
-        return
+def land_clone_work(telos: Telos, task) -> bool:
+    """Apply what the task's src clone changed onto its project, then drop
+    the clone. False, clone kept, when the project's state blocks the patch."""
     base = telos.base_branch(task.project)
     task.src.commit(task.name)
-    task.src.git("fetch", "--prune", "origin")
     diff = task.src.git("diff", f"origin/{base}...HEAD").stdout
     if diff:
         repo = telos.repo(task.project)
         # check first: a failed apply must leave the user's working tree untouched
         if repo.git("apply", "--check", input=diff).returncode:
-            print(f"{task.name}: earlier work does not apply, discarded")
-        else:
-            repo.git("apply", input=diff, check=True)
-            print(f"{task.name}: earlier work applied to {task.project}/")
+            print(f"{task.name}: the work does not apply to {task.project}/, clone kept")
+            return False
+        repo.git("apply", input=diff, check=True)
     task.src.remove()
+    print(f"{task.name}: work applied to {task.project}/")
+    return True
 
 
 def cmd_apply(args):
     telos = Telos()
-    boards = [telos.board.backlog, telos.board.ready, telos.board.inprogress, telos.board.review]
+    boards = [
+        telos.board.backlog,
+        telos.board.ready,
+        telos.board.inprogress,
+        telos.board.review,
+        telos.board.manual,
+    ]
 
     slug = args.slug or ""
     if not slug:
@@ -47,19 +54,35 @@ def cmd_apply(args):
             f"cannot apply {task.name}: its dependencies are not done",
             f"plan it with telos ready, and finish: {', '.join(task.dependencies)}",
         )
-    running = telos.board.manual.tasks()
-    if running:
-        names = ", ".join(t.name for t in running)
-        print(f"already applying: {names}")
+    others = [t.name for t in telos.board.manual.tasks() if t.name != task.name]
+    if others:
+        print(f"already applying: {', '.join(others)}")
         if not ask_yes("apply this one too, stacking the changes? [y/N] "):
             print("nothing applied")
             return 1
 
-    carry_clone_work(telos, task)
-    moved = telos.board.manual.move(task)
-    print(f"{task.name}: {board.name} -> manual")
-    print(f"work on it directly in {moved.project}/, following {moved.path}/implementation.md")
-    print(f"when done and committed: telos accept {task.name}")
+    if board is not telos.board.manual:
+        task = telos.board.manual.move(task)
+        print(f"{task.name}: {board.name} -> manual")
+
+    # bring the task's clone up to the project's latest state; conflicts go to telos-rebase
+    base = telos.base_branch(task.project)
+    if not sync_src(telos, task, base):
+        rebase_task(telos, task, base)
+        if not task.src.contains(f"origin/{base}"):
+            print(f"{task.name}: rebasing onto {base} failed, see {task.blocked_md}")
+            return 1
+
+    telos.run_skill("telos-inprogress", task.name)
+    # the skill asks for a move to review; a manual task stays where it is
+    Path(task.path, "next").unlink(missing_ok=True)
+    if task.is_blocked:
+        print(f"{task.name}: blocked, see {task.blocked_md}")
+        return 1
+
+    if not land_clone_work(telos, task):
+        return 1
+    print(f"when committed: telos accept {task.name}")
     return 0
 
 
@@ -71,6 +94,6 @@ def add_parser(sub):
     parser.add_argument(
         "slug",
         nargs="?",
-        help="a task slug in backlog, ready, inprogress or review; omit to pick from a list",
+        help="a task slug in backlog, ready, inprogress, review or manual; omit to pick from a list",
     )
     parser.set_defaults(func=cmd_apply)
