@@ -15,7 +15,7 @@ COMMAND_SECTIONS = {
     "setup": ["init", "update", "experts"],
     "creation": ["idea", "propose", "rules", "plan"],
     "development": ["ready", "unready", "drop", "revisit"],
-    "execution": ["run", "unblock"],
+    "execution": ["run", "apply", "unblock"],
     "status": ["tree", "next", "status", "blocked", "project"],
     "finishing": ["merge", "accept", "reject", "compact"],
 }

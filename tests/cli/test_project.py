@@ -203,7 +203,7 @@ class TestProjectTarget(InTempDir):
 
         with redirect_stdout(StringIO()), mock.patch.object(common, "compact_task", return_value=True):
             self.assertEqual(merge.cmd_merge(SimpleNamespace(task="a")), 0)
-            self.assertEqual(accept.cmd_accept(SimpleNamespace()), 0)
+            self.assertEqual(accept.cmd_accept(SimpleNamespace(slug=None)), 0)
 
         self.assertEqual(git("lib", "show", "develop:f.txt"), "x")
         self.assertEqual(git("src", "rev-parse", "HEAD"), src_head)
