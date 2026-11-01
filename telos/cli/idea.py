@@ -4,17 +4,15 @@ from .menu import editor_text
 
 
 def cmd_idea(args):
-    telos = Telos()
-    words = args.description or []
+    if args.description:
+        text = " ".join(args.description).strip()
+    else:
+        text = editor_text()
 
-    if words:
-        return telos.run_skill("telos-idea", " ".join(words))
+    if text:
+        return Telos().run_skill("telos-idea", text)
 
-    # the idea comes from the user only: an empty editor cancels, the agent never invents one
-    if not (text := editor_text()):
-        fail("idea cancelled: empty text", 'telos idea "<text>"')
-
-    return telos.run_skill("telos-idea", text)
+    fail("idea cancelled: empty text", 'telos idea "<text>"')
 
 
 def add_parser(sub):

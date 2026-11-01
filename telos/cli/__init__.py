@@ -9,12 +9,11 @@ from ..config import CONFIG_PATH
 from ..error import fail
 
 COMMAND_SECTIONS = {
-    "setup": ["init", "update"],
+    "project setup": ["init", "update", "experts", "rules", "project"],
     "task definition": ["idea", "propose", "plan"],
     "manual deployment": ["apply"],
     "automated deployment": ["ready", "run", "unblock", "merge", "accept", "reject"],
     "archiving": ["compact"],
-    "project management": ["experts", "rules", "project"],
     "tasks management": ["drop", "park", "revisit"],
     "status": ["tree", "status", "blocked"],
 }
