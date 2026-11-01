@@ -58,76 +58,15 @@ class TestAdd(InTempDir):
         assert self.ready(self.recorder(calls), answer="4") == 0
         assert calls == []
 
-    def chain(self, creates, **kwargs):
-        """Run `telos ready "add caching"`; `creates` maps skill -> dirs to make."""
-        calls = []
-
-        def fake_run_skill(self, name, *args, **kw):
-            calls.append((name, args[0]))
-            paths = creates.get(name, [])
-            if paths == "each":  # ready accepts the task it was asked for
-                paths = [f"board/ready/{args[0]}"]
-            for path in paths:
-                make_task_dir(path)
-            return 0
-
-        out = io.StringIO()
-        with mock.patch.object(ready, "settle_steps", return_value=kwargs.get("settle", [])), \
-            mock.patch.object(Telos, "run_skill", fake_run_skill), \
-            contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
-            code = ready.cmd_ready(SimpleNamespace(slug=["add", "caching"]))
-        return code, calls, out.getvalue()
-
-    def test_description_chains_to_ready(self):
-        code, calls, out = self.chain({
-            "telos-propose": ["board/propose/x"],
-            "telos-plan": ["board/backlog/x"],
-            "telos-ready": ["board/ready/x"],
-        })
-        assert code == 0
-        assert calls == [
-            ("telos-propose", "add caching"),
-            ("telos-plan", "x"),
-            ("telos-ready", "x"),
-        ]
-
-    def test_description_split_runs_ready_per_task(self):
-        code, calls, out = self.chain({
-            "telos-propose": ["board/propose/x"],
-            "telos-plan": ["board/backlog/x1", "board/backlog/x2"],
-            "telos-ready": "each",
-        })
-        assert code == 0
-        assert [c[:2] for c in calls if c[0] == "telos-ready"] == [
-            ("telos-ready", "x1"),
-            ("telos-ready", "x2"),
-        ]
-
-    def test_stops_at_each_stage(self):
-        code, calls, err = self.chain({})
-        assert code == 1
-        assert [c[0] for c in calls] == ["telos-propose"]
-        assert "error: propose stopped, no task created" in err
-
-    def test_stops_when_backlog_rejected(self):
-        code, calls, err = self.chain({"telos-propose": ["board/propose/x"]})
-        assert code == 1
-        assert [c[0] for c in calls] == ["telos-propose", "telos-plan"]
-        assert "fix: telos plan x" in err
-
-    def test_stops_when_ready_rejected(self):
-        code, calls, err = self.chain({
-            "telos-propose": ["board/propose/x"],
-            "telos-plan": ["board/backlog/x"],
-        })
-        assert code == 1
-        assert "error: plan stopped, task left in board/backlog/x" in err
-        assert "fix: telos ready x" in err
-
-    def test_settle_steps_block_before_any_skill(self):
-        with self.assertRaises(SystemExit) as raised:
-            self.chain({}, settle=["commit src"])
-        assert raised.exception.code == 1
+    def test_text_naming_no_task_fails(self):
+        with mock.patch.object(ready, "settle_steps", return_value=[]), \
+            mock.patch.object(Telos, "run_skill") as skill:
+            self.assert_error(
+                lambda: ready.cmd_ready(SimpleNamespace(slug=["add", "caching"])),
+                'no task "add caching" in board/backlog',
+                'telos propose "add caching"',
+            )
+        skill.assert_not_called()
 
     def test_known_slug_runs_ready_only(self):
         calls = []
@@ -156,8 +95,8 @@ class TestAdd(InTempDir):
             contextlib.redirect_stdout(io.StringIO()):
             self.assert_error(
                 lambda: ready.cmd_ready(SimpleNamespace(slug=["CACHE"])),
-                "task CACHE does not exist",
-                "telos tree",
+                'no task "CACHE" in board/backlog',
+                'telos propose "CACHE"',
             )
         assert calls == []
 
@@ -168,8 +107,8 @@ class TestAdd(InTempDir):
             contextlib.redirect_stdout(io.StringIO()):
             self.assert_error(
                 lambda: ready.cmd_ready(SimpleNamespace(slug=["unknown_word"])),
-                "task unknown_word does not exist",
-                "telos tree",
+                'no task "unknown_word" in board/backlog',
+                'telos propose "unknown_word"',
             )
         assert calls == []
 

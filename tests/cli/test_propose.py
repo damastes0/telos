@@ -10,6 +10,13 @@ from telos.cli import propose
 from telos.telos import Telos
 
 
+def test_propose_skill_plans_small_tasks():
+    skill = Path(propose.__file__).parent.parent / "templates/skills/telos-propose/SKILL.md.j2"
+    text = skill.read_text()
+    assert "## Plan it" in text
+    assert "implementation.md" in text
+
+
 class TestPropose(InTempDir):
     def setUp(self):
         super().setUp()

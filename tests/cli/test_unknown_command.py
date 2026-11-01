@@ -29,7 +29,6 @@ class TestUnknownCommand(TestCase):
     def test_unknown_command_error_message(self):
         _, _, stderr = self.run_main('foo')
         self.assertIn("error: unknown command 'foo'", stderr)
-        self.assertIn("more:", stderr)
         self.assertIn("setup", stderr)
         self.assertIn("init", stderr)
         self.assertIn("fix: run telos <command>, one of the commands above", stderr)

@@ -8,16 +8,15 @@ from pathlib import Path
 from ..config import CONFIG_PATH
 from ..error import fail
 
-
-HAPPY_PATH = "init → idea → propose → plan → ready → run → merge / accept"
-
 COMMAND_SECTIONS = {
-    "setup": ["init", "update", "experts"],
-    "creation": ["idea", "propose", "rules", "plan"],
-    "development": ["ready", "unready", "drop", "revisit"],
-    "execution": ["run", "apply", "unblock"],
-    "status": ["tree", "next", "status", "blocked", "project"],
-    "finishing": ["merge", "accept", "reject", "compact"],
+    "setup": ["init", "update"],
+    "task definition": ["idea", "propose", "plan"],
+    "manual deployment": ["apply"],
+    "automated deployment": ["ready", "run", "unblock", "merge", "accept", "reject"],
+    "archiving": ["compact"],
+    "project management": ["experts", "rules", "project"],
+    "tasks management": ["drop", "revisit"],
+    "status": ["tree", "status", "blocked"],
 }
 
 
@@ -47,7 +46,9 @@ def build_parser():
         usage="telos [-h] <command> ...",
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
-    parser.add_argument("--version", action="version", version=f"telos {installed_version()}")
+    parser.add_argument(
+        "--version", action="version", version=f"telos {installed_version()}"
+    )
     # the default flat command list is hidden; format_command_sections prints it grouped
     sub = parser.add_subparsers(
         dest="command", required=True, help=argparse.SUPPRESS, prog="telos"
@@ -57,9 +58,7 @@ def build_parser():
         for name in names:
             importlib.import_module(f".{name}", __package__).add_parser(sub)
 
-    parser.description = (
-        f"{HAPPY_PATH}\n\nmore:\n{format_command_sections(sub)}"
-    )
+    parser.description = format_command_sections(sub)
     return parser
 
 
@@ -98,7 +97,9 @@ def main():
         print(f"error: {cmd} failed (exit {e.returncode})", file=sys.stderr)
         if e.stderr:
             print(e.stderr, end="", file=sys.stderr)
-        print("fix: run the command above by hand to see why it failed", file=sys.stderr)
+        print(
+            "fix: run the command above by hand to see why it failed", file=sys.stderr
+        )
         return 1
     except Exception as e:
         if os.environ.get("TELOS_DEBUG") == "1":

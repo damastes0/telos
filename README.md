@@ -32,14 +32,12 @@ telos experts speak [<expert>]    # talk to one expert; no arg: pick from a menu
 telos idea [<text>]               # capture an idea; no arg: opens $EDITOR for the text (empty text cancels), <text>: used as given
 telos propose                     # menu: work on an idea (board/ideas) or update a proposed task, 0 (default) creates a new task
 telos propose <slug>              # propose an idea (moved to board/propose once it has a description.md) or revisit a proposal
-telos propose <text...>           # text: propose a new idea from that description (one word is accepted too)
-telos plan [<slug>|<text...>]     # plan a proposed task into board/backlog; two or more words: propose it first; one word that names no task fails; no arg: pick from a menu
-telos ready [<slug>|<text...>]    # write implementation steps into board/ready; two or more words: propose and plan it first; one word that names no task fails; no arg: pick from a menu, "All" (offered only with two or more backlog tasks) promotes every backlog task one by one
-telos unready [<slug>]            # move a ready task and the ready tasks depending on it back to board/backlog; refused while a dependent is in inprogress/review
+telos propose <text...>           # text: propose a new idea from that description (one word is accepted too); a small task is planned straight into board/backlog with its implementation.md, a task that would split waits for `telos plan`
+telos plan [<slug>]               # plan a proposed task into board/backlog; text that names no task in board/propose fails; no arg: pick from a menu
+telos ready [<slug>]              # write implementation steps into board/ready; text that names no task in board/backlog fails; no arg: pick from a menu, "All" (offered only with two or more backlog tasks) promotes every backlog task one by one
 telos drop [<slug>]               # move a task and every task depending on it to board/dropped, after a y/N prompt
 telos revisit [<slug>]            # move a task and the tasks depending on it back to board/propose, deleting their src clones and branches (y/N first); subtasks of one proposal merge back into it
 telos tree                        # show task dependencies across done/manual/review/inprogress/ready/backlog/propose/ideas (propose tasks tagged proposed/revisited)
-telos next                        # show the next task `telos run` will pick
 telos status                      # count tasks per stage and check every rw project
 telos project                     # list projects: name, repo, branch, mode
 telos project add <url> [<branch>] [--ro] [--name <name>]   # clone a project into ./<name>/; --ro pins the branch or tag; --name sets the name and never prompts (exits 1 if taken)
@@ -62,10 +60,7 @@ Every command except `init` needs a `.telos.yaml` in the current directory (an e
 ## Interactive sessions
 
 Every skill runs as an interactive agent session in the project root: the
-agent opens and you end it before telos moves the task. `telos update` merges
-a fixed board/spec allowlist into `permissions.allow` of `.claude/settings.json`:
-it adds only missing entries, and leaves a file with invalid JSON untouched with
-a warning.
+agent opens and you end it before telos moves the task.
 
 ## Environment variables
 

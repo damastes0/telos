@@ -9,7 +9,7 @@ from unittest import mock
 
 from telos_loader import load_yaml, telos, InTempDir
 from telos.cli import init, plan, ready
-from telos.cli import next as next_cmd
+from telos.cli import tree as tree_cmd
 from telos.config import CONFIG_PATH
 from telos.telos import Telos
 
@@ -21,15 +21,16 @@ class TestCli(InTempDir):
             assert telos.main() == 2
         out = buf.getvalue()
         assert "usage: telos" in out
-        for cmd in ("init", "update", "idea", "propose", "plan", "ready", "next", "tree", "run"):
+        for cmd in ("init", "update", "idea", "propose", "plan", "ready", "tree", "run"):
             assert cmd in out
 
-    def test_help_leads_with_happy_path(self):
+    def test_help_starts_with_first_section(self):
         description = telos.build_parser().description
-        assert description.startswith(telos.HAPPY_PATH + "\n\nmore:\n")
+        assert description.startswith("setup")
+        assert "more:" not in description
 
     def test_old_command_names_are_gone(self):
-        for old in ("add", "done", "pop"):
+        for old in ("add", "done", "pop", "unready", "next"):
             with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
                 telos.build_parser().parse_args([old])
 
@@ -37,18 +38,18 @@ class TestCli(InTempDir):
         parser = telos.build_parser()
         assert parser.parse_args(["plan", "x"]).func is plan.cmd_plan
         assert parser.parse_args(["ready", "x"]).func is ready.cmd_ready
-        assert parser.parse_args(["next"]).func is next_cmd.cmd_next
+        assert parser.parse_args(["tree"]).func is tree_cmd.cmd_tree
 
     def run_main(self, *argv):
         """Run main() with `argv`; return its exit code."""
         with mock.patch.object(sys, "argv", ["telos", *argv]), \
-                mock.patch.object(next_cmd, "cmd_next", return_value=0), \
+                mock.patch.object(tree_cmd, "cmd_tree", return_value=0), \
                 mock.patch.object(init, "cmd_init", return_value=0):
             return telos.main()
 
     def test_refuses_outside_project(self):
         self.assert_error(
-            lambda: self.run_main("next"),
+            lambda: self.run_main("tree"),
             f"not a telos project: no .telos.yaml in {os.getcwd()}",
             "telos init",
         )
@@ -57,24 +58,24 @@ class TestCli(InTempDir):
     def test_old_project_hint(self):
         Path("board").mkdir()
         self.assert_error(
-            lambda: self.run_main("next"),
+            lambda: self.run_main("tree"),
             "not a telos project",
             "touch .telos.yaml && telos update",
         )
 
     def test_empty_config_is_a_project(self):
         Path(CONFIG_PATH).touch()
-        assert self.run_main("next") == 0
+        assert self.run_main("tree") == 0
 
     def test_init_runs_without_config(self):
         assert self.run_main("init") == 0
 
     def run_main_raising(self, error):
-        """Run `telos next` with cmd_next raising `error`; return (exit code, stderr)."""
+        """Run `telos tree` with cmd_tree raising `error`; return (exit code, stderr)."""
         Path(CONFIG_PATH).touch()
         buf = io.StringIO()
-        with mock.patch.object(sys, "argv", ["telos", "next"]), \
-                mock.patch.object(next_cmd, "cmd_next", side_effect=error), \
+        with mock.patch.object(sys, "argv", ["telos", "tree"]), \
+                mock.patch.object(tree_cmd, "cmd_tree", side_effect=error), \
                 contextlib.redirect_stderr(buf):
             code = telos.main()
         assert "Traceback" not in buf.getvalue()
@@ -96,8 +97,8 @@ class TestCli(InTempDir):
     def test_unexpected_exception_message(self):
         buf = io.StringIO()
         Path(CONFIG_PATH).touch()
-        with mock.patch.object(sys, "argv", ["telos", "next"]), \
-                mock.patch.object(next_cmd, "cmd_next", side_effect=ValueError("bad")), \
+        with mock.patch.object(sys, "argv", ["telos", "tree"]), \
+                mock.patch.object(tree_cmd, "cmd_tree", side_effect=ValueError("bad")), \
                 contextlib.redirect_stderr(buf), self.assertRaises(SystemExit) as raised:
             telos.main()
         assert raised.exception.code == 1
@@ -106,8 +107,8 @@ class TestCli(InTempDir):
 
     def test_unexpected_exception_reraises_with_telos_debug(self):
         Path(CONFIG_PATH).touch()
-        with mock.patch.object(sys, "argv", ["telos", "next"]), \
-                mock.patch.object(next_cmd, "cmd_next", side_effect=ValueError("bad")), \
+        with mock.patch.object(sys, "argv", ["telos", "tree"]), \
+                mock.patch.object(tree_cmd, "cmd_tree", side_effect=ValueError("bad")), \
                 mock.patch.dict(os.environ, {"TELOS_DEBUG": "1"}), \
                 self.assertRaises(ValueError):
             telos.main()

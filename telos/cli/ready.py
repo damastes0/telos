@@ -1,13 +1,7 @@
-from ..error import fail, report
+from ..error import fail
 from ..telos import Telos
 from .menu import menu_label, menu_order, select_menu
-from .common import (
-    chain_to_plan,
-    check_target,
-    get_task,
-    run_skill_for_new_tasks,
-    settle_steps,
-)
+from .common import check_target, get_task, hint_command, settle_steps
 
 
 def cmd_ready(args):
@@ -37,7 +31,7 @@ def cmd_ready(args):
         ]
         if len(near) == 1:
             fail(f"no backlog task {text}", f"run telos ready {near[0]}")
-        return add_from_description(telos, text)
+        fail(f'no task "{text}" in board/backlog', f'telos propose "{text}"')
     if text:
         return run_add(text)
 
@@ -54,27 +48,6 @@ def cmd_ready(args):
     return run_add("all" if pick == "All" else pick)
 
 
-def add_from_description(telos: "Telos", description: str) -> int:
-    """Chain propose, plan and ready for a new task described in words."""
-    board = telos.board
-    backlogged = chain_to_plan(telos, description)
-    if not backlogged:
-        return 1
-
-    for slug in backlogged:
-        if not board.backlog.task(slug):
-            continue  # already moved as a dependency of an earlier task
-        if problem := check_target(telos, board.backlog.task(slug), "ready"):
-            report(*problem)
-            report(f"plan stopped, task left in board/backlog/{slug}", f"telos ready {slug}")
-            return 1
-        planned = run_skill_for_new_tasks(telos, board.ready, "telos-ready", slug)
-        if not planned:
-            report(f"plan stopped, task left in board/backlog/{slug}", f"telos ready {slug}")
-            return 1
-    return 0
-
-
 def add_parser(sub):
     parser = sub.add_parser(
         "ready", help="write implementation steps for a backlog task and move it to ready"
@@ -82,6 +55,6 @@ def add_parser(sub):
     parser.add_argument(
         "slug",
         nargs="*",
-        help="a backlog task slug, or a task description; omit to pick from a list",
+        help="a backlog task slug; omit to pick from a list",
     )
     parser.set_defaults(func=cmd_ready)

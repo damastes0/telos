@@ -218,19 +218,6 @@ class TestProjectTarget(InTempDir):
             )
         skill.assert_not_called()
 
-    def test_add_description_refuses_ro_target(self):
-        self.make_task("backlog", "a", "docs")
-        err = StringIO()
-        with redirect_stderr(err), mock.patch.object(
-            ready, "chain_to_plan", return_value=["a"]
-        ), mock.patch.object(Telos, "run_skill") as skill:
-            code = ready.add_from_description(Telos(), "words")
-        self.assertEqual(code, 1)
-        self.assertIn("error: cannot ready a: project docs is read-only", err.getvalue())
-        self.assertIn("error: plan stopped, task left in board/backlog/a", err.getvalue())
-        self.assertIn("fix: telos ready a", err.getvalue())
-        skill.assert_not_called()
-
     def test_done_refuses_ro_target(self):
         self.make_task("done", "a", "docs")
         self.assert_error(

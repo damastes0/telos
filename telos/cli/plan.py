@@ -1,7 +1,7 @@
 from ..error import fail, report
 from ..telos import Telos
 from .menu import proposal_menu, select_menu
-from .common import chain_to_plan, check_target, get_task, hint_command, no_selection
+from .common import check_target, get_task, hint_command, no_selection
 
 
 def cmd_plan(args):
@@ -12,7 +12,7 @@ def cmd_plan(args):
     if text and telos.board.ideas.task(text):
         fail(f"{text} is a raw idea, not a proposal", hint_command("propose", text))
     if text and not propose.task(text):
-        return 0 if chain_to_plan(telos, text) else 1
+        fail(f'no task "{text}" in board/propose', f'telos propose "{text}"')
 
     slug = text
     if not slug:
@@ -42,6 +42,6 @@ def add_parser(sub):
     parser.add_argument(
         "slug",
         nargs="*",
-        help="a proposed task slug, or a task description; " "omit to pick from a list",
+        help="a proposed task slug; omit to pick from a list",
     )
     parser.set_defaults(func=cmd_plan)

@@ -1,6 +1,6 @@
 ---
 name: telos-propose
-description: Propose a telos idea or a fresh task description until it is sharp, write its description.md next to it in {{ board_propose_dir }}. Use when the user runs `telos propose`, or asks to refine, challenge or promote an existing idea or a new task.
+description: Propose a telos idea or a fresh task description until it is sharp, write its description.md next to it in {{ board_propose_dir }}, and plan it straight into {{ board_backlog_dir }} when it is small. Use when the user runs `telos propose`, or asks to refine, challenge or promote an existing idea or a new task.
 ---
 
 # Propose the idea
@@ -17,7 +17,8 @@ on, then write `description.md`:
 
 - existing idea: `{{ board_ideas_dir }}/<slug>/description.md`, next to
   `idea.md`; never move the directory, telos moves it to
-  `{{ board_propose_dir }}/` once `description.md` exists
+  `{{ board_propose_dir }}/` once `description.md` exists (unless you plan the
+  task, see "Plan it", and remove it)
 - fresh description: `{{ board_propose_dir }}/<slug>/description.md`
 
 ## Revisited task
@@ -101,10 +102,6 @@ idea alone.
 Questions from the panel replace nothing in the rules above: still one question at a
 time, and the idea must still end up sharp.
 
-## Files and commands
-
-{% include "partials/single_commands.md" %}
-
 ## What to press on
 
 - **The actual problem** — who hits it, how often, what they do today instead.
@@ -158,14 +155,68 @@ else, with a trailing newline). An existing idea keeps its `idea.md`. For a
 revisited task, overwrite `description.md` and `type.md` and delete every other
 file in the task dir (including `subtasks/` and `archived.md`) except `idea.md`.
 
+## Plan it
+
+Once the files are written, decide whether the task is small or big. It is big
+when its plan would split into two or more units, by the split rule of
+`telos-plan` (pieces that can be built, reviewed or shipped independently, or
+more than one project). Anything else is small.
+
+**Small:** plan it right away as one unit, the way `telos-plan` writes a
+one-subtask plan. `{{ board_backlog_dir }}/<slug>/` gets `description.md`,
+`type.md`, `priority.md` (ask only when it isn't obvious), `project.md` (an
+`rw` project; `telos project` lists them) and `implementation.md`:
+
+```markdown
+# Implementation: <short title>
+
+## Steps
+1. <concrete, checkable step>
+2. ...
+
+## Notes
+<files to touch, edge cases, things to avoid>
+```
+
+No `plan.md`, no `origin/`, no `idea.md`. Then remove the original task dir
+(`{{ board_propose_dir }}/<slug>/` or `{{ board_ideas_dir }}/<slug>/`) with
+`rm -r`.
+
+**Big:** ask
+
+```
+❓ **This task would split into N units (<why>). How should it be planned?**
+
+- **A) Wait for `telos plan`** ➡️ *recommended*
+- **B) Plan it here as one task**
+```
+
+A or no answer: write no `implementation.md`, leave the task where it is and
+end with `next: telos plan <slug>  (or /telos-plan <slug> in chat)`. B: plan it
+as one unit exactly as for a small task.
+
+Keep the implementation simple: plain ordered steps and the files to touch. No
+splitting, no `plan.md`, no dependency analysis against other board tasks, no
+search for a cleverer approach.
+
+## Then show it
+
 Show a one-paragraph summary and the content, then present this dialog:
 
 {% include "partials/adjustments_dialog.md" %}
 
-An adjustment is applied by editing the written files in place. A or no answer means done.
+An adjustment is applied by editing the written files in place (in
+`{{ board_backlog_dir }}/<slug>/` for a planned task). A or no answer means done.
 
-Report the path you wrote, then print the final line and stop:
-`next: telos plan <slug>  (or /telos-plan <slug> in chat)`
+Report the paths you wrote, then print the final line and stop. For a planned
+task, print these two lines:
+
+```
+next: telos ready <slug>  (or /telos-ready <slug> in chat)   # plan for automatic running with telos run
+next: telos apply <slug>  (or /telos-apply <slug> in chat)   # apply it manually now
+```
+
+For a task left in `{{ board_propose_dir }}`: `next: telos plan <slug>  (or /telos-plan <slug> in chat)`
 
 {% include "partials/quit_hint.md" %}
 

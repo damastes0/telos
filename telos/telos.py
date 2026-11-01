@@ -1,9 +1,7 @@
 import jinja2
-import json
 import os
 import shutil
 import subprocess
-import sys
 from .agents import AGENTS
 from .board import BOARD_DIR, Board, PRIORITIES, SRC_DIR, STAGES, TYPES
 from .config import (
@@ -33,23 +31,6 @@ TEMPLATES = jinja2.Environment(loader=jinja2.FileSystemLoader(TEMPLATES_DIR))
 
 
 SPEC_DIR = "spec"
-
-
-# permissions.allow rules `telos update` merges into .claude/settings.json
-CLAUDE_ALLOW = [
-    f"{tool}({path})"
-    for tool in ("Read", "Write", "Edit", "Glob")
-    for path in ("board/**", "spec/**")
-] + [
-    "Bash(ls board/:*)",
-    "Bash(mv board/:*)",
-    "Bash(rm -r board/ideas/:*)",
-    "Bash(rm -r board/propose/:*)",
-    "Bash(telos project)",
-    "Bash(telos status)",
-    "Bash(telos tree)",
-    "Bash(telos next)",
-]
 
 
 SKILLS_DIR = os.path.join(".claude", "skills")
@@ -181,7 +162,6 @@ class Telos:
         for path in STAGES.values():
             Path(path).mkdir(parents=True, exist_ok=True)
             Path(path, ".gitkeep").touch()
-        merge_claude_allowlist(".claude/settings.json", CLAUDE_ALLOW)
         return 0
 
     def migrate_ideas(self) -> None:
@@ -257,21 +237,3 @@ class Telos:
                 env.setdefault(f"GIT_AUTHOR_{role}", value)
                 env.setdefault(f"GIT_COMMITTER_{role}", value)
         return env
-
-
-def merge_claude_allowlist(path: str, rules: list[str]) -> None:
-    """Append the missing `rules` to `permissions.allow` in the settings file at
-    `path`, creating it if needed. Invalid JSON is left unchanged with a warning."""
-    file = Path(path)
-    try:
-        settings = json.loads(file.read_text()) if file.exists() else {}
-        allow = settings.setdefault("permissions", {}).setdefault("allow", [])
-        missing = [rule for rule in rules if rule not in allow]
-        if not missing:
-            return
-        allow.extend(missing)
-    except (json.JSONDecodeError, AttributeError, TypeError):
-        print(f"Warning: {path} is not a usable settings file, left unchanged", file=sys.stderr)
-        return
-    file.parent.mkdir(parents=True, exist_ok=True)
-    file.write_text(json.dumps(settings, indent=2) + "\n")

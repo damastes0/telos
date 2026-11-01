@@ -1,4 +1,3 @@
-import json
 from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
@@ -6,7 +5,7 @@ from unittest import mock
 from telos_loader import dump_yaml, load_yaml, InTempDir
 from telos.cli import init, update
 from telos import telos as telos_module
-from telos.telos import CLAUDE_ALLOW, SKILLS_DIR, TEMPLATES, TEMPLATES_DIR, Telos
+from telos.telos import SKILLS_DIR, TEMPLATES, TEMPLATES_DIR, Telos
 
 
 class TestUpdate(InTempDir):
@@ -62,40 +61,9 @@ class TestUpdate(InTempDir):
             assert "Expert panel discussion" in text
         assert "## Affects" in propose
 
-    def test_update_merges_allowlist_on_new_file(self):
+    def test_update_does_not_create_claude_settings(self):
         Telos().update()
-        settings = json.loads(Path(".claude/settings.json").read_text())
-        assert settings == {"permissions": {"allow": CLAUDE_ALLOW}}
-        assert "Read(board/**)" in CLAUDE_ALLOW
-
-    def test_update_preserves_existing_entries(self):
-        path = Path(".claude/settings.json")
-        path.parent.mkdir()
-        path.write_text(json.dumps({
-            "model": "x",
-            "permissions": {"allow": ["Bash(git:*)", "Read(board/**)"], "deny": ["Bash(rm:*)"]},
-        }))
-        Telos().update()
-        settings = json.loads(path.read_text())
-        allow = settings["permissions"]["allow"]
-        assert allow[:2] == ["Bash(git:*)", "Read(board/**)"]
-        assert allow.count("Read(board/**)") == 1
-        assert set(CLAUDE_ALLOW) <= set(allow)
-        assert settings["model"] == "x"
-        assert settings["permissions"]["deny"] == ["Bash(rm:*)"]
-
-    def test_update_no_duplicates_on_second_run(self):
-        Telos().update()
-        first = Path(".claude/settings.json").read_text()
-        Telos().update()
-        assert Path(".claude/settings.json").read_text() == first
-
-    def test_update_preserves_invalid_json(self):
-        path = Path(".claude/settings.json")
-        path.parent.mkdir()
-        path.write_text("{not json")
-        assert Telos().update() == 0
-        assert path.read_text() == "{not json"
+        assert not Path(".claude/settings.json").exists()
 
     def test_update_removes_stale_skills(self):
         stale = Path(SKILLS_DIR, "telos-gone", "SKILL.md")

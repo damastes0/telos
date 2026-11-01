@@ -66,21 +66,6 @@ class TestPlan(InTempDir):
         ]
         assert calls == [("telos-plan", "z_proposed")]
 
-    def test_description_chains_propose_and_backlog(self):
-        code, calls, out = self.backlog(
-            ["add", "caching"],
-            {
-                "telos-propose": "board/propose/x",
-                "telos-plan": "board/backlog/x",
-            },
-        )
-        assert code == 0
-        assert calls == [
-            ("telos-propose", "add caching"),
-            ("telos-plan", "x"),
-        ]
-        assert Path("board/propose/x/description.md").exists()
-
     def test_raw_idea_is_refused(self):
         idea = Path("board/ideas/caching")
         idea.mkdir(parents=True)
@@ -89,20 +74,15 @@ class TestPlan(InTempDir):
             self.backlog(["caching"], {})
         assert exit_info.exception.code == 1
 
-    def test_stops_when_propose_creates_nothing(self):
-        code, calls, err = self.backlog(["add", "caching"], {})
-        assert code == 1
-        assert [c[0] for c in calls] == ["telos-propose"]
-        assert "error: propose stopped, no task created" in err
-        assert 'fix: telos propose "add caching"' in err
-
-    def test_stops_when_backlog_creates_nothing(self):
-        code, calls, err = self.backlog(
-            ["add", "caching"], {"telos-propose": "board/propose/x"}
-        )
-        assert code == 1
-        assert "error: plan stopped, task left in board/propose/x" in err
-        assert "fix: telos plan x" in err
+    def test_text_naming_no_task_fails(self):
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err), mock.patch.object(
+            Telos, "run_skill"
+        ) as skill, self.assertRaises(SystemExit):
+            plan.cmd_plan(SimpleNamespace(slug=["add", "caching"]))
+        skill.assert_not_called()
+        assert 'error: no task "add caching" in board/propose' in err.getvalue()
+        assert 'fix: telos propose "add caching"' in err.getvalue()
 
     def test_known_slug_runs_backlog_only(self):
         Path("board/propose/x").mkdir(parents=True)
@@ -139,15 +119,7 @@ class TestPlan(InTempDir):
         with mock.patch.object(Telos, "run_skill", fake_run_skill):
             self.assert_error(
                 lambda: plan.cmd_plan(SimpleNamespace(slug=["typo"])),
-                "task typo does not exist",
-                "telos tree",
+                'no task "typo" in board/propose',
+                'telos propose "typo"',
             )
         assert calls == []
-
-    def test_several_words_still_chain(self):
-        code, calls, _ = self.backlog(
-            ["add", "caching"],
-            {"telos-propose": "board/propose/x", "telos-plan": "board/backlog/x"},
-        )
-        assert code == 0
-        assert [c[0] for c in calls] == ["telos-propose", "telos-plan"]

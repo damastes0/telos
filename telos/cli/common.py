@@ -127,50 +127,6 @@ def features_dir(telos: "Telos", project: str) -> str:
     return os.path.join(SPEC_DIR, "features")
 
 
-def run_skill_for_new_tasks(
-    telos: "Telos", board, skill: str, *args, listing=Board.tasks
-) -> list[str]:
-    """Run a skill; return the tasks `listing(board)` shows that are new."""
-    before = {task.name for task in listing(board)}
-    telos.run_skill(skill, *args)
-    return [task.name for task in listing(board) if task.name not in before]
-
-
-def chain_to_plan(telos: "Telos", description: str) -> list[str]:
-    """Propose a task from `description`, then plan it into the backlog.
-
-    Returns the new backlog task names; empty when a stage produced nothing.
-    """
-    if len(description.split()) == 1:
-        no_such_task(description)  # a lone word is a typo, not a description
-    board = telos.board
-    proposed = run_skill_for_new_tasks(
-        telos,
-        board.propose,
-        "telos-propose",
-        description,
-        listing=Board.proposals,
-    )
-    if not proposed:
-        report(
-            "propose stopped, no task created",
-            hint_command("propose", f'"{description}"'),
-        )
-        return []
-
-    planned = []
-    for slug in proposed:
-        new = run_skill_for_new_tasks(telos, board.backlog, "telos-plan", slug)
-        if not new:
-            report(
-                f"plan stopped, task left in board/propose/{slug}",
-                hint_command("plan", slug),
-            )
-            return planned
-        planned.extend(new)
-    return planned
-
-
 def check_not_in(verb: str, task: Task, names: list[str], target: str) -> None:
     """Fail when any of `names` already exists in `target`: the reason `task`
     cannot be moved there."""

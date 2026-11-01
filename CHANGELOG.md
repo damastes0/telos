@@ -15,6 +15,11 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   the project has uncommitted changes.
 
 ### Changed
+- `telos propose` plans a small task into `board/backlog/` in the same session (with its
+  `implementation.md`); a task that would split still waits for `telos plan`. `telos plan` and
+  `telos ready` accept only task slugs: text naming no task is an error (the description chain is
+  removed).
+- `telos --help` no longer prints the happy path; see the README.
 - The board stage `todo` is renamed `ready`: tasks move to `board/ready/` (the stage name in help
   text, errors, skills and the spec is `ready`). Run `telos update` to migrate existing projects;
   it moves `board/todo/` tasks to `board/ready/` and refuses, moving nothing, on a name clash.
@@ -26,6 +31,7 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - `spec/steps/<step>.md` hooks are no longer supported; migrate their instructions into `spec/rules.md` or a project skill.
 - The agent sandbox, headless runs, `sandbox.allow` in `.telos.yaml` (ignored now) and `telos run -i`: every skill runs as an interactive session.
 - `/telos-run` no longer works with interactive sessions; it is kept unchanged until headless runs return.
+- `telos unready` and `telos next`, with no alias. Instead of `unready`, use `telos revisit <task>` (it sends the task to propose and deletes its clone and branch); instead of `next`, run `telos run`, which prints the task it picks.
 
 ## [0.5.0]
 
