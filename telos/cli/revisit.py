@@ -3,6 +3,7 @@ import shutil
 from ..board import (
     ARCHIVED_FILE,
     BOARD_ARCHIVE_DIR,
+    BOARD_PARKED_DIR,
     Board,
     ORIGIN_DIR,
     Task,
@@ -45,11 +46,14 @@ def siblings(telos: "Telos", task: Task) -> list[tuple[Board, Task]]:
 
 
 def confirm_revisit(
-    telos: "Telos", groups: dict[str, list[tuple[Board, Task]]], always_ask: bool
+    telos: "Telos",
+    groups: dict[str, list[tuple[Board, Task]]],
+    always_ask: bool,
+    verb: str = "revisit",
 ) -> bool:
     """List the tasks in `groups` (heading -> tasks) and the src clones and
-    branches revisiting them deletes, then ask y/N. Without `always_ask`, a
-    lone task with nothing to delete is not asked about."""
+    branches moving them (`verb`: revisit or park) deletes, then ask y/N.
+    Without `always_ask`, a lone task with nothing to delete is not asked about."""
     moves = [move for group in groups.values() for move in group]
     clones = [task.src.path for _, task in moves if os.path.isdir(task.src.path)]
     branches = []
@@ -74,7 +78,7 @@ def confirm_revisit(
         for path, name in branches:
             print(f"  {name} (in {path})")
     print("their code changes are lost")
-    if ask_yes("revisit? [y/N]: "):
+    if ask_yes(f"{verb}? [y/N]: "):
         return True
     print("nothing moved")
     return False
@@ -156,15 +160,33 @@ def revisit_task(telos: "Telos", task: Task, board: Board) -> int:
     return 0
 
 
+def revisit_parked(telos: "Telos", task: Task, parked: Board) -> int:
+    """Move a parked task and its parked dependents out of parked: one with a
+    description.md to propose, one without (an idea) to ideas."""
+    moves = [(parked, task)] + dependents({task.name}, [parked])
+    targets = [
+        (telos.board.propose, [m for m in moves if m[1].is_proposal]),
+        (telos.board.ideas, [m for m in moves if not m[1].is_proposal]),
+    ]
+    for board, group in targets:
+        check_not_in("revisit", task, [t.name for _, t in group], board.path)
+
+    for board, group in targets:
+        move_tasks(telos, group, board.path, board.name)
+    print(next_hint("propose", task.name))
+    return 0
+
+
 def cmd_revisit(args):
     telos = Telos()
     propose = telos.board.propose
     boards = revisit_boards(telos)
+    parked = Board("parked", BOARD_PARKED_DIR)
 
     slug = args.slug
     if not slug:
         entries = []
-        for board in boards:
+        for board in boards + [parked]:
             entries += [(board, t) for t in menu_order(board.tasks())]
         if not entries:
             print("nothing to revisit")
@@ -173,7 +195,10 @@ def cmd_revisit(args):
             [t.name for _, t in entries],
             "Choose a task to revisit",
             allow_none=True,
-            labels=[f"{menu_label(t)}  ({b.name})" for b, t in entries],
+            labels=[
+                f"{menu_label(t)}  ({'parked' if b is parked else b.name})"
+                for b, t in entries
+            ],
         )
         if slug is None:
             return 0
@@ -185,6 +210,8 @@ def cmd_revisit(args):
     if found := find_task(boards, slug):
         board, task = found
         return revisit_task(telos, task, board)
+    if task := parked.task(slug):
+        return revisit_parked(telos, task, parked)
     if os.path.isdir(os.path.join(BOARD_ARCHIVE_DIR, slug)):
         fail(
             f"task {slug} is archived and cannot be revisited",
@@ -196,7 +223,7 @@ def cmd_revisit(args):
 def add_parser(sub):
     parser = sub.add_parser(
         "revisit",
-        help="move a task and the tasks depending on it back to propose",
+        help="move a task (or a parked one) and the tasks depending on it back to propose",
     )
     parser.add_argument(
         "slug", nargs="?", help="a task slug; omit to pick from a list"

@@ -88,6 +88,43 @@ class TestRevisit(InTempDir):
         assert "nothing to revisit" in out
         assert not self.asked.called
 
+    def test_parked_task_with_description_goes_to_propose(self):
+        Path("board/parked/A").mkdir(parents=True)
+        Path("board/parked/A/description.md").write_text("d")
+        Path("board/parked/B").mkdir()
+        Path("board/parked/B/dependencies.md").write_text("A\n")
+        code, out = self.revisit("A")
+        assert code == 0
+        assert "next: telos propose A" in out
+        assert Path("board/propose/A").is_dir()
+        assert Path("board/ideas/B").is_dir()
+        assert not Path("board/parked/A").exists()
+
+    def test_parked_idea_goes_to_ideas(self):
+        Path("board/parked/I").mkdir(parents=True)
+        Path("board/parked/I/idea.md").write_text("i")
+        code, _ = self.revisit("I")
+        assert code == 0
+        assert Path("board/ideas/I").is_dir()
+
+    def test_parked_refused_when_target_exists(self):
+        make_task("ideas", "I")
+        Path("board/parked/I").mkdir(parents=True)
+        self.assert_error(lambda: self.revisit("I"), "already in", "then retry")
+        assert Path("board/parked/I").is_dir()
+
+    def test_menu_labels_parked_tasks(self):
+        Path("board/parked/P").mkdir(parents=True)
+        captured = {}
+
+        def fake_menu(names, prompt, **kwargs):
+            captured["labels"] = kwargs["labels"]
+            return None
+
+        with mock.patch.object(revisit, "select_menu", fake_menu):
+            revisit.cmd_revisit(SimpleNamespace(slug=None))
+        assert captured["labels"] == ["P  (parked)"]
+
     def test_already_in_propose(self):
         make_task("propose", "A")
         code, out = self.revisit("A")

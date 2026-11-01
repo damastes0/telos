@@ -35,10 +35,11 @@ telos propose <slug>              # propose an idea (moved to board/propose once
 telos propose <text...>           # text: propose a new idea from that description (one word is accepted too); a small task is planned straight into board/backlog with its implementation.md, a task that would split waits for `telos plan`
 telos plan [<slug>]               # plan a proposed task into board/backlog; text that names no task in board/propose fails; no arg: pick from a menu
 telos ready [<slug>]              # write implementation steps into board/ready; text that names no task in board/backlog fails; no arg: pick from a menu, "All" (offered only with two or more backlog tasks) promotes every backlog task one by one
-telos drop [<slug>]               # move a task and every task depending on it to board/dropped, after a y/N prompt
-telos revisit [<slug>]            # move a task and the tasks depending on it back to board/propose, deleting their src clones and branches (y/N first); subtasks of one proposal merge back into it
+telos drop [<slug>]               # move a task (also a parked one) and every task depending on it to board/dropped ("won't do"), after a y/N prompt
+telos park [<slug>]               # move a task and every task depending on it to board/parked ("maybe later"), deleting their src clones and branches (y/N first); gone from tree, plan, run and the stage menus
+telos revisit [<slug>]            # move a task (also a parked one: to board/propose, or board/ideas when it has no description.md) and the tasks depending on it back to board/propose, deleting their src clones and branches (y/N first); subtasks of one proposal merge back into it
 telos tree                        # show task dependencies across done/manual/review/inprogress/ready/backlog/propose/ideas (propose tasks tagged proposed/revisited)
-telos status                      # count tasks per stage and check every rw project
+telos status                      # count tasks per stage (and parked) and check every rw project
 telos project                     # list projects: name, repo, branch, mode
 telos project add <url> [<branch>] [--ro] [--name <name>]   # clone a project into ./<name>/; --ro pins the branch or tag; --name sets the name and never prompts (exits 1 if taken)
 telos project remove <name>       # delete a project's clone and config entry, refused while a task targets it

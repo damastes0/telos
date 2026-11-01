@@ -34,6 +34,12 @@ class TestStatus(InTempDir):
         self.assertIn("active       1 (", out)
         self.assertIn("manual       1\n", out)
 
+    def test_status_counts_parked(self):
+        make_src()
+        self.assertIn("parked       0\n", run("status")[1])
+        Path("board/parked/old").mkdir(parents=True)
+        self.assertIn("parked       1\n", run("status")[1])
+
     def test_status_shows_archived_and_pending_compaction(self):
         make_src()
         self.assertIn("archived     0\n", run("status")[1])

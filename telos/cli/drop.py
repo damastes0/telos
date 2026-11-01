@@ -1,12 +1,18 @@
-from ..board import BOARD_DROPPED_DIR, Board, Task, all_boards
+from ..board import BOARD_DROPPED_DIR, BOARD_PARKED_DIR, Board, Task, all_boards
 from ..telos import Telos
 from .menu import ask_yes, choose_task
 from .common import find_task, move_tasks, no_selection, no_such_task, plan_move
 
 
+def droppable_boards(telos: "Telos") -> list[Board]:
+    """Every stage board plus parked: a parked task can be dropped too."""
+    return all_boards(telos) + [Board("parked", BOARD_PARKED_DIR)]
+
+
 def drop_task(telos: "Telos", task: Task, board: Board) -> int:
     """Move a task and every task depending on it, from any board, to board/dropped."""
-    moves = plan_move(telos, "drop", task, board, all_boards(telos), BOARD_DROPPED_DIR)
+    boards = droppable_boards(telos)
+    moves = plan_move(telos, "drop", task, board, boards, BOARD_DROPPED_DIR)
 
     if len(moves) > 1:
         print(f"{task.name} has dependents that will be dropped too:")
@@ -22,7 +28,7 @@ def drop_task(telos: "Telos", task: Task, board: Board) -> int:
 
 def cmd_drop(args):
     telos = Telos()
-    boards = all_boards(telos)
+    boards = droppable_boards(telos)
 
     slug = args.slug or ""
     if not slug:

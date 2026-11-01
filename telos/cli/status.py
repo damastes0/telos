@@ -1,5 +1,5 @@
 import os
-from ..board import BOARD_ARCHIVE_DIR, Board
+from ..board import BOARD_ARCHIVE_DIR, BOARD_PARKED_DIR, Board
 from ..telos import Telos
 from .common import COMPACT_PENDING_MARKER, active_boards, settle_steps
 
@@ -25,6 +25,8 @@ def cmd_status(args):
     pending = sum(1 for task in archived if os.path.exists(os.path.join(task.path, COMPACT_PENDING_MARKER)))
     pending_note = f" ({pending} pending compaction)" if pending else ""
     print(f"archived     {len(archived)}{pending_note}")
+
+    print(f"parked       {len(Board('parked', BOARD_PARKED_DIR).tasks())}")
 
     for name, project in telos.settings.projects.items():
         if project.mode != "rw":

@@ -15,7 +15,7 @@ COMMAND_SECTIONS = {
     "automated deployment": ["ready", "run", "unblock", "merge", "accept", "reject"],
     "archiving": ["compact"],
     "project management": ["experts", "rules", "project"],
-    "tasks management": ["drop", "revisit"],
+    "tasks management": ["drop", "park", "revisit"],
     "status": ["tree", "status", "blocked"],
 }
 

@@ -13,8 +13,10 @@ if TYPE_CHECKING:
 
 BOARD_DIR = "board"
 BOARD_ARCHIVE_DIR = os.path.join(BOARD_DIR, "archive")
-# not a stage: `telos drop` parks tasks here and nothing else reads it
+# not stages: `telos drop` discards tasks into dropped ("won't do"), `telos park`
+# shelves them in parked ("maybe later"); only drop, park, revisit and status read them
 BOARD_DROPPED_DIR = os.path.join(BOARD_DIR, "dropped")
+BOARD_PARKED_DIR = os.path.join(BOARD_DIR, "parked")
 STAGE_NAMES = ("ideas", "propose", "backlog", "ready", "inprogress", "review", "done", "manual")
 STAGES = {name: os.path.join(BOARD_DIR, name) for name in STAGE_NAMES}
 

@@ -69,3 +69,10 @@ class TestDrop(InTempDir):
     def test_path_outside_board_is_unknown(self):
         self.assert_error(lambda: self.drop("../ready"), "../ready", "telos tree")
         self.assert_nothing_moved()
+
+    def test_parked_task_can_be_dropped(self):
+        Path("board/parked/P").mkdir(parents=True)
+        code, _, _ = self.drop("P")
+        assert code == 0
+        assert Path("board/dropped/P").is_dir()
+        assert not Path("board/parked/P").exists()
