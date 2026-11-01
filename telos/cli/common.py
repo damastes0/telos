@@ -3,8 +3,10 @@ import shutil
 import subprocess
 from ..agents import AGENTS
 from ..board import (
+    ARCHIVED_FILE,
     BOARD_ARCHIVE_DIR,
     Board,
+    ORIGIN_DIR,
     REJECT_FILE,
     STAGES,
     Task,
@@ -14,7 +16,7 @@ from ..board import (
 )
 from ..error import fail, report
 from ..telos import SPEC_DIR, Telos
-from .menu import menu_order, task_details
+from .menu import ask_yes, menu_order, say, task_details
 from pathlib import Path
 from typing import NoReturn
 
@@ -362,3 +364,204 @@ def send_back_to_ready(task: Task, reason: str) -> None:
         f.write(f"# Rejected at merge\n\n{reason}\n\n")
     Board("ready", STAGES["ready"]).move(task)
     print(f"rejected {task.name}: moved back to {STAGES['ready']}")
+
+
+def revisit_boards(telos: "Telos") -> list[Board]:
+    """Boards a task can be revisited from, in stage order."""
+    board = telos.board
+    return [board.backlog, board.ready, board.inprogress, board.review, board.done]
+
+
+def siblings(telos: "Telos", task: Task) -> list[tuple[Board, Task]]:
+    """The tasks planned from the same proposal as `task` (itself included),
+    followed by the tasks depending on any of them."""
+    boards = revisit_boards(telos)
+    found = [
+        (board, other)
+        for board in boards
+        for other in board.tasks()
+        if other.origin == task.origin
+    ]
+    found += dependents({other.name for _, other in found}, boards)
+    unique = {other.name: (board, other) for board, other in found}
+    return list(unique.values())
+
+
+def confirm_revisit(
+    telos: "Telos",
+    groups: dict[str, list[tuple[Board, Task]]],
+    always_ask: bool,
+    verb: str = "revisit",
+) -> bool:
+    """List the tasks in `groups` (heading -> tasks) and the src clones and
+    branches moving them (`verb`: revisit or park) deletes, then ask y/N.
+    Without `always_ask`, a lone task with nothing to delete is not asked about."""
+    moves = [move for group in groups.values() for move in group]
+    clones = [task.src.path for _, task in moves if os.path.isdir(task.src.path)]
+    branches = []
+    for _, task in moves:
+        repo = telos.repo(task.project)
+        if repo.exists() and repo.has_branch(task.name):
+            branches.append((repo.path, task.name))
+    if not always_ask and len(moves) == 1 and not clones and not branches:
+        return True
+
+    for heading, group in groups.items():
+        if group:
+            print(heading)
+            for board, task in group:
+                print(f"  {task.name} ({board.name})")
+    if clones:
+        print("clones to delete:")
+        for clone in clones:
+            print(f"  {clone}")
+    if branches:
+        print("branches to delete:")
+        for path, name in branches:
+            print(f"  {name} (in {path})")
+    print("their code changes are lost")
+    if ask_yes(f"{verb}? [y/N]: "):
+        return True
+    print("nothing moved")
+    return False
+
+
+def revisit_origin(telos: "Telos", task: Task) -> int:
+    """Move every subtask of the proposal `task` was planned from back to
+    propose as that one proposal, deleting their src clones and branches."""
+    propose = telos.board.propose
+    origin = task.origin
+    found = siblings(telos, task)
+    merged = [(b, t) for b, t in found if t.origin == origin]
+    separate = [(b, t) for b, t in found if t.origin != origin]
+
+    in_done = [t.name for b, t in merged if b is telos.board.done]
+    if in_done:
+        fail(
+            f"cannot revisit {task.name}: tasks of {origin} are done: {', '.join(in_done)}",
+            f"run telos merge {in_done[0]}",
+        )
+
+    names = [origin] + [t.name for _, t in separate]
+    check_not_in("revisit", task, names, propose.path)
+
+    merging = merging_task(telos)
+    if merging and merging.name in [t.name for _, t in found]:
+        fail(
+            f"cannot revisit {task.name}: {merging.name} is being merged in "
+            f"{merging.project}/",
+            'run telos reject "<reason>" first',
+        )
+
+    groups = {
+        f"tasks to merge into propose/{origin}:": merged,
+        "tasks to move to propose on their own:": separate,
+    }
+    if not confirm_revisit(telos, groups, always_ask=True):
+        return 0
+
+    target = os.path.join(propose.path, origin)
+    subtasks = os.path.join(target, "subtasks")
+    shutil.copytree(
+        os.path.join(task.path, ORIGIN_DIR, origin), target, dirs_exist_ok=True
+    )
+    for _, merged_task in merged:
+        shutil.rmtree(os.path.join(merged_task.path, ORIGIN_DIR))
+    move_tasks(telos, merged, subtasks, f"propose/{origin}", delete_branches=True)
+
+    shipped = sorted(
+        archived.name
+        for archived in Board("archive", BOARD_ARCHIVE_DIR).tasks()
+        if archived.origin == origin
+    )
+    if shipped:
+        Path(target, ARCHIVED_FILE).write_text("\n".join(shipped) + "\n")
+
+    move_tasks(telos, separate, propose.path, propose.name, delete_branches=True)
+    print(next_hint("propose", origin))
+    return 0
+
+
+def revisit_task(telos: "Telos", task: Task, board: Board) -> int:
+    """Move a task and every task depending on it back to propose, deleting
+    their src clones and branches."""
+    if task.origin:
+        return revisit_origin(telos, task)
+
+    propose = telos.board.propose
+    moves = plan_move(
+        telos, "revisit", task, board, revisit_boards(telos), propose.path
+    )
+
+    groups = {"tasks to move to propose:": moves}
+    if not confirm_revisit(telos, groups, always_ask=False):
+        return 0
+
+    move_tasks(telos, moves, propose.path, propose.name, delete_branches=True)
+    print(next_hint("propose", task.name))
+    return 0
+
+
+def block_on_stuck_rebase(task: Task, base: str, failure: str) -> None:
+    """Write blocked.md for a rebase that stopped without conflicts."""
+    output = "\n".join(f"  {line}" for line in failure.splitlines())
+    Path(task.blocked_md).write_text(
+        "# Blocked: rebase stuck\n"
+        "\n"
+        f"- **Stage:** rebase onto {base}\n"
+        f"- **What failed:** `git rebase --continue` stopped without conflicts:\n"
+        f"{output}\n"
+        "- **Why:** the agent's resolution left the rebase in a state git\n"
+        "  cannot continue (e.g. an unstaged edit or an empty commit).\n"
+        "- **Tried:** `git rebase --abort`.\n"
+        f"- **To unblock:** run `telos unblock {task.name}`.\n"
+    )
+
+
+def rebase_task(telos: "Telos", task: Task, base: str) -> None:
+    """Finish the task's conflicted rebase onto `base`. Base code wins: the
+    agent adapts each conflicted commit and stages it, telos continues the
+    rebase. Conflicts the agent
+    left unresolved mean it gave up: the task starts over on the base."""
+    src = task.src
+    while src.rebasing():
+        say("start", f"rebasing {task.name} onto {base}")
+        telos.run_skill("telos-rebase", task.name, base)
+        if not src.rebasing():
+            return
+        if src.conflicted():
+            say("stop", f"restarting {task.name}: its changes conflict with {base}")
+            src.git("rebase", "--abort", check=True)
+            # --force: the abort re-applies refresh()'s autostash, and the
+            # restart discards that uncommitted work anyway
+            src.git(
+                "checkout",
+                "--force",
+                "--no-track",
+                "-B",
+                task.name,
+                f"origin/{base}",
+                check=True,
+            )
+            # nothing is left to review: telos moves it, not the agent
+            board, current = find_task(all_boards(telos), task.name)
+            if board.name == "review":
+                telos.board.inprogress.move(current)
+            return
+        src.git("-c", "core.editor=true", "rebase", "--continue")
+        if src.rebasing() and not src.conflicted():
+            # stuck without conflicts (e.g. an empty commit): give up cleanly
+            failure = src.failure
+            src.git("rebase", "--abort")
+            block_on_stuck_rebase(task, base, failure)
+            return
+
+
+def blocked_tasks(telos: "Telos") -> list[tuple[Board, Task]]:
+    """Tasks in the active boards that have a blocked.md."""
+    return [
+        (board, task)
+        for board in active_boards(telos)
+        for task in board.tasks()
+        if task.is_blocked
+    ]

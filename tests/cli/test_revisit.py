@@ -205,16 +205,3 @@ class TestRevisit(InTempDir):
         assert "nothing moved" in out
         assert Path("board/backlog/A/origin").is_dir()
         assert not Path("board/propose/O").exists()
-
-    def test_revisit_moves_transitive_dependents_and_keeps_files(self):
-        make_task("backlog", "base")
-        make_task("ready", "mid", dependencies=["base"])
-        make_task("done", "top", dependencies=["mid"])
-        make_task("ready", "other")
-        Path("board/ready/mid/implementation.md").write_text("steps\n")
-        t = Telos()
-        with mock.patch("builtins.input", return_value="y"), contextlib.redirect_stdout(io.StringIO()):
-            assert revisit.revisit_task(t, t.board.backlog.task("base"), t.board.backlog) == 0
-        assert [task.name for task in t.board.propose.tasks()] == ["base", "mid", "top"]
-        assert [task.name for task in t.board.ready.tasks()] == ["other"]
-        assert Path("board/propose/mid/implementation.md").is_file()

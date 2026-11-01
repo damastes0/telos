@@ -1,6 +1,6 @@
 from ..error import fail
 from ..telos import Telos
-from .reject import editor_text
+from .menu import editor_text
 
 
 def cmd_idea(args):

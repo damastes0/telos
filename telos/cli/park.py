@@ -1,8 +1,14 @@
 from ..board import BOARD_PARKED_DIR, Board, Task, all_boards
 from ..telos import Telos
-from .common import find_task, move_tasks, no_selection, no_such_task, plan_move
+from .common import (
+    confirm_revisit,
+    find_task,
+    move_tasks,
+    no_selection,
+    no_such_task,
+    plan_move,
+)
 from .menu import choose_task
-from .revisit import confirm_revisit
 
 
 def park_task(telos: "Telos", task: Task, board: Board) -> int:

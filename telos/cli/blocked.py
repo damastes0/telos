@@ -1,8 +1,7 @@
 import textwrap
 from pathlib import Path
-from ..board import Board, Task
 from ..telos import Telos
-from .common import active_boards
+from .common import blocked_tasks
 
 
 def unblock_hint(blocked_md: str) -> str:
@@ -16,16 +15,6 @@ def unblock_hint(blocked_md: str) -> str:
         elif lines:
             break
     return "\n".join(lines)
-
-
-def blocked_tasks(telos: "Telos") -> list[tuple[Board, Task]]:
-    """Tasks in the active boards that have a blocked.md."""
-    return [
-        (board, task)
-        for board in active_boards(telos)
-        for task in board.tasks()
-        if task.is_blocked
-    ]
 
 
 def cmd_blocked(args):

@@ -15,11 +15,13 @@ from ..board import (
 from ..error import fail, report
 from ..telos import Telos
 from .menu import say
-from .revisit import revisit_boards, revisit_task
 from .common import (
     active_boards,
     check_target,
     find_task,
+    rebase_task,
+    revisit_boards,
+    revisit_task,
     send_back_to_ready,
     start_branch,
     sync_src,
@@ -64,61 +66,6 @@ def conflicting_done_tasks(telos: "Telos", task: Task) -> dict[str, list[str]]:
                 result.returncode, result.args, result.stdout, result.stderr
             )
     return conflicts
-
-
-def block_on_stuck_rebase(task: Task, base: str, failure: str) -> None:
-    """Write blocked.md for a rebase that stopped without conflicts."""
-    output = "\n".join(f"  {line}" for line in failure.splitlines())
-    Path(task.blocked_md).write_text(
-        "# Blocked: rebase stuck\n"
-        "\n"
-        f"- **Stage:** rebase onto {base}\n"
-        f"- **What failed:** `git rebase --continue` stopped without conflicts:\n"
-        f"{output}\n"
-        "- **Why:** the agent's resolution left the rebase in a state git\n"
-        "  cannot continue (e.g. an unstaged edit or an empty commit).\n"
-        "- **Tried:** `git rebase --abort`.\n"
-        f"- **To unblock:** run `telos unblock {task.name}`.\n"
-    )
-
-
-def rebase_task(telos: "Telos", task: Task, base: str) -> None:
-    """Finish the task's conflicted rebase onto `base`. Base code wins: the
-    agent adapts each conflicted commit and stages it, telos continues the
-    rebase. Conflicts the agent
-    left unresolved mean it gave up: the task starts over on the base."""
-    src = task.src
-    while src.rebasing():
-        say("start", f"rebasing {task.name} onto {base}")
-        telos.run_skill("telos-rebase", task.name, base)
-        if not src.rebasing():
-            return
-        if src.conflicted():
-            say("stop", f"restarting {task.name}: its changes conflict with {base}")
-            src.git("rebase", "--abort", check=True)
-            # --force: the abort re-applies refresh()'s autostash, and the
-            # restart discards that uncommitted work anyway
-            src.git(
-                "checkout",
-                "--force",
-                "--no-track",
-                "-B",
-                task.name,
-                f"origin/{base}",
-                check=True,
-            )
-            # nothing is left to review: telos moves it, not the agent
-            board, current = find_task(all_boards(telos), task.name)
-            if board.name == "review":
-                telos.board.inprogress.move(current)
-            return
-        src.git("-c", "core.editor=true", "rebase", "--continue")
-        if src.rebasing() and not src.conflicted():
-            # stuck without conflicts (e.g. an empty commit): give up cleanly
-            failure = src.failure
-            src.git("rebase", "--abort")
-            block_on_stuck_rebase(task, base, failure)
-            return
 
 
 def refuse_without_implementation(telos: "Telos", board: Board, task: Task) -> None:

@@ -1,6 +1,10 @@
 import os
+import shlex
+import subprocess
 import sys
+import tempfile
 from collections.abc import Callable
+from pathlib import Path
 from ..board import Board, Task, rank
 
 
@@ -156,3 +160,14 @@ def say(kind: str, text: str) -> None:
     if sys.stdout.isatty() and not os.environ.get("NO_COLOR"):
         text = f"\033[{COLORS[kind]}m{text}\033[0m"
     print(text, flush=True)
+
+
+def editor_text() -> str:
+    """Let the user write free text in $EDITOR (default vi); return it stripped."""
+    with tempfile.NamedTemporaryFile(suffix=".md", delete=False) as f:
+        path = f.name
+    try:
+        subprocess.run(shlex.split(os.environ.get("EDITOR") or "vi") + [path], check=True)
+        return Path(path).read_text().strip()
+    finally:
+        os.unlink(path)

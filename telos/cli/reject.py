@@ -1,23 +1,8 @@
-import os
-import shlex
-import subprocess
-import tempfile
-from pathlib import Path
 from ..error import fail
 from ..telos import Telos
 from ..board import dependents
 from .common import merging_task, send_back_to_ready
-
-
-def editor_text() -> str:
-    """Let the user write free text in $EDITOR (default vi); return it stripped."""
-    with tempfile.NamedTemporaryFile(suffix=".md", delete=False) as f:
-        path = f.name
-    try:
-        subprocess.run(shlex.split(os.environ.get("EDITOR") or "vi") + [path], check=True)
-        return Path(path).read_text().strip()
-    finally:
-        os.unlink(path)
+from .menu import editor_text
 
 
 def cmd_reject(args):

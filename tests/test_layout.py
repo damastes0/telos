@@ -1,5 +1,8 @@
+import ast
 import unittest
 from pathlib import Path
+
+from telos.cli import COMMAND_SECTIONS
 
 TESTS = Path(__file__).parent
 PACKAGE = TESTS.parent / "telos"
@@ -19,3 +22,15 @@ class TestLayout(unittest.TestCase):
         tests = relative_files(TESTS)
         assert not expected - tests, f"modules without a test: {sorted(expected - tests)}"
         assert not tests - expected - EXTRA_TESTS, f"tests without a module: {sorted(tests - expected - EXTRA_TESTS)}"
+
+    def test_subcommands_do_not_import_each_other(self):
+        commands = {name for names in COMMAND_SECTIONS.values() for name in names}
+        for name in sorted(commands):
+            tree = ast.parse((PACKAGE / "cli" / f"{name}.py").read_text())
+            for node in ast.walk(tree):
+                if not isinstance(node, ast.ImportFrom) or node.level != 1:
+                    continue
+                # `from .x import y` has module x; `from . import x` has module None
+                imported = [node.module] if node.module else [a.name for a in node.names]
+                for other in imported:
+                    assert other not in commands, f"cli/{name}.py imports subcommand {other}"

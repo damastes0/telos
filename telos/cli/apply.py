@@ -4,10 +4,18 @@ from typing import NoReturn
 from ..board import dependencies_met
 from ..error import fail
 from ..telos import Telos
-from .common import archive_task, check_target, find_task, no_selection, no_such_task, sync_src
+from .common import (
+    archive_task,
+    check_target,
+    find_task,
+    no_selection,
+    no_such_task,
+    rebase_task,
+    revisit_boards,
+    revisit_task,
+    sync_src,
+)
 from .menu import apply_menu, ask_yes
-from .revisit import revisit_boards, revisit_task
-from .run import rebase_task
 
 
 def land_clone_work(telos: Telos, task) -> bool:
