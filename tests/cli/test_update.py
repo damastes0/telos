@@ -5,6 +5,7 @@ from unittest import mock
 from telos_loader import dump_yaml, load_yaml, InTempDir
 from telos.cli import init, update
 from telos import telos as telos_module
+from telos.board import TYPES
 from telos.telos import SKILLS_DIR, TEMPLATES, TEMPLATES_DIR, Telos
 
 
@@ -29,13 +30,26 @@ class TestUpdate(InTempDir):
         assert Path(SKILLS_DIR, "telos-propose", "SKILL.md").exists()
         assert Path(SKILLS_DIR, "telos-run", "SKILL.md").exists()
 
-    def test_hire_and_init_skills_share_experts_partial(self):
+    def test_hire_and_init_skills_ask_which_experts(self):
         Telos().update()
         heading = "Which experts should join the interview?"
         for name in ("telos-experts-hire", "telos-init"):
             text = Path(SKILLS_DIR, name, "SKILL.md").read_text()
             assert heading in text
             assert "{{" not in text and "{%" not in text
+
+    def test_skill_templates_are_self_contained(self):
+        templates = Path(TEMPLATES_DIR)
+        assert not (templates / "partials").exists()
+        for path in (templates / "skills").glob("*/SKILL.md.j2"):
+            assert "{%" not in path.read_text(), path
+
+    def test_propose_and_plan_skills_list_every_type(self):
+        Telos().update()
+        for name in ("telos-propose", "telos-plan"):
+            text = Path(SKILLS_DIR, name, "SKILL.md").read_text()
+            for type_name in TYPES:
+                assert f"`{type_name}`" in text, (name, type_name)
 
     def test_speak_skill_rendered(self):
         Telos().update()

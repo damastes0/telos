@@ -87,7 +87,7 @@ class TestPropose(InTempDir):
         assert calls == [("telos-propose", "caching")]
         assert "revisiting proposal `caching`" in out
 
-    def menu(self, answer):
+    def menu(self, answer, editor="a new task"):
         """Run the bare menu with `answer` typed; the printed menu and skill calls."""
         calls = []
 
@@ -97,7 +97,7 @@ class TestPropose(InTempDir):
         out = io.StringIO()
         with mock.patch("builtins.input", return_value=answer), mock.patch.object(
             Telos, "run_skill", fake_run_skill
-        ), contextlib.redirect_stdout(out):
+        ), mock.patch.object(propose, "editor_text", return_value=editor), contextlib.redirect_stdout(out):
             propose.cmd_propose(SimpleNamespace(description=[]))
         return calls, out.getvalue()
 
@@ -122,8 +122,18 @@ class TestPropose(InTempDir):
 
     def test_menu_default_creates_new_task(self):
         self.make("ideas", "abc", "idea.md")
-        assert self.menu("")[0] == [("telos-propose",)]
-        assert self.menu("0")[0] == [("telos-propose",)]
+        assert self.menu("")[0] == [("telos-propose", "a new task")]
+        assert self.menu("0")[0] == [("telos-propose", "a new task")]
+
+    def test_menu_zero_with_empty_editor_cancels(self):
+        self.make("ideas", "abc", "idea.md")
+        with mock.patch.object(Telos, "run_skill") as run_skill:
+            self.assert_error(
+                lambda: self.menu("0", editor=""),
+                "propose cancelled: empty description",
+                'telos propose "<text>"',
+            )
+        run_skill.assert_not_called()
 
     def test_menu_leaves_out_empty_section(self):
         self.make("ideas", "abc", "idea.md")
@@ -132,7 +142,7 @@ class TestPropose(InTempDir):
 
     def test_menu_both_empty_skips_menu(self):
         calls, out = self.menu("")
-        assert calls == [("telos-propose",)] and out == ""
+        assert calls == [("telos-propose", "a new task")] and out == ""
 
     def test_proposal_state(self):
         task = Path("board/propose/t")

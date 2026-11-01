@@ -97,7 +97,20 @@ which experts joined and why; skip the rest. Their `persona.md` and `rules.md` g
 how they challenge the idea. Without `experts.md`, or with no relevant expert, press the
 idea alone.
 
-{% include "partials/expert_panel.md" %}
+## Expert panel discussion
+
+Each expert in the panel drafts its questions up front, with no count limit.
+
+- Rank questions by how much their answers change the spec files; blocking ones first.
+- Keep the queue **internal**; show the user only the remaining count per expert
+  (`Systems architect - 5`).
+- Ask the top question next, tagged with its expert, as one `❓` block with options
+  and `➡️ *recommended*` wherever the answer space is enumerable.
+- The user may ask for the next question from a chosen expert.
+- An answer that settles queued questions drops them; new questions are added.
+  Update the counts after each answer.
+- Never ask what `{{ spec_dir }}`, `{{ src_dir }}` or an earlier answer already
+  answers; confirm findings from code with the user before recording them.
 
 Questions from the panel replace nothing in the rules above: still one question at a
 time, and the idea must still end up sharp.
@@ -110,9 +123,13 @@ time, and the idea must still end up sharp.
 - **The smallest version** — what's the cut-down version that still tests the
   claim?
 - **The type** — which of these it really is once the fat is cut:
-{% for name, desc in types.items() %}
-  - `{{ name }}` — {{ desc }}
-{%- endfor %}
+  - `security` — security issue
+  - `bug` — defect
+  - `performance` — performance issue
+  - `test` — testing
+  - `refactor` — refactor
+  - `feature` — feature to build
+  - `docs` — documentation
 - **What it is not** — scope explicitly excluded.
 - **What it breaks** (changes to existing behavior) — existing data or installs
   in the old state, every caller of the changed code (commands, skills,
@@ -203,7 +220,13 @@ search for a cleverer approach.
 
 Show a one-paragraph summary and the content, then present this dialog:
 
-{% include "partials/adjustments_dialog.md" %}
+```
+❓ **Any adjustments?**
+
+- **A) No, this is ready** ➡️ *recommended*
+- **B) Yes, I have changes**
+- **C) Other**
+```
 
 An adjustment is applied by editing the written files in place (in
 `{{ board_backlog_dir }}/<slug>/` for a planned task). A or no answer means done.
@@ -218,7 +241,7 @@ next: telos apply <slug>  (or /telos-apply <slug> in chat)   # apply it manually
 
 For a task left in `{{ board_propose_dir }}`: `next: telos plan <slug>  (or /telos-plan <slug> in chat)`
 
-{% include "partials/quit_hint.md" %}
+Then tell the user the session is still open: `/exit` or Ctrl+D returns them to the terminal.
 
 ## Arguments
 

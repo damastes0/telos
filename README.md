@@ -30,7 +30,7 @@ telos update                      # re-render templates
 telos experts [hire|fire|hr]      # list project experts, or hire, fire or review them
 telos experts speak [<expert>]    # talk to one expert; no arg: pick from a menu
 telos idea [<text>]               # capture an idea; no arg: opens $EDITOR for the text (empty text cancels), <text>: used as given
-telos propose                     # menu: work on an idea (board/ideas) or update a proposed task, 0 (default) creates a new task
+telos propose                     # menu: work on an idea (board/ideas) or update a proposed task, 0 (default) opens $EDITOR for the new task's description (empty text cancels)
 telos propose <slug>              # propose an idea (moved to board/propose once it has a description.md) or revisit a proposal
 telos propose <text...>           # text: propose a new idea from that description (one word is accepted too); a small task is planned straight into board/backlog with its implementation.md, a task that would split waits for `telos plan`
 telos plan [<slug>]               # plan a proposed task into board/backlog; text that names no task in board/propose fails; no arg: pick from a menu

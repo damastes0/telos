@@ -31,7 +31,20 @@ If `{{ spec_dir }}/experts.md` exists, bring in only the experts whose `topics.m
 `paths.md` match the scope of the rule, and tell the user which and why. They may add
 questions or suggestions.
 
-{% include "partials/expert_panel.md" %}
+## Expert panel discussion
+
+Each expert in the panel drafts its questions up front, with no count limit.
+
+- Rank questions by how much their answers change the spec files; blocking ones first.
+- Keep the queue **internal**; show the user only the remaining count per expert
+  (`Systems architect - 5`).
+- Ask the top question next, tagged with its expert, as one `❓` block with options
+  and `➡️ *recommended*` wherever the answer space is enumerable.
+- The user may ask for the next question from a chosen expert.
+- An answer that settles queued questions drops them; new questions are added.
+  Update the counts after each answer.
+- Never ask what `{{ spec_dir }}`, `{{ src_dir }}` or an earlier answer already
+  answers; confirm findings from code with the user before recording them.
 
 ## Where rules live
 

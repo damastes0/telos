@@ -46,13 +46,62 @@ success metric. It becomes `{{ spec_dir }}/north_star.md`.
 If `{{ spec_dir }}/experts.md` exists, skip hiring and tell the user to change the team
 with `telos experts` (or `/telos-experts-hire` in chat).
 
-{% include "partials/experts.md" %}
+## Hiring experts
+
+Propose **4–7 project-specific experts**, each with a one-line reason why this project
+needs them. Mark the recommended ones with `➡️ *recommended*`. The user picks any number
+of them or adds their own; every expert is chosen for this project.
+
+```
+❓ **Which experts should join the interview?**
+
+- **A) Systems architect** — boundaries, scale, integrations ➡️ *recommended*
+- **B) Payments engineer** — the money flow and its failure modes ➡️ *recommended*
+- **C) SRE** — deployment and who is on call
+```
+
+## Expert files and team list
+
+Each hired expert gets `{{ spec_dir }}/experts/<slug>/`, `<slug>` being the job title
+lowercased, words joined by `_` (e.g. `web_ui_designer`). Refer to experts by job title
+only, never by a personal name. Four short files, filled only with what came out of the
+interview (unanswered questions become open questions in `rules.md`):
+
+- `persona.md`: a short description of the persona's character.
+- `paths.md`: the source paths this persona cares about. Created empty.
+- `topics.md`: the persona's topics of interest (e.g. db, security, backup).
+- `rules.md`: a short initial set of the persona's rules and work standards.
+
+Add one line per expert to `{{ spec_dir }}/experts.md`, e.g.
+`web_ui_designer: {{ spec_dir }}/experts/web_ui_designer/`. General agreements go in
+`{{ spec_dir }}/rules.md`, the agreed project shape in `{{ spec_dir }}/architecture.md`.
 
 Also offer **X) Skip experts**. Skipping drops every expert and the Business Analyst
 too: continue the dialog on the project scope alone, with no expert panel, and write no
 expert files.
 
-{% include "partials/expert_panel.md" %}
+## Expert panel discussion
+
+Each expert in the panel drafts its questions up front, with no count limit.
+
+- Rank questions by how much their answers change the spec files; blocking ones first.
+- Keep the queue **internal**; show the user only the remaining count per expert
+  (`Systems architect - 5`).
+- Ask the top question next, tagged with its expert, as one `❓` block with options
+  and `➡️ *recommended*` wherever the answer space is enumerable.
+  ```
+  ❓ **Systems architect:** What kind of thing is it?
+
+  - **A) CLI** ➡️ *recommended*
+  - **B) Service**
+  - **C) Library**
+  - **D) Other**
+  ```
+- The user may ask for the next question from a chosen expert.
+- An answer that settles queued questions drops them; new questions are added.
+  Update the counts after each answer.
+- Never ask what `{{ spec_dir }}`, `{{ src_dir }}` or an earlier answer already
+  answers; confirm findings from code with the user before recording them.
 
 ## Stop
 

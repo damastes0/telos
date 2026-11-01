@@ -46,7 +46,7 @@ and print `next: telos propose <slug>  (or /telos-propose <slug> in chat)`)
    adds a bit more functionality on top of the last, and think in terms of
    what a user or caller can now do, not which technical layer was touched.
 3. For each unit, decide:
-   - **priority** ({% for p in priorities %}`{{ p }}`{% if not loop.last %}, {% endif %}{% endfor %}, 0 highest) —
+   - **priority** (`0`, `1`, `2`, `3`, 0 highest) —
      ask if it isn't obvious from the description.
    - **slug** — lowercase, words separated by `_`, 2-4 words. Unique across
      every board in `board/`, `board/archive` and `board/dropped` (check
@@ -109,7 +109,7 @@ For each subtask, create:
   ## Notes
   <files to touch, edge cases, things to avoid>
   ```
-- `type.md` — one of {% for name in types %}`{{ name }}`{% if not loop.last %}, {% endif %}{% endfor %}; carried over from
+- `type.md` — one of `security`, `bug`, `performance`, `test`, `refactor`, `feature`, `docs`; carried over from
   `{{ board_propose_dir }}/<slug>/type.md` unless the subtask differs.
 - `priority.md` — the priority number.
 - `project.md` — the name of the one `rw` project the subtask changes
@@ -146,7 +146,13 @@ Once every subtask directory (with its `origin/` for a split plan) is written, r
 
 Show the written subtasks (slugs, priorities, dependencies) and present this dialog:
 
-{% include "partials/adjustments_dialog.md" %}
+```
+❓ **Any adjustments?**
+
+- **A) No, this is ready** ➡️ *recommended*
+- **B) Yes, I have changes**
+- **C) Other**
+```
 
 An adjustment is applied by editing the files in `{{ board_backlog_dir }}/` directly. A or no answer means done.
 
@@ -156,7 +162,7 @@ next: telos ready <slug>  (or /telos-ready <slug> in chat)   # plan for automati
 next: telos apply <slug>  (or /telos-apply <slug> in chat)   # apply it manually now
 ```
 
-{% include "partials/quit_hint.md" %}
+Then tell the user the session is still open: `/exit` or Ctrl+D returns them to the terminal.
 
 ## Arguments
 

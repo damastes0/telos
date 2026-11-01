@@ -1,5 +1,6 @@
+from ..error import fail
 from ..telos import Telos
-from .menu import propose_menu
+from .menu import editor_text, propose_menu
 
 
 def cmd_propose(args):
@@ -19,7 +20,10 @@ def cmd_propose(args):
         slug = propose_menu(board.ideas.tasks(), board.propose.proposals())
 
     if slug is None:
-        return telos.run_skill("telos-propose")
+        # the description comes from the user only: an empty editor cancels, the agent never invents one
+        if not (text := editor_text()):
+            fail("propose cancelled: empty description", 'telos propose "<text>"')
+        return telos.run_skill("telos-propose", text)
     result = telos.run_skill("telos-propose", slug)
 
     # only a sharpened idea (description.md written) leaves board/ideas

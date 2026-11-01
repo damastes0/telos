@@ -34,7 +34,7 @@ The agent is also free to add its own project improvement ideas whenever it spot
 
 ### Propose
 Propose the task description file with detailed instructions for the agent.
-`telos propose` - analyzes the user input (with no argument, choosing None in the menu starts the propose agent session, which asks for the idea), and writes the description and type right away, then asks for adjustments (applied in place); it creates
+`telos propose` - analyzes the user input (with no argument, choosing None in the menu opens `$EDITOR` and passes the text to the propose agent; an empty text cancels), and writes the description and type right away, then asks for adjustments (applied in place); it creates
 `{{ board_propose_dir }}/<slug>/description.md` (next to `idea.md` for an existing idea; the directory never moves),
 with the task type (one of the predefined task types, determined based on the nature of the task) written to `type.md` next to it.
 A small task (one that `telos plan` would not split) is planned in the same session: the skill writes `{{ board_backlog_dir }}/<slug>/` with `implementation.md` and removes the propose (or ideas) directory, so `telos ready <slug>` / `telos apply <slug>` work on it right away. For a task that would split, the skill asks whether to wait for `telos plan` (default) or plan it as one task.
@@ -173,7 +173,7 @@ A skill's agent is `skills.<name>.agent`, else `agent.default`, else claude. Its
 is `skills.<name>.model`, else `agent.<agent>.model`, else none: the agent runs with its own default model. Every skill runs as an
 interactive session in the project root: the agent opens and the user ends it. `telos init` detects the
 agent CLIs on PATH and asks which to add and which is the default.
-`telos experts` manages the project experts after init: no argument lists them, `hire` (`/telos-experts-hire`) adds some, `fire` removes the ones you pick, `hr` (`/telos-experts-hr`) gives keep/fire/promote/demote verdicts, and `speak [expert]` (`/telos-experts-speak`) opens a talk with one expert.
+`telos experts` manages the project experts after init: no argument lists them, `hire` (`/telos-experts-hire`) adds some, `fire` removes the ones you pick, `hr` (`/telos-experts-hr`) gives keep/fire/promote/demote verdicts and hires the suggested experts you pick, and `speak [expert]` (`/telos-experts-speak`) opens a talk with one expert.
 `telos rules` (`/telos-rules`) discusses and maintains the project rules in `{{ spec_dir }}/rules.md` and the experts' `rules.md` files: it audits them against `{{ src_dir }}` and keeps each rule concrete, checkable and with a one-line *Why*. `telos propose` challenges an idea that contradicts a rule.
 `telos update` renders one skill set in `.claude/skills`, which both claude and copilot load.
 
