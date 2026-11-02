@@ -39,10 +39,13 @@ Write `<idea file>` in this format:
 - <one question the input leaves open>
 ```
 
+The `## Open points` section is optional, see rule 11.
+
 1. Keep the meaning of the input.
 2. Keep names, commands and file paths exactly as the user wrote them.
    Later steps use them to find what the user meant.
 3. If an idea needs more than 10 sentences, keep the 10 that matter most.
+   The limit counts the body only, not the open points.
    Short ideas stay quick to read on the board.
 4. Write in English, whatever the input language.
 5. Use active voice.
@@ -72,12 +75,13 @@ Use only the tools in `allowed-tools`.
    1. Pick 1-2 key words of the idea.
       Run `ls -d {{ board_ideas_dir }}/*<word>*` with the Bash tool, with one pattern per key word.
       This keeps one topic in one file instead of a duplicate.
+      If `ls` finds no match, it is not an error, it means no slug exists for that word.
       If a slug in the results names the same topic, use it as `<slug>`.
       Otherwise pick a new `<slug>` from the idea.
    2. If `<idea file>` exists, read it with the Read tool.
       Keep the `<slug>` if `<idea file>` does not exist.
       Also keep the `<slug>` if `<idea file>` holds the same topic and the merged idea fits in 10 sentences.
-      Otherwise pick a `<slug>` you have not tried yet.
+      Otherwise pick a `<slug>` you have not tried yet and repeat this step.
    3. If `<idea file>` exists, merge the idea into it with the Edit tool.
       Follow the Output section.
    4. If `<idea file>` does not exist, run `mkdir -p <destination directory>` with the Bash tool.
@@ -86,4 +90,5 @@ Use only the tools in `allowed-tools`.
    Print the open points of each file under its path.
    If a command or a write failed, print the path and the error instead.
 4. Stop.
-   Inform the user that the process has stopped.
+   Do not discuss, plan, implement or commit the idea.
+   If this conversation started with this skill, tell the user that `/exit` or Ctrl+D returns them to the terminal.
