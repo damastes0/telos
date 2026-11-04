@@ -1,6 +1,6 @@
 ---
 name: telos-rules
-description: Discuss and maintain the project rules in {{ spec_dir }}/rules.md and the rules.md files of the experts, auditing them against the code. Use when the user runs `telos rules`, or asks to add, change, cut or audit project rules.
+description: Discuss and maintain the project rules in {{ spec_dir }}/rules.md, auditing them against the code. Use when the user runs `telos rules`, or asks to add, change, cut or audit project rules.
 ---
 
 # Project rules — discuss and maintain
@@ -27,33 +27,9 @@ draft is approved.
 Every rule you write is concrete and checkable (it names a file, command or behavior),
 short, and carries a one-line *Why*. There is no limit on the number of rules.
 
-If `{{ spec_dir }}/experts.md` exists, bring in only the experts whose `topics.md` or
-`paths.md` match the scope of the rule, and tell the user which and why. They may add
-questions or suggestions.
-
-## Expert panel discussion
-
-Each expert in the panel drafts its questions up front, with no count limit.
-
-- Rank questions by how much their answers change the spec files; blocking ones first.
-- Keep the queue **internal**; show the user only the remaining count per expert
-  (`Systems architect - 5`).
-- Ask the top question next, tagged with its expert, as one `❓` block with options
-  and `➡️ *recommended*` wherever the answer space is enumerable.
-- The user may ask for the next question from a chosen expert.
-- An answer that settles queued questions drops them; new questions are added.
-  Update the counts after each answer.
-- Never ask what `{{ spec_dir }}`, `{{ src_dir }}` or an earlier answer already
-  answers; confirm findings from code with the user before recording them.
-
 ## Where rules live
 
-- General rules go to `{{ spec_dir }}/rules.md`.
-- A rule that fits one expert better goes to `{{ spec_dir }}/experts/<slug>/rules.md` of that expert;
-  a rule may move either way. When a rule already lives in an expert file, ask whether it
-  moves to `{{ spec_dir }}/rules.md` or stays.
-- Without experts, everything goes to `{{ spec_dir }}/rules.md`.
-- Never change `north_star.md`, `architecture.md` or the persona, topics or paths files of an expert.
+All rules go to `{{ spec_dir }}/rules.md`. Never change `north_star.md` or `architecture.md`.
 
 ## Write
 

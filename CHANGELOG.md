@@ -28,6 +28,9 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   idea moves to `board/propose/` only once the skill wrote its `description.md`.
 
 ### Removed
+- Experts: `telos experts` and the `telos-experts-*` skills are gone, and `telos init`,
+  `telos propose` and `telos rules` no longer run an expert step (`telos init` is a plain project
+  interview). An existing `spec/experts.md` and `spec/experts/` stay in place and are ignored.
 - `spec/steps/<step>.md` hooks are no longer supported; migrate their instructions into `spec/rules.md` or a project skill.
 - The agent sandbox, headless runs, `sandbox.allow` in `.telos.yaml` (ignored now) and `telos run -i`: every skill runs as an interactive session.
 - `/telos-run` no longer works with interactive sessions; it is kept unchanged until headless runs return.

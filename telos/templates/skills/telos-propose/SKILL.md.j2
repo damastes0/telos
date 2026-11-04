@@ -70,7 +70,7 @@ scratch:
 6. **Stop as soon as it's sharp.** The goal is clarity, not exhaustion. Once
    you can write the sections below without guessing, stop pressing. For a
    change to existing behavior, first run the "What it breaks" list against
-   `src` alone, without the experts: grep for callers, old-state data, docs
+   `src` alone: grep for callers, old-state data, docs
    and rules. Show what you found and ask only about the gaps the code
    cannot settle.
 7. **Only the task's project clone is writable.** `telos project` lists
@@ -87,33 +87,6 @@ scratch:
 If `{{ spec_dir }}/rules.md` exists, read it. When the idea contradicts a rule, call it
 out before pressing on: "*This idea would violate <rule>. The rule says <why>. Refine
 the idea or revisit the rule (`telos rules`)?*" The user decides.
-
-## Expert panel
-
-If `{{ spec_dir }}/experts.md` exists, read it and bring in only the experts the idea
-needs. An expert is relevant when the idea touches one of its `topics.md` entries or a
-path in its `paths.md` (also the paths of the code the idea would change). Tell the user
-which experts joined and why; skip the rest. Their `persona.md` and `rules.md` guide
-how they challenge the idea. Without `experts.md`, or with no relevant expert, press the
-idea alone.
-
-## Expert panel discussion
-
-Each expert in the panel drafts its questions up front, with no count limit.
-
-- Rank questions by how much their answers change the spec files; blocking ones first.
-- Keep the queue **internal**; show the user only the remaining count per expert
-  (`Systems architect - 5`).
-- Ask the top question next, tagged with its expert, as one `❓` block with options
-  and `➡️ *recommended*` wherever the answer space is enumerable.
-- The user may ask for the next question from a chosen expert.
-- An answer that settles queued questions drops them; new questions are added.
-  Update the counts after each answer.
-- Never ask what `{{ spec_dir }}`, `{{ src_dir }}` or an earlier answer already
-  answers; confirm findings from code with the user before recording them.
-
-Questions from the panel replace nothing in the rules above: still one question at a
-time, and the idea must still end up sharp.
 
 ## What to press on
 

@@ -30,14 +30,6 @@ class TestUpdate(InTempDir):
         assert Path(SKILLS_DIR, "telos-propose", "SKILL.md").exists()
         assert Path(SKILLS_DIR, "telos-run", "SKILL.md").exists()
 
-    def test_hire_and_init_skills_ask_which_experts(self):
-        Telos().update()
-        heading = "Which experts should join the interview?"
-        for name in ("telos-experts-hire", "telos-init"):
-            text = Path(SKILLS_DIR, name, "SKILL.md").read_text()
-            assert heading in text
-            assert "{{" not in text and "{%" not in text
-
     def test_skill_templates_are_self_contained(self):
         templates = Path(TEMPLATES_DIR)
         assert not (templates / "partials").exists()
@@ -51,28 +43,9 @@ class TestUpdate(InTempDir):
             for type_name in TYPES:
                 assert f"`{type_name}`" in text, (name, type_name)
 
-    def test_speak_skill_rendered(self):
+    def test_propose_skill_has_affects_section(self):
         Telos().update()
-        text = Path(SKILLS_DIR, "telos-experts-speak", "SKILL.md").read_text()
-        assert "{{" not in text and "{%" not in text
-        assert "idea.md" in text and "persona.md" in text
-
-    def test_skills_describe_expert_layout(self):
-        Telos().update()
-        init = Path(SKILLS_DIR, "telos-init", "SKILL.md").read_text()
-        expert = Path(SKILLS_DIR, "telos-experts-hire", "SKILL.md").read_text()
-        assert "Skip experts" in init
-        assert "Skip experts" not in expert
-        for text in (init, expert):
-            for name in ("persona.md", "paths.md", "topics.md", "rules.md"):
-                assert name in text
-            assert "experts.md" in text
-        assert "no expert files" in init
-        assert "Business Analyst" in init and "too" in init
         propose = Path(SKILLS_DIR, "telos-propose", "SKILL.md").read_text()
-        assert "experts.md" in propose and "topics.md" in propose
-        for text in (init, expert, propose):
-            assert "Expert panel discussion" in text
         assert "## Affects" in propose
 
     def test_update_does_not_create_claude_settings(self):

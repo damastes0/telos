@@ -1,13 +1,13 @@
 ---
 name: telos-init
-description: Initialize a telos project with a business analyst and chosen experts, one question at a time, then write {{ spec_dir }}/north_star.md, {{ spec_dir }}/experts.md and one short directory per invited expert, and seed proposal ideas. Use when the user runs `telos init`, or asks to initialize, define, or bootstrap the project spec.
+description: Initialize a telos project one question at a time, then write {{ spec_dir }}/north_star.md, rules.md and architecture.md, and seed proposal ideas. Use when the user runs `telos init`, or asks to initialize, define, or bootstrap the project spec.
 ---
 
 # Project init — define the project one question at a time
 
 Someone has an idea and an empty repository. Your job is to run a **guided
-interview** that produces `{{ spec_dir }}/north_star.md`, plus the team in
-`{{ spec_dir }}/experts.md` and each invited expert's directory.
+interview** that produces `{{ spec_dir }}/north_star.md`, `{{ spec_dir }}/rules.md` and
+`{{ spec_dir }}/architecture.md`.
 
 ## Intro
 
@@ -19,10 +19,9 @@ conversation will do. Then show the current project state:
 - `{{ src_dir }}`: empty repo, or the cloned repo's stack and layout;
 - the workspace projects from `telos project`.
 
-## Business Analyst phase
+## Define the project
 
-One role, the **Business Analyst**, sits in the room with the user. Use whatever PM/BA
-method fits to pin down the idea, the problem, the users, the goals, the scope, the
+Use whatever PM/BA method fits to pin down the idea, the problem, the users, the goals, the scope, the
 timeline/milestones and the success metric.
 
 Rules of the conversation:
@@ -43,71 +42,11 @@ When the business picture is clear, hand off with a short **business requirement
 summary** in chat: idea, problem, users, goals, out of scope, timeline/milestones and
 success metric. It becomes `{{ spec_dir }}/north_star.md`.
 
-If `{{ spec_dir }}/experts.md` exists, skip hiring and tell the user to change the team
-with `telos experts` (or `/telos-experts-hire` in chat).
-
-## Hiring experts
-
-Propose **4–7 project-specific experts**, each with a one-line reason why this project
-needs them. Mark the recommended ones with `➡️ *recommended*`. The user picks any number
-of them or adds their own; every expert is chosen for this project.
-
-```
-❓ **Which experts should join the interview?**
-
-- **A) Systems architect** — boundaries, scale, integrations ➡️ *recommended*
-- **B) Payments engineer** — the money flow and its failure modes ➡️ *recommended*
-- **C) SRE** — deployment and who is on call
-```
-
-## Expert files and team list
-
-Each hired expert gets `{{ spec_dir }}/experts/<slug>/`, `<slug>` being the job title
-lowercased, words joined by `_` (e.g. `web_ui_designer`). Refer to experts by job title
-only, never by a personal name. Four short files, filled only with what came out of the
-interview (unanswered questions become open questions in `rules.md`):
-
-- `persona.md`: a short description of the persona's character.
-- `paths.md`: the source paths this persona cares about. Created empty.
-- `topics.md`: the persona's topics of interest (e.g. db, security, backup).
-- `rules.md`: a short initial set of the persona's rules and work standards.
-
-Add one line per expert to `{{ spec_dir }}/experts.md`, e.g.
-`web_ui_designer: {{ spec_dir }}/experts/web_ui_designer/`. General agreements go in
-`{{ spec_dir }}/rules.md`, the agreed project shape in `{{ spec_dir }}/architecture.md`.
-
-Also offer **X) Skip experts**. Skipping drops every expert and the Business Analyst
-too: continue the dialog on the project scope alone, with no expert panel, and write no
-expert files.
-
-## Expert panel discussion
-
-Each expert in the panel drafts its questions up front, with no count limit.
-
-- Rank questions by how much their answers change the spec files; blocking ones first.
-- Keep the queue **internal**; show the user only the remaining count per expert
-  (`Systems architect - 5`).
-- Ask the top question next, tagged with its expert, as one `❓` block with options
-  and `➡️ *recommended*` wherever the answer space is enumerable.
-  ```
-  ❓ **Systems architect:** What kind of thing is it?
-
-  - **A) CLI** ➡️ *recommended*
-  - **B) Service**
-  - **C) Library**
-  - **D) Other**
-  ```
-- The user may ask for the next question from a chosen expert.
-- An answer that settles queued questions drops them; new questions are added.
-  Update the counts after each answer.
-- Never ask what `{{ spec_dir }}`, `{{ src_dir }}` or an earlier answer already
-  answers; confirm findings from code with the user before recording them.
-
 ## Stop
 
 Stop asking as soon as the spec files can be written honestly. That happens when the
-queue is empty or the user says "enough". Any question still unanswered becomes an
-**Open question** in that expert's `rules.md` (or `{{ spec_dir }}/rules.md` when no experts were hired).
+picture is clear or the user says "enough". Any question still unanswered becomes an
+**Open question** in `{{ spec_dir }}/rules.md`.
 
 ## Then write
 
@@ -126,18 +65,11 @@ every file short.
 
 ### `{{ spec_dir }}/north_star.md`
 The summary of the business conversation (idea, problem, users, goals, out of scope,
-success metric, timeline/milestones). No team list. At the end, point to
-`{{ spec_dir }}/experts.md` (the experts on this project) and to `{{ spec_dir }}/rules.md`
-(general project rules), each only when that file exists.
-
-### Experts
-Only when experts were hired: `{{ spec_dir }}/experts.md` and each
-`{{ spec_dir }}/experts/<slug>/` with its 4 files (format above). When the user skipped
-experts, write no expert files.
+success metric, timeline/milestones). At the end, point to `{{ spec_dir }}/rules.md`
+(general project rules).
 
 ### `{{ spec_dir }}/rules.md`
-General project rules. Always written when no experts were hired; otherwise only when
-general agreements came up in the conversation.
+General project rules and the open questions.
 
 ### `{{ spec_dir }}/architecture.md`
 A short summary of the agreed architecture and shape of the project.
