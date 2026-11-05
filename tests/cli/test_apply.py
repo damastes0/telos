@@ -26,7 +26,7 @@ class TestApply(InTempDir):
             code = apply.cmd_apply(SimpleNamespace(slug=slug))
         return code, out.getvalue()
 
-    def skill(self, name, *args):
+    def skill(self, name, *args, **kwargs):
         self.skills.append((name, args))
         if self.agent:
             self.agent(args[0])
@@ -181,7 +181,7 @@ class TestApply(InTempDir):
         Path("src/f.txt").write_text("local\n")
         git("src", "commit", "-q", "-am", "local")
         self.apply("A")
-        assert ("telos-rebase", ("A", "develop")) in self.skills
+        assert ("telos-run", ("rebase", "A", "develop")) in self.skills
         # the mock resolved nothing: the task restarted from the base
         assert Path("src/f.txt").read_text() == "local\n"
 

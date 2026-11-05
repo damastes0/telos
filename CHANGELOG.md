@@ -15,6 +15,9 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   the project has uncommitted changes.
 
 ### Changed
+- `telos-rebase`, `telos-inprogress` and `telos-review` are no longer skills: their instructions are
+  references of `telos-run`, which `telos run` and `telos apply` start as `/telos-run <stage> <task>`.
+  Per-stage `skills.<stage>` agent and model config is unchanged. Run `telos update` to drop the old skills.
 - `telos propose` plans a small task into `board/backlog/` in the same session (with its
   `implementation.md`); a task that would split still waits for `telos plan`. `telos plan` and
   `telos ready` accept only task slugs: text naming no task is an error (the description chain is

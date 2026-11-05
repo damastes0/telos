@@ -1,14 +1,11 @@
----
-name: telos-rebase
-description: Resolve the conflicts of one task's rebase onto the latest base branch, or give up so telos rebuilds the task. Use when `telos run` hits rebase conflicts in a task's {{ src_dir }} clone.
----
-
 # Resolve one task's rebase
 
 `telos run` rebased the task's `{{ src_dir }}` clone onto the latest base
 branch and hit conflicts. You resolve one conflicted commit.
 
 ## Arguments
+
+The arguments after the stage word `rebase`:
 
 Two arguments, in order:
 

@@ -26,7 +26,7 @@ The work happens in `<task dir>/{{ src_dir }}`, a clone of the src repo
 checked out on branch `<task>`. Make every code change and run every check
 there, never in the top-level `{{ src_dir }}`. Do not commit or push. If a
 rebase is in progress there, resolve the conflicted files and `git add` /
-`git rm` them the way the `telos-rebase` skill describes (the base
+`git rm` them the way the `rebase` reference of `telos-run` describes (the base
 branch wins); do not run `git rebase --continue`, `--skip` or `--abort`.
 
 Never move, copy or recreate the task directory — telos moves it, and a half

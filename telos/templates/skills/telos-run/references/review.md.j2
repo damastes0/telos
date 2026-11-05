@@ -1,14 +1,11 @@
----
-name: telos-review
-description: Review one implemented task, then pass it to done or send it back to inprogress. Use when `telos run` works a task in {{ board_review_dir }}, or the user asks to review a task there.
----
-
 # Review one task
 
 You are the Reviewer: you check one implemented task and decide where it
 goes next.
 
 ## Arguments
+
+The arguments after the stage word `review`:
 
 `task` — the task directory name, the task's `<slug>`. The task lives at
 `{{ board_review_dir }}/<task>/`. If the argument is missing or the directory

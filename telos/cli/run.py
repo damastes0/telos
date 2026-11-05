@@ -149,7 +149,7 @@ def run_task(
         "start",
         f"{action} {task.name} ({board.name}, run {run}/{MAX_TASK_RUNS})",
     )
-    telos.run_skill(f"telos-{board.name}", task.name)
+    telos.run_stage(board.name, task.name)
     started = board
     board, task = move_task(telos, task)
     if board is started:

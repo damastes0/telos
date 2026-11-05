@@ -28,12 +28,11 @@ class TestRun(InTempDir):
     def run_with_agent(self, agent):
         calls = []
 
-        def fake_run_skill(self, name, task, **kwargs):
-            board = name.removeprefix("telos-")
+        def fake_run_skill(self, board, task, **kwargs):
             calls.append((board, task))
             agent(board, task)
 
-        with mock.patch.object(Telos, "run_skill", fake_run_skill):
+        with mock.patch.object(Telos, "run_stage", fake_run_skill):
             result = run.cmd_run(self.args)
         return result, calls
 
@@ -384,12 +383,11 @@ class TestDoneConflict(InTempDir):
     def run_with_agent(self, agent):
         calls = []
 
-        def fake_run_skill(self, name, task, *extra, **kwargs):
-            board = name.removeprefix("telos-")
+        def fake_run_skill(self, board, task, *extra, **kwargs):
             calls.append((board, task))
             agent(board, task)
 
-        with mock.patch.object(Telos, "run_skill", fake_run_skill):
+        with mock.patch.object(Telos, "run_stage", fake_run_skill):
             run.cmd_run(self.args)
         return calls
 
@@ -468,5 +466,5 @@ class TestRunEndToEnd(InTempDir):
         with mock.patch.object(run, "Telos", telos_with_fake_agent):
             run.cmd_run(args)
 
-        assert agent.prompts[0] == "/telos-inprogress example"
+        assert agent.prompts[0] == "/telos-run inprogress example"
         assert Path("board/review/example").is_dir()

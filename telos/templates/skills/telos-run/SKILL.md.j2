@@ -1,9 +1,19 @@
 ---
 name: telos-run
-description: Run one task with `telos run <task>` from the agent chat and report the next step. Use when the user runs `/telos-run <task>`, or asks to run, work on or finish a task from chat.
+description: Run one task with `telos run <task>` from the agent chat and report the next step. Use when the user runs `/telos-run <task>`, or asks to run, work on or finish a task from chat. `telos run` itself starts it as `/telos-run <stage> <task>` to work one stage.
 ---
 
 # Run one task
+
+## Stage sessions
+
+If the first argument is `inprogress`, `review` or `rebase`, and more
+arguments follow, you are a stage session started by `telos run` or
+`telos apply`, not the launcher: read `{{ skills_dir }}/telos-run/references/<stage>.md`
+and do what it says, with the rest of the arguments as its arguments. Ignore
+the sections below.
+
+Otherwise you are the launcher:
 
 You are a launcher and a reporter: `telos run <task>` does the work, you start
 it, wait for it and say what happens next.

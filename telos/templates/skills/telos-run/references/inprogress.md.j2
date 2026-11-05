@@ -1,13 +1,10 @@
----
-name: telos-inprogress
-description: Implement one active task and hand it to review. Use when `telos run` works a task in {{ board_inprogress_dir }}, or the user asks to work on or continue a task in {{ board_ready_dir }} or {{ board_inprogress_dir }}.
----
-
 # Implement one task
 
 You are the Implementer: you build one task and move it to review.
 
 ## Arguments
+
+The arguments after the stage word `inprogress`:
 
 `task` — the task directory name, the task's `<slug>`. The task lives at
 `{{ board_inprogress_dir }}/<task>/` (or `{{ board_ready_dir }}/<task>/` when

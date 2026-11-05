@@ -205,12 +205,12 @@ class Telos:
         Path(old, ".gitkeep").unlink(missing_ok=True)
         old.rmdir()
 
-    def run_skill(self, name: str, *args: str) -> None:
+    def run_skill(self, name: str, *args: str, config: str | None = None) -> None:
         """Run skill `name` in its agent, interactively, from the project root. The
-        agent and model are configured under the skill name without the `telos-`
-        prefix, falling back as in `Telos.agent` and `Telos.model`."""
+        agent and model are configured under `config`, else the skill name without
+        the `telos-` prefix, falling back as in `Telos.agent` and `Telos.model`."""
         prompt = " ".join([f"/{name}", *filter(None, args)])
-        skill = name.removeprefix("telos-")
+        skill = config or name.removeprefix("telos-")
         agent = self.agent(skill)
         if agent not in self.agents:
             fail(
@@ -222,6 +222,11 @@ class Telos:
         if cli:
             cmd[0] = cli
         subprocess.run(cmd, check=True, env=self.skill_env())
+
+    def run_stage(self, stage: str, *args: str) -> None:
+        """Run a `telos run` stage (inprogress, review, rebase) as the `telos-run`
+        skill, configured under the stage name."""
+        self.run_skill("telos-run", stage, *args, config=stage)
 
     def skill_env(self) -> dict[str, str]:
         """os.environ plus the git author/committer read here, so the agent's

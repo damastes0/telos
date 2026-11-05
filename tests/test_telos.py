@@ -32,6 +32,14 @@ class TestRunSkillModel(InTempDir):
         assert self.model_for("telos-review") == "sonnet"
         assert self.model_for("telos-ready") == "haiku"
 
+    def test_stage_is_configured_under_its_own_name(self):
+        Path(CONFIG_PATH).write_text("skills:\n  review:\n    model: sonnet\n")
+        with mock.patch.object(subprocess, "run") as run:
+            Telos().run_stage("review", "x")
+        cmd = run.call_args.args[0]
+        assert cmd[:2] == ["claude", "/telos-run review x"]
+        assert cmd[cmd.index("--model") + 1] == "sonnet"
+
     def test_skill_agent_beats_default_agent(self):
         Path(CONFIG_PATH).write_text(
             "agent:\n  default: claude\n  copilot:\n    model: sonnet\n"
@@ -135,3 +143,11 @@ class TestRunSkillInteractive(InTempDir):
         with mock.patch.object(sys.stdin, "isatty", return_value=False):
             cmd = self.run_call().args[0]
         assert cmd == ["claude", "/telos-review"]
+
+
+class TestStageSkills:
+    def test_stages_are_references_of_telos_run_not_skills(self):
+        skills_dir = Path(__file__).parent.parent / "telos" / "templates" / "skills"
+        for stage in ["rebase", "inprogress", "review"]:
+            assert (skills_dir / "telos-run" / "references" / f"{stage}.md.j2").is_file()
+            assert not (skills_dir / f"telos-{stage}").exists()
