@@ -125,6 +125,20 @@ class TestRevisitTask(InTempDir):
         assert Path("board/propose/mid/implementation.md").is_file()
 
 
+class TestArchiveClearsParkedDeps(InTempDir):
+    def setUp(self):
+        super().setUp()
+        Telos().update()
+
+    def test_archive_removes_dependency_from_parked_task(self):
+        make_task("done", "c")
+        make_task("parked", "d", dependencies=["c"])
+        t = Telos()
+        with contextlib.redirect_stdout(io.StringIO()):
+            assert common.archive_task(t, t.board.done.task("c"))
+        assert not Path("board/parked/d/dependencies.md").exists()
+
+
 class TestRebaseTask(InTempDir):
     def setUp(self):
         super().setUp()
