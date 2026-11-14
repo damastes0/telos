@@ -1,3 +1,4 @@
+import re
 from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
@@ -7,6 +8,45 @@ from telos.cli import init, update
 from telos import telos as telos_module
 from telos.board import TYPES
 from telos.telos import SKILLS_DIR, TEMPLATES, TEMPLATES_DIR, Telos
+
+
+def definition(text, term):
+    """The `- `<term>` - ...` bullet with its indented lines, or None."""
+    lines = text.splitlines()
+    start = next((i for i, line in enumerate(lines) if line.startswith(f"- `<{term}>` - ")), None)
+    if start is None:
+        return None
+    end = start + 1
+    while end < len(lines) and (lines[end] == "" or lines[end].startswith(" ")):
+        end += 1
+    return "\n".join(lines[start:end]).rstrip()
+
+
+def prose(text):
+    """`text` without its front matter and fenced blocks."""
+    text = re.sub(r"\A---\n.*?\n---\n", "", text, flags=re.S)
+    return re.sub(r"^ *```.*?^ *```", "", text, flags=re.S | re.M)
+
+
+def long_sentences(text, limit=20):
+    """Sentences of `text` with more than `limit` words.
+
+    A code span counts as one word.
+    A sentence ends at `.`, `?`, `!` or `:` before a space, or at the end of a line.
+    """
+    text = prose(text)
+    text = re.sub(r"`[^`\n]*`", "CODE", text)
+    found = []
+    for line in text.splitlines():
+        line = re.sub(r"^\s*(?:[-#]+|\d+\.)\s+", "", line)
+        for sentence in re.split(r"(?<=[.?!:])\s+", line):
+            if len(sentence.split()) > limit:
+                found.append(sentence)
+    return found
+
+
+def skill_template_doc():
+    return Path(TEMPLATES_DIR).parent.parent / "doc" / "skill_template.md"
 
 
 class TestUpdate(InTempDir):
@@ -30,11 +70,65 @@ class TestUpdate(InTempDir):
         assert Path(SKILLS_DIR, "telos-propose", "SKILL.md").exists()
         assert Path(SKILLS_DIR, "telos-run", "SKILL.md").exists()
 
-    def test_skill_templates_are_self_contained(self):
-        templates = Path(TEMPLATES_DIR)
-        assert not (templates / "partials").exists()
-        for path in (templates / "skills").glob("*/SKILL.md.j2"):
-            assert "{%" not in path.read_text(), path
+    def test_rendered_skills_are_self_contained(self):
+        Telos().update()
+        for path in Path(SKILLS_DIR).glob("telos-*/**/*.md"):
+            text = path.read_text()
+            assert "{%" not in text and "{{" not in text, path
+
+    def test_shared_definitions_are_imported_not_copied(self):
+        shared = Path(TEMPLATES_DIR, "skills", "definitions.md").read_text()
+        terms = [line.split("`")[1].strip("<>") for line in shared.splitlines() if line.startswith("- `<")]
+        assert terms
+        for path in Path(TEMPLATES_DIR, "skills").glob("**/*.md.j2"):
+            text = path.read_text()
+            for term in terms:
+                assert definition(text, term) is None, (path.name, term)
+            assert "# Blocked: <short title>" not in text, path
+
+    def test_definitions_render_in_every_skill_that_imports_them(self):
+        Telos().update()
+        text = Path(SKILLS_DIR, "telos-apply", "SKILL.md").read_text()
+        assert "- `<slug>` - 2-5 words" in text
+        assert "❓ **Any adjustments?**" in text
+        assert "# Blocked: <short title>" in text
+
+    def test_every_skill_has_allowed_tools_and_the_bash_rule(self):
+        skills = list(Path(TEMPLATES_DIR, "skills").glob("*/SKILL.md.j2"))
+        assert skills
+        for path in skills:
+            text = path.read_text()
+            front_matter = text.split("---")[1]
+            assert "\nallowed-tools:" in front_matter, path
+        for path in Path(TEMPLATES_DIR, "skills").glob("**/*.md.j2"):
+            assert "Run one command per Bash call. Write files with Write" in path.read_text(), path
+
+    def test_every_skill_follows_the_template_structure(self):
+        for path in Path(TEMPLATES_DIR, "skills").glob("*/SKILL.md.j2"):
+            text = path.read_text()
+            title = path.parent.name.replace("-", " ").title()
+            assert f"\n# {title}\n" in text, path
+        for path in Path(TEMPLATES_DIR, "skills").glob("**/*.md.j2"):
+            text = path.read_text()
+            sections = [line for line in prose(text).splitlines() if line in ("## Definitions", "## Output", "## Steps")]
+            assert sections == ["## Definitions", "## Output", "## Steps"], path
+
+    def test_skill_sentences_have_20_words_or_fewer(self):
+        Telos().update()
+        for path in Path(SKILLS_DIR).glob("telos-*/**/*.md"):
+            assert long_sentences(path.read_text()) == [], path
+
+    def test_skill_template_doc_lists_every_definition(self):
+        doc = skill_template_doc().read_text()
+        shared = Path(TEMPLATES_DIR, "skills", "definitions.md").read_text()
+        for name in re.findall(r"{% macro (\w+)\(\)", shared):
+            assert f"`{name}`" in doc, name
+        templates = Path(TEMPLATES_DIR, "skills")
+        for path in [templates / "definitions.md", *templates.glob("**/*.md.j2")]:
+            definitions = path.read_text().split("\n## Output")[0]
+            for line in definitions.splitlines():
+                if line.startswith("- `<"):
+                    assert line in doc, (path, line)
 
     def test_propose_and_plan_skills_list_every_type(self):
         Telos().update()

@@ -1,91 +1,125 @@
 ---
 name: telos-apply
-description: Implement one task, review it, and fix it until it passes, all in one session. Use when `telos apply` works a task in {{ board_manual_dir }}.
+description: Implement one task, have a fresh subagent review it, and fix the findings until it passes. Use when `telos apply` works a task in {{ board_manual_dir }}.
+allowed-tools: >-
+   Read({{ board_manual_dir }}/**)
+   Edit({{ board_manual_dir }}/**)
+   Write({{ board_manual_dir }}/**)
+   Read({{ spec_dir }}/**)
+   Read({{ src_dir }}/**)
+   Edit({{ src_dir }}/**)
+   Write({{ src_dir }}/**)
+   Bash(ls {{ board_manual_dir }}/*)
+   Bash(ls {{ src_dir }}/*)
+   Bash(grep -rn * {{ src_dir }}/*)
+   Bash(git status *)
+   Bash(git diff *)
+   Agent
 ---
 
-# Implement and review one task
+# Telos Apply
 
-You are the Implementer and then the Reviewer of one urgent task, run by
-`telos apply`: no board cycle, no handoff to another session.
+You are the Implementer of one urgent task, and a subagent is the Reviewer.
+`telos apply` runs you with no board cycle and no handoff to another session.
 
-## Arguments
+## Definitions
+{% import "skills/definitions.md" as d with context -%}
+{{ d.slug() }}
+{{ d.task_dir() }}
+- `<task dir>` in this skill - `{{ board_manual_dir }}/<slug>`
+{{ d.description() }}
+{{ d.implementation() }}
+{{ d.dependencies() }}
+{{ d.rules() }}
+{{ d.next_file() }}
+{{ d.blocked_file() }}
+- `<findings>` - the numbered list of problems in the reply of the Reviewer
+{{ d.question_block() }}
+{{ d.adjust_dialog() }}
 
-`task` — the task directory name, the task's `<slug>`. The task lives at
-`{{ board_manual_dir }}/<task>/` and stays there. If the argument is missing
-or the directory does not exist, say so and stop.
+## Output
 
-Read `description.md`, `implementation.md` and `dependencies.md` (if present)
-before doing anything.
+### `<next file>`
 
-The work happens directly in the project's `{{ src_dir }}` (`project.md`,
-default `src`; `ro` projects are never edited), on its current branch: there
-is no task clone. Do not commit or push, the user commits. Do not move the
-task.
+Write the word `archive` and nothing else.
 
-Follow `{{ spec_dir }}/rules.md`. The user is here: when a test fails and the
-cause is unclear, when a review point is doubtful, or when a requirement is
-unclear, ask them instead of guessing.
+### `<blocked file>`
 
-`description.md` must always state what is built. Whenever a change during
-the session (a deviation you agree on with the user, an answer to an unclear
-requirement, a B/C adjustment) makes it wrong, rewrite the affected sections
-in place (Claim, Smallest version, Affects, Out of scope, ...) so it states
-only what is true now: no changelog section. `implementation.md` stays
-untouched.
-
-Never start a command with an environment-variable assignment (`VAR=x cmd`,
-`env VAR=x cmd`): such commands need approval. The `env:` entries from `.telos.yaml`
-are already set; run the command bare.
-
-Progress is the goal: the task's code can always be rebuilt from `description.md`
-and `implementation.md`. Stop only when no way forward is left.
-
-### Blocked
-
-When you have to stop without finishing, write `<task dir>/blocked.md` (overwrite it;
-never modify `implementation.md`) and print the same summary as your final message:
-
-```markdown
-# Blocked: <short title>
-
-- **Stage:** <inprogress | review | rebase onto <base>>
-- **What failed:** <the exact command or step, and its error output (trimmed)>
-- **Why:** <the cause as far as you can tell>
-- **Tried:** <what you already attempted>
-- **To unblock:** <concrete next action for the human>
-```
+{{ d.blocked_format() }}
 
 ## Steps
 
-1. Work through `implementation.md` step by step. Run the project's
-   checks/tests where they exist.
-2. Review your own work as the Reviewer would, by these criteria:
+Run one command per Bash call. Write files with Write, not shell redirects.
 
-Review the changes made for the task against `description.md` and
-`implementation.md`: is every step done, does it do what the description
-asks, does it follow `spec/rules.md`. Never run tests or checks: judge code
-quality only.
+Follow these rules in every step:
 
-   Fix every issue you find, then review again until none is left.
-3. If you cannot go on, write `<task dir>/blocked.md` as described above and
-   stop.
+- Work directly in the `{{ src_dir }}` of the project of the task, on its current branch.
+  There is no task clone.
+- `<task dir>/project.md` names the project of the task.
+  The project is `src` when that file is missing.
+  Never edit an `ro` project.
+- Do not commit.
+  Do not push.
+  The user commits.
+- Do not move the task.
+- Follow `<rules>`.
+- The user is present, so ask instead of guessing.
+  Ask when a test fails and the cause is unclear.
+  Ask when a review point is doubtful.
+  Ask when a requirement is unclear.
+- `<description>` must always state what is built.
+  A change during the session can make `<description>` wrong.
+  Such a change is a deviation agreed with the user, an answer to an unclear requirement, or an adjustment.
+  Then rewrite the affected sections in place, for example Claim, Smallest version, Affects or Out of scope.
+  State only what is true now.
+  Do not add a changelog section.
+- Never change `<implementation>`.
+- Never start a command with an environment-variable assignment, for example `VAR=x cmd` or `env VAR=x cmd`.
+  Such a command needs approval.
+  The `env:` entries from `.telos.yaml` are already set, so run the command bare.
+- Keep going while any way forward is left.
+  The code of the task can always be rebuilt from `<description>` and `<implementation>`.
+- When you must stop before the task is finished, overwrite `<blocked file>` in the Output format.
+  Print the same summary as your final message.
 
-Report what you built and tell the user the task is done, then present this
-dialog:
-
-```
-❓ **Any adjustments?**
-
-- **A) No, this is ready** ➡️ *recommended*
-- **B) Yes, I have changes**
-- **C) Other**
-```
-
-A means no adjustments: re-read `description.md` against what was built and
-fix anything still stale, then write `archive` into `<task dir>/next` and stop,
-`telos apply` archives the task after the session. B or C: apply the
-adjustments they ask for in place, update `description.md` to match, review
-again, and present the dialog again. Never write
-`next` before the user answered, and never when blocked.
-
-Then tell the user the session is still open: `/exit` or Ctrl+D returns them to the terminal.
+1. Read the one argument as `<slug>`.
+   If the argument is missing or `<task dir>` does not exist, say so and stop.
+2. Read `<description>`, `<implementation>` and `<dependencies>`.
+3. Work through `<implementation>` step by step.
+   When you come back from step 5, fix every one of the `<findings>` instead.
+   Run the checks and tests of the project where they exist.
+4. Spawn one subagent with the Agent tool to review the work in a fresh session.
+   Give it only `<slug>` and these instructions:
+   - Read `<description>`, `<implementation>`, `<rules>` and the changes in `{{ src_dir }}`.
+     `git status` and `git diff` show the changes.
+     Read nothing else.
+   - Review the changes against `<description>` and `<implementation>`.
+     Check that every step is done.
+     Check that the changes do what `<description>` asks.
+     Check that the changes follow `<rules>`.
+   - Never run tests or checks.
+     Judge code quality only.
+   - Never edit any file.
+   - Reply with a numbered list of findings, or with `no findings`.
+5. If the reply has `<findings>`, go back to step 3.
+   If the reply is `no findings`, go on.
+6. Count the reviews.
+   After the 4th review that still has `<findings>`, stop looping on your own.
+   Show the user the open `<findings>` and ask how to solve them.
+   Apply what the user decides, then review again from step 4.
+   The user is present, so `<findings>` never end in `<blocked file>`.
+7. If you cannot go on for any other reason, write `<blocked file>` and stop.
+8. Report what you built and tell the user the task is done.
+   Then present the `<adjust dialog>`.
+   - If the answer is A, read `<description>` again against what was built.
+     Fix anything that is still stale.
+     Then write `archive` into `<next file>`.
+     `telos apply` archives the task after the session.
+   - If the answer is B or C, apply the adjustments in place.
+     Update `<description>` to match.
+     Review again from step 4.
+     Then present the `<adjust dialog>` again.
+   - Never write `<next file>` before the user answered.
+     Never write `<next file>` when the task is blocked.
+9. Tell the user the session is still open.
+   `/exit` or Ctrl+D returns them to the terminal.

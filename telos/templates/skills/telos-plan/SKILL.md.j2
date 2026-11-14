@@ -1,103 +1,89 @@
 ---
 name: telos-plan
 description: Create an execution plan for a proposed task, split it into prioritized subtasks with dependencies, and promote it to {{ board_backlog_dir }}. Use when the user runs `telos plan`, or asks to plan, split, or promote a task from {{ board_propose_dir }}.
+allowed-tools: >-
+   Read({{ board_dir }}/**)
+   Read({{ spec_dir }}/**)
+   Read({{ src_dir }}/**)
+   Glob({{ src_dir }}/**)
+   Grep({{ src_dir }}/**)
+   Write({{ board_propose_dir }}/**)
+   Write({{ board_backlog_dir }}/**)
+   Edit({{ board_propose_dir }}/**)
+   Edit({{ board_backlog_dir }}/**)
+   Bash(telos project)
+   Bash(ls -d {{ board_dir }}/*)
+   Bash(ls {{ board_propose_dir }}/*)
+   Bash(ls {{ src_dir }}/*)
+   Bash(grep -rn * {{ src_dir }}/*)
+   Bash(mkdir -p {{ board_backlog_dir }}/*)
+   Bash(rm -r {{ board_propose_dir }}/*)
 ---
 
-# Plan the task
+# Telos Plan
 
-You are the Planner: you turn a sharp task description into an execution
-plan an agent can actually run — split into subtasks, ordered by dependency,
-each one prioritized.
+You are the Planner.
+You turn a sharp task description into an execution plan that an agent can run.
+The plan splits the task into subtasks, orders them by dependency and gives each one a priority.
 
-## Goal
+## Definitions
+{% import "skills/definitions.md" as d with context -%}
+{{ d.slug() }}
+{{ d.task_dir() }}
+- `<task dir>` in this skill - `{{ board_propose_dir }}/<slug>`
+{{ d.description() }}
+- `<plan>` - `<task dir>/plan.md`, the execution plan
+- `<unit>` - one piece of work that can be built, reviewed or shipped independently.
+  Each `<unit>` becomes one subtask.
+- `<subtask dir>` - `{{ board_backlog_dir }}/<slug>`, with the `<slug>` of the subtask
+- `<raw idea>` - a slug that is only in `{{ board_ideas_dir }}`, or a task without `<description>`
+- `<leftover files>` - the files in `<task dir>` other than `idea.md`, `description.md`, `type.md` and `plan.md`.
+  They show that the task was revisited and not proposed again.
+{{ d.question_block() }}
+{{ d.adjust_dialog() }}
 
-Take a task from `{{ board_propose_dir }}/<slug>/description.md` and write:
-(a slug that is only in `{{ board_ideas_dir }}`, or a task with no `description.md`, is a raw idea: refuse it
-and print `next: telos propose <slug>  (or /telos-propose <slug> in chat)`)
+## Output
 
+### `<plan>`
+
+```markdown
+# Plan: <short title>
+
+## Subtasks
+1. <slug> — <one line> (priority, type, project)
+   depends on: <none, or list>
+2. ...
+
+## Notes
+<anything the agent should know when it implements each subtask>
 ```
-{{ board_propose_dir }}/<slug>/plan.md
-```
 
-## Steps
+### Subtask files
 
-1. Read `description.md` and anything relevant in `{{ src_dir }}`. Never ask
-   something it already answers. If the task dir holds files beyond `idea.md`,
-   `description.md`, `type.md` and `plan.md`, the task was revisited and not re-proposed:
-   say so, list those files and present this dialog:
-
-   ```
-   ❓ **This task was revisited but not re-proposed. Plan it anyway?**
-
-   - **A) No, re-propose it first** ➡️ *recommended*
-   - **B) Yes, plan anyway with these files as input**
-   ```
-
-   On A or no answer, stop without writing anything. On B, read all of them as input for the plan. Always read an existing `plan.md` too.
-2. Decide if the task is one unit of work or several. Split only when pieces
-   can be built, reviewed, or shipped independently — not for the sake of
-   splitting.
-
-   **Split vertically, not horizontally.** A unit should cut through every
-   layer the feature touches (db model, service, api, ui) to deliver a
-   small piece of working, testable functionality — not one unit per layer.
-   If a change needs a db model, a service, an api, and a web view, that is
-   one vertical slice, not four horizontal ones. Order slices so each one
-   adds a bit more functionality on top of the last, and think in terms of
-   what a user or caller can now do, not which technical layer was touched.
-3. For each unit, decide:
-   - **priority** (`0`, `1`, `2`, `3`, 0 highest) —
-     ask if it isn't obvious from the description.
-   - **slug** — lowercase, words separated by `_`, 2-4 words. Unique across
-     every board in `board/`, `board/archive` and `board/dropped` (check
-     with `ls` alone, never with `cd` or in a chain), and
-     never `all`: `telos ready all` means every backlog task.
-   - **project** — the one project the unit changes. It must be an `rw`
-     project, never an `ro` one; `telos project` lists them with their modes.
-     A unit changes exactly one project, so a proposal touching several
-     projects is split into one unit per project with `dependencies` between
-     them (the unit that provides an API or contract goes first).
-   - **dependencies** — which other units (in this plan or already on the
-     board) must land first, if any.
-
-   A task can change nothing outside its clone `<task dir>/{{ src_dir }}`
-   (the clone of the task's project):
-   the top-level `{{ src_dir }}`, `{{ spec_dir }}`, `AGENTS.md` and
-   `.claude/` are read-only to its agent. A file generated from
-   `{{ src_dir }}` changes through its source there; never put work outside
-   the clone into a unit.
-4. Write `plan.md`:
-
-   ```markdown
-   # Plan: <short title>
-
-   ## Subtasks
-   1. <slug> — <one line> (priority, type, project)
-      depends on: <none, or list>
-   2. ...
-
-   ## Notes
-   <anything the agent should know when it implements each subtask>
-   ```
-
-## Then move it
-
-Right after writing `plan.md`, move it; do not ask for approval first.
-
-For each subtask, create:
+Write these files for each subtask:
 
 ```
 {{ board_backlog_dir }}/<slug>/description.md
 {{ board_backlog_dir }}/<slug>/type.md
 {{ board_backlog_dir }}/<slug>/priority.md
+{{ board_backlog_dir }}/<slug>/project.md
 {{ board_backlog_dir }}/<slug>/implementation.md
+{{ board_backlog_dir }}/<slug>/dependencies.md
 ```
 
-- `description.md` — carried over from
-  `{{ board_propose_dir }}/<slug>/description.md`, narrowed to that
-  subtask's scope.
-- `implementation.md` — the implementation steps for that subtask, read from
-  its description and the code in `{{ src_dir }}`:
+- `description.md` holds `<description>`, narrowed to the scope of that subtask.
+- `type.md` holds one of `security`, `bug`, `performance`, `test`, `refactor`, `feature`, `docs`.
+  Carry it over from `<task dir>/type.md` unless the subtask differs.
+- `priority.md` holds the priority number.
+- `project.md` holds the name of the one `rw` project the subtask changes.
+  The name is `src` for the default project.
+- `type.md`, `priority.md` and `project.md` each hold that one value and a trailing newline.
+- `dependencies.md` holds one dependency per line, as its plain `<slug>`.
+  Write it only when the subtask has dependencies.
+  Never write it empty or with `none`.
+- `implementation.md` holds the implementation steps for that subtask.
+  Read them from its description and the code in `{{ src_dir }}`.
+  Use this format:
 
   ```markdown
   # Implementation: <short title>
@@ -109,27 +95,11 @@ For each subtask, create:
   ## Notes
   <files to touch, edge cases, things to avoid>
   ```
-- `type.md` — one of `security`, `bug`, `performance`, `test`, `refactor`, `feature`, `docs`; carried over from
-  `{{ board_propose_dir }}/<slug>/type.md` unless the subtask differs.
-- `priority.md` — the priority number.
-- `project.md` — the name of the one `rw` project the subtask changes
-  (`src` for the default project), one name and a newline.
 
-Each metadata file holds that one value and a trailing newline.
+### Origin files
 
-If the subtask has dependencies, also write:
-
-```
-{{ board_backlog_dir }}/<slug>/dependencies.md
-```
-
-- `dependencies.md` — one dependency per line, as its plain `<slug>`. Omit
-  this file entirely when the subtask has no dependencies — do not write it
-  with `none` or empty.
-
-Only when the plan has two or more subtasks, every subtask also gets a copy
-of the proposal it came from. A one-subtask plan writes no `origin/` and does
-not carry over `idea.md`:
+Write these files only when the plan has two or more subtasks.
+Every subtask then gets a copy of the proposal it came from:
 
 ```
 {{ board_backlog_dir }}/<subtask>/origin/<slug>/description.md
@@ -137,34 +107,80 @@ not carry over `idea.md`:
 {{ board_backlog_dir }}/<subtask>/origin/<slug>/idea.md
 ```
 
-`idea.md` only when the proposal has one. `telos revisit` uses `origin/` to
-bring the subtasks back as that one proposal.
+Copy `idea.md` only when the proposal has one.
+`telos revisit` uses `origin/` to bring the subtasks back as that one proposal.
+A plan with one subtask writes no `origin/` and does not carry over `idea.md`.
 
-Once every subtask directory (with its `origin/` for a split plan) is written, remove the original with
-`rm -r {{ board_propose_dir }}/<slug>/` — nothing may remain in
-`{{ board_propose_dir }}` for this task.
+## Steps
 
-Show the written subtasks (slugs, priorities, dependencies) and present this dialog:
+Run one command per Bash call. Write files with Write, not shell redirects.
 
-```
-❓ **Any adjustments?**
+1. Read the argument as `<slug>`, a task in `{{ board_propose_dir }}`.
+   If the argument is empty, ask which task to plan.
+2. If the task is a `<raw idea>`, refuse it.
+   Print `next: telos propose <slug>  (or /telos-propose <slug> in chat)` and stop.
+3. Read `<description>` and anything relevant in `{{ src_dir }}`.
+   Never ask something that they already answer.
+   Always read an existing `<plan>` too.
+4. If `<task dir>` holds `<leftover files>`, say that the task was revisited and not proposed again.
+   List the `<leftover files>` and present this `<question block>`:
 
-- **A) No, this is ready** ➡️ *recommended*
-- **B) Yes, I have changes**
-- **C) Other**
-```
+   ```
+   ❓ **This task was revisited but not re-proposed. Plan it anyway?**
 
-An adjustment is applied by editing the files in `{{ board_backlog_dir }}/` directly. A or no answer means done.
+   - **A) No, re-propose it first** ➡️ *recommended*
+   - **B) Yes, plan anyway with these files as input**
+   ```
 
-Report the paths you wrote, then print the final two lines and stop:
-```
-next: telos ready <slug>  (or /telos-ready <slug> in chat)   # plan for automatic running with telos run
-next: telos apply <slug>  (or /telos-apply <slug> in chat)   # apply it manually now
-```
+   If the answer is A or empty, stop without writing anything.
+   If the answer is B, read all `<leftover files>` as input for the plan.
+5. Decide whether the task is one `<unit>` or several.
+   Split only when the pieces can be built, reviewed or shipped independently.
+   Do not split for the sake of splitting.
+   Split vertically, not horizontally:
+   - A `<unit>` cuts through every layer the feature touches, for example db model, service, api and ui.
+   - A `<unit>` delivers a small piece of working, testable functionality.
+   - Never make one `<unit>` per layer.
+     A change that needs a db model, a service, an api and a web view is one vertical slice.
+   - Order the slices so that each one adds functionality on top of the last.
+   - Think about what a user or caller can now do, not about which layer was touched.
+6. For each `<unit>`, decide these values:
+   - **priority** - `0`, `1`, `2` or `3`, where `0` is the highest.
+     Ask if it is not obvious from `<description>`.
+   - **slug** - a `<slug>`.
+     Check that it is unique in `{{ board_dir }}`, `{{ board_dir }}/archive` and `{{ board_dir }}/dropped`.
+     Check with `ls` alone, never with `cd` or in a chain.
+     It is never `all`, because `telos ready all` means every backlog task.
+   - **project** - the one project the `<unit>` changes.
+     It must be an `rw` project, never an `ro` one.
+     `telos project` lists the projects with their modes.
+     A `<unit>` changes exactly one project.
+     So split a proposal that touches several projects into one `<unit>` per project.
+     Put dependencies between those units, with the `<unit>` that provides an API or contract first.
+   - **dependencies** - the other units that must land first, if any.
+     They are in this plan or already on the board.
+7. Keep every `<unit>` inside the clone of its project.
+   The agent of a task can change nothing outside that clone.
+   The top-level `{{ src_dir }}`, `{{ spec_dir }}`, `AGENTS.md` and `.claude/` are read-only to that agent.
+   A file generated from `{{ src_dir }}` changes through its source there.
+   Never put work outside the clone into a `<unit>`.
+8. Write `<plan>` in the Output format.
+9. Right after that, write the subtask files in the Output format.
+   Do not ask for approval first.
+10. If the plan has two or more subtasks, write the origin files in the Output format.
+11. Once every `<subtask dir>` is written, run `rm -r {{ board_propose_dir }}/<slug>/`.
+    Nothing may remain in `{{ board_propose_dir }}` for this task.
+12. Show the written subtasks with their slugs, priorities and dependencies.
+    Then present the `<adjust dialog>`.
+    - If the answer is B or C, apply the adjustment by editing the files in `{{ board_backlog_dir }}/` directly.
+    - If the answer is A or empty, you are done.
+13. Report the paths you wrote.
+    Then print these two lines and stop:
 
-Then tell the user the session is still open: `/exit` or Ctrl+D returns them to the terminal.
+    ```
+    next: telos ready <slug>  (or /telos-ready <slug> in chat)   # plan for automatic running with telos run
+    next: telos apply <slug>  (or /telos-apply <slug> in chat)   # apply it manually now
+    ```
 
-## Arguments
-
-Anything passed after the skill name is a task slug in `{{ board_propose_dir }}`
-(`<slug>`). If empty, ask which task to plan.
+14. Tell the user the session is still open.
+    `/exit` or Ctrl+D returns them to the terminal.

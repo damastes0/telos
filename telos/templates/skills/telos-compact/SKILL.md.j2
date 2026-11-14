@@ -1,45 +1,102 @@
 ---
 name: telos-compact
-description: Fold one finished task's requirements into the task's project features directory. Use when telos archives a task from {{ board_done_dir }}.
+description: >-
+   Fold the requirements of one finished task into a feature file in the project features directory.
+   Use when telos archives a task from {{ board_done_dir }}, or runs `telos compact` or `telos merge`.
+allowed-tools: >-
+   Bash(ls -d {{ board_dir }}/archive/*/compact_pending)
+   Bash(ls {{ spec_dir }}/*)
+   Bash(ls {{ src_dir }}/*)
+   Bash(grep -rn * {{ src_dir }}/*)
+   Read({{ board_dir }}/**)
+   Read({{ src_dir }}/**)
+   Read({{ spec_dir }}/**)
+   Glob({{ src_dir }}/**)
+   Grep({{ src_dir }}/**)
+   Edit({{ spec_dir }}/**)
+   Write({{ spec_dir }}/**)
 ---
 
-# Compact one finished task into a feature file
+# Telos Compact
+This skill records what finished tasks established in feature files.
+The spec then holds the current requirements of each component.
 
-telos is archiving a finished task and asks you to record what it
-established in the features directory passed to you, so the spec holds the current
-requirements of each component.
+## Definitions
+{% import "skills/definitions.md" as d with context -%}
+{{ d.slug() }}
+- `<features dir>` - the last argument.
+  It contains a `/`.
+  If no argument is given, it is `{{ spec_dir }}/features`.
+- `<task>` - the first argument, when telos passes two arguments.
+  It is a task slug and never contains a `/`.
+- `<batch mode>` - the mode when telos passes only `<features dir>` and no `<task>`.
+- `<project>` - the project of `<features dir>`.
+  It is `src` when `<features dir>` is `{{ spec_dir }}/features`.
+  It is `<name>` when `<features dir>` is `{{ spec_dir }}/<name>/features`.
+- `<pending tasks>` - every `{{ board_dir }}/archive/<slug>/` that holds a `compact_pending` file and belongs to `<project>`.
+  A task belongs to `<project>` when its `project.md` names `<project>`.
+  A task without `project.md` belongs to `src`.
+- `<tasks>` - `<task>` outside `<batch mode>`.
+  In `<batch mode>` it is `<pending tasks>`.
+{{ d.task_dir() }}
+- `<task dir>` in this skill - `{{ board_done_dir }}/<task>/` outside `<batch mode>`.
+  In `<batch mode>` it is `{{ board_dir }}/archive/<slug>/`.
+- `<feature>` - the name of one capability the user sees, with lowercase `a-z`, `0-9` and `_` only.
+- `<feature file>` - `<features dir>/<feature>.md`
+- `<current src>` - the top-level `{{ src_dir }}` directory.
+  You read it and never change it.
 
-## Arguments
+## Output
+Write each `<feature file>` in this format:
 
-`task` (optional) — the slug of a task on `{{ board_done_dir }}`
-(`{{ board_done_dir }}/<task>/`). If it is given and the directory does not
-exist, say so and stop. When only one argument is passed, it is the
-`features_dir` (it contains a `/`; a slug never does) and you are in batch mode.
+```markdown
+# <feature>
 
-`features_dir` — the directory holding the feature files (last argument,
-default `{{ spec_dir }}/features`). Read and write feature files only there.
+<2-3 sentences: what the component does and where it lives in {{ src_dir }}>
 
-Batch mode (no task): the tasks are every `{{ board_dir }}/archive/*/` that has a
-`compact_pending` file and whose `project.md` names the project of `features_dir`
-(`src` when `project.md` is missing; `features_dir` is `{{ spec_dir }}/<project>/features`
-or `{{ spec_dir }}/features` for `src`). If there are none, say so and stop.
+## Requirements
+- <one behavior you can check>
+
+## Sources
+- <task slug>
+```
+
+1. Write one behavior you can check per bullet in `## Requirements`.
+2. List every folded task slug in `## Sources`.
+3. State only what `<current src>` does now.
+4. Use active voice.
+5. State every condition explicitly.
+6. Write one instruction per sentence.
+7. Use the same word for the same thing.
+8. Do not use idioms, slang or jargon.
+9. Keep every sentence to 20 words or fewer.
 
 ## Steps
 
-1. Read the task's `description.md` and `implementation.md` (in batch mode, those
-   of every pending task), and the current
-   `{{ src_dir }}` (the top-level one, read-only) to see what is really there.
-2. Pick the feature name: a lowercase `_` slug of the user-facing capability.
-   Reuse an existing `<features_dir>/*.md` file when one fits.
-3. Write `<features_dir>/<feature>.md`:
-   - `# <feature>`
-   - a 2-3 sentence summary of the component and where it lives in `{{ src_dir }}`
-   - `## Requirements`: one checkable behavior per bullet
-   - `## Sources`: the folded task slugs (add `<task>`, in batch mode every pending slug)
-4. When updating an existing file: add new requirements, rewrite changed ones,
-   and drop bullets the current `{{ src_dir }}` no longer satisfies. The file
-   states only what is true now.
+Use only the tools in `allowed-tools`.
+Run one command per Bash call. Write files with Write, not shell redirects.
 
-Write only that one file (in batch mode, only the feature files the tasks
-touch: there may be several). Do not commit, do not move the task, do not write
-`next`, do not delete `compact_pending`: telos does.
+1. If `<task>` is given and `<task dir>` does not exist, tell the user.
+   Then stop.
+2. In `<batch mode>`, run `ls -d {{ board_dir }}/archive/*/compact_pending` with the Bash tool.
+   Keep the tasks that belong to `<project>` as `<pending tasks>`.
+   If `<pending tasks>` is empty, tell the user.
+   Then stop.
+3. Read `description.md` and `implementation.md` in the `<task dir>` of each of `<tasks>`.
+4. Read `<current src>` to check what the code really does.
+5. Pick `<feature>` for each capability that `<tasks>` changed.
+   Reuse the slug of an existing `<feature file>` when it covers the same capability.
+6. If `<feature file>` does not exist, write it in the Output format with the Write tool.
+7. If `<feature file>` exists, update it with the Edit tool.
+   Add new requirements.
+   Rewrite requirements that changed.
+   Drop requirements that `<current src>` no longer meets.
+   Add the slugs of `<tasks>` to `## Sources`.
+8. Print the path of every `<feature file>` you created or updated.
+9. Stop.
+   Write only the `<feature file>` files that `<tasks>` touch.
+   Do not commit.
+   Do not move the task.
+   Do not write `next`.
+   Do not delete `compact_pending`.
+   telos does these steps.

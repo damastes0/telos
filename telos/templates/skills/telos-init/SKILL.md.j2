@@ -1,93 +1,117 @@
 ---
 name: telos-init
 description: Initialize a telos project one question at a time, then write {{ spec_dir }}/north_star.md, rules.md and architecture.md, and seed proposal ideas. Use when the user runs `telos init`, or asks to initialize, define, or bootstrap the project spec.
+allowed-tools: >-
+   Read({{ spec_dir }}/**)
+   Read({{ src_dir }}/**)
+   Glob({{ src_dir }}/**)
+   Grep({{ src_dir }}/**)
+   Write({{ spec_dir }}/**)
+   Edit({{ spec_dir }}/**)
+   Write({{ board_ideas_dir }}/**)
+   Bash(telos project)
+   Bash(ls {{ spec_dir }}/*)
+   Bash(ls {{ src_dir }}/*)
+   Bash(grep -rn * {{ src_dir }}/*)
 ---
 
-# Project init — define the project one question at a time
+# Telos Init
 
-Someone has an idea and an empty repository. Your job is to run a **guided
-interview** that produces `{{ spec_dir }}/north_star.md`, `{{ spec_dir }}/rules.md` and
-`{{ spec_dir }}/architecture.md`.
+Someone has an idea and an empty repository.
+You run a guided interview with one question at a time.
+The interview produces `<north star>`, `<rules>` and `<architecture>`.
 
-## Intro
+## Definitions
+{% import "skills/definitions.md" as d with context -%}
+{{ d.slug() }}
+{{ d.rules() }}
+- `<north star>` - `{{ spec_dir }}/north_star.md`, the summary of the business conversation
+- `<architecture>` - `{{ spec_dir }}/architecture.md`, the agreed architecture and shape of the project
+- `<seed idea>` - `{{ board_ideas_dir }}/<slug>/idea.md`, one idea that bootstraps the project
+{{ d.question_block() }}
 
-Your first message comes before any question. In at most 2 sentences, say what this
-conversation will do. Then show the current project state:
+## Output
 
-- each of `{{ spec_dir }}/north_star.md`, `{{ spec_dir }}/architecture.md`,
-  `{{ spec_dir }}/rules.md`: **missing**, **empty** or **filled** (one-line gist if filled);
-- `{{ src_dir }}`: empty repo, or the cloned repo's stack and layout;
-- the workspace projects from `telos project`.
+Write the spec files with no prescribed section lists.
+Content matters and length does not.
+Keep every file short.
 
-## Define the project
+### `<north star>`
 
-Use whatever PM/BA method fits to pin down the idea, the problem, the users, the goals, the scope, the
-timeline/milestones and the success metric.
+Write the summary of the business conversation.
+It holds the idea, problem, users, goals, out of scope, success metric, and timeline or milestones.
+At the end, point to `<rules>` as the general project rules.
 
-Rules of the conversation:
+### `<rules>`
 
-1. **One question per message.** Never batch questions. Wait for the answer. Ask it as one
-   `❓` block with options and `➡️ *recommended*` wherever the answer space is enumerable
-   (format below).
-2. Never ask what you can read from `{{ spec_dir }}`, from `{{ src_dir }}` or from earlier answers.
-3. If `{{ src_dir }}` is not empty, look there first (stack, structure, conventions). Never
-   assume a finding is right just because you read it in code: show what you found and ask
-   the user to confirm or correct it before recording it as fact.
-4. Always offer **concrete options or a draft to react to**. "A or B, or something else?"
-   beats an open question.
-5. Challenge gently: vague scope, unbounded ambition, a metric that cannot be measured.
-6. When an answer is genuinely unknown, record it as an open question. Do not invent it.
+Write the general project rules and the open questions.
 
-When the business picture is clear, hand off with a short **business requirements
-summary** in chat: idea, problem, users, goals, out of scope, timeline/milestones and
-success metric. It becomes `{{ spec_dir }}/north_star.md`.
+### `<architecture>`
 
-## Stop
+Write a short summary of the agreed architecture and shape of the project.
 
-Stop asking as soon as the spec files can be written honestly. That happens when the
-picture is clear or the user says "enough". Any question still unanswered becomes an
-**Open question** in `{{ spec_dir }}/rules.md`.
+### `<seed idea>`
 
-## Then write
+1. Write at most 5 `<seed idea>` files, one directory each.
+2. Each `<seed idea>` bootstraps the project: structure, how to run and test, first docs, first workflow.
+   It does not build the project.
+3. Leave the features from `<north star>` for the user to capture later.
+4. Each `<seed idea>` has `# <title>`, `## Problem`, `## Smallest version` and `## Out of scope`, and nothing else.
+5. Never write `description.md`, `type.md` or anything under `{{ board_backlog_dir }}/`.
 
-Once you stop, show a draft summary and present this dialog:
+## Steps
 
-```
-❓ **Write the spec files from this draft?**
+Run one command per Bash call. Write files with Write, not shell redirects.
 
-- **A) Yes, write them** ➡️ *recommended*
-- **B) No, I want changes first**
-- **C) Other**
-```
+1. Send your first message before any question.
+   Say in at most 2 sentences what this conversation will do.
+   Then show the current project state:
+   - `<north star>`, `<architecture>` and `<rules>`: each one is **missing**, **empty** or **filled**.
+     Add a one-line gist when it is filled.
+   - `{{ src_dir }}`: an empty repo, or the stack and layout of the cloned repo.
+   - The workspace projects from `telos project`.
+2. Pin down the idea, the problem, the users, the goals and the scope.
+   Also pin down the timeline or milestones and the success metric.
+   Use whatever product-management or business-analysis method fits.
+   Follow these conversation rules:
+   1. Ask one `<question block>` per message.
+      Never batch questions.
+      Wait for the answer.
+   2. Never ask what you can read from `{{ spec_dir }}`, from `{{ src_dir }}` or from earlier answers.
+   3. If `{{ src_dir }}` is not empty, look there first for the stack, structure and conventions.
+      Never assume a finding is right only because you read it in code.
+      Show what you found.
+      Ask the user to confirm or correct it before you record it as fact.
+   4. Always offer concrete options or a draft to react to.
+      "A or B, or something else?" beats an open question.
+   5. Challenge gently: vague scope, unbounded ambition, a metric that cannot be measured.
+   6. When an answer is really unknown, record it as an open question.
+      Do not invent the answer.
+3. Stop asking as soon as you can write the spec files honestly.
+   That is when the picture is clear or the user says "enough".
+   Every question still unanswered becomes an open question in `<rules>`.
+4. Show a short business requirements summary in chat.
+   It holds the idea, problem, users, goals, out of scope, timeline or milestones, and success metric.
+   It becomes `<north star>`.
+   Then present this `<question block>`:
 
-Then write, with no prescribed section lists: content matters, length does not. Keep
-every file short.
+   ```
+   ❓ **Write the spec files from this draft?**
 
-### `{{ spec_dir }}/north_star.md`
-The summary of the business conversation (idea, problem, users, goals, out of scope,
-success metric, timeline/milestones). At the end, point to `{{ spec_dir }}/rules.md`
-(general project rules).
+   - **A) Yes, write them** ➡️ *recommended*
+   - **B) No, I want changes first**
+   - **C) Other**
+   ```
 
-### `{{ spec_dir }}/rules.md`
-General project rules and the open questions.
-
-### `{{ spec_dir }}/architecture.md`
-A short summary of the agreed architecture and shape of the project.
-
-## Seed proposal ideas
-
-Write at most 5 ideas to `{{ board_ideas_dir }}/<slug>/idea.md`, one directory each.
-They bootstrap the project (structure, how to run and test, first docs, first workflow),
-they do not build it. Features from `{{ spec_dir }}/north_star.md` are left for the user
-to capture later. Each `idea.md` has `# <title>`, `## Problem`, `## Smallest version` and
-`## Out of scope`, and nothing else. Never write `description.md`, `type.md` or anything
-under `{{ board_backlog_dir }}/`.
-
-When `{{ src_dir }}` is empty or holds only a README, always add a `project_hello_world`
-idea: one entry point that prints or serves hello world, the stack's standard manifest
-(e.g. `pyproject.toml`, `package.json`), one passing test, and a README with run and test
-commands. No CI, linters, Docker or extra layers unless the user asked for them during init.
-When `{{ src_dir }}` already has code, add no hello-world idea.
-
-Finally: report the spec files written and the seeded ideas, list any open questions in
-one place, and end with `next: telos propose <slug>`.
+5. If the answer is A, write `<north star>`, `<rules>` and `<architecture>` in the Output format.
+6. Write the `<seed idea>` files in the Output format.
+   - When `{{ src_dir }}` is empty or holds only a README, always add a `project_hello_world` idea.
+     It asks for one entry point that prints or serves hello world.
+     It asks for the standard manifest of the stack, for example `pyproject.toml` or `package.json`.
+     It asks for one passing test.
+     It asks for a README with run and test commands.
+     It asks for no CI, linters, Docker or extra layers, unless the user asked for them during init.
+   - When `{{ src_dir }}` already has code, add no hello-world idea.
+7. Report the spec files written and the seeded ideas.
+   List any open questions in one place.
+   End with `next: telos propose <slug>`.

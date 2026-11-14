@@ -13,7 +13,8 @@ from telos.telos import Telos
 def test_propose_skill_plans_small_tasks():
     skill = Path(propose.__file__).parent.parent / "templates/skills/telos-propose/SKILL.md.j2"
     text = skill.read_text()
-    assert "## Plan it" in text
+    assert "`<small task>`" in text
+    assert "plan it as one unit" in text
     assert "implementation.md" in text
 
 

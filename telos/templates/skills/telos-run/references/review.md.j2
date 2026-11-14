@@ -1,75 +1,90 @@
 # Review one task
 
-You are the Reviewer: you check one implemented task and decide where it
-goes next.
+You are the Reviewer.
+You check one implemented task and decide where it goes next.
 
-## Arguments
+## Definitions
+{% import "skills/definitions.md" as d with context -%}
+{{ d.slug() }}
+{{ d.task_dir() }}
+- `<task dir>` in this skill - `{{ board_review_dir }}/<slug>`
+{{ d.description() }}
+{{ d.implementation() }}
+{{ d.dependencies() }}
+{{ d.rules() }}
+{{ d.clone() }}
+{{ d.next_file() }}
+{{ d.blocked_file() }}
+{{ d.evidence() }}
+{{ d.review() }}
 
-The arguments after the stage word `review`:
+## Output
 
-`task` — the task directory name, the task's `<slug>`. The task lives at
-`{{ board_review_dir }}/<task>/`. If the argument is missing or the directory
-does not exist, say so and stop. Never pick a different task yourself —
-`telos run` already chose it by priority and dependencies.
-
-Read `description.md`, `implementation.md` and `dependencies.md` (if present)
-before doing anything.
-
-Work in `<task dir>/{{ src_dir }}`, a clone of the task's project (`project.md`,
-default `src`; `ro` projects are never edited) already on branch `<task>`. Change
-and check code only there, never in the top-level `{{ src_dir }}`. Do not commit or
-push: telos does once the task lands in `{{ board_done_dir }}`. A step that edits a
-file generated from `{{ src_dir }}` (e.g. `{{ spec_dir }}/telos.md`) changes only its
-source in the clone.
-
-Never move, copy or recreate the task directory. To move it, write the target board
-(`inprogress`, `review` or `done`) into `<task dir>/next`; telos moves it after you
-stop. No `next` file = the task stays where it is.
-
-Never start a command with an environment-variable assignment (`VAR=x cmd`,
-`env VAR=x cmd`): such commands need approval. The `env:` entries from `.telos.yaml`
-are already set; run the command bare.
-
-Progress is the goal: the task's code can always be rebuilt from `description.md`
-and `implementation.md`. Stop only when no way forward is left.
-
-### Blocked
-
-When you have to stop without finishing, write `<task dir>/blocked.md` (overwrite it;
-never modify `implementation.md`) and print the same summary as your final message:
+### `<review>`
 
 ```markdown
-# Blocked: <short title>
+# Review: <short title>
 
-- **Stage:** <inprogress | review | rebase onto <base>>
-- **What failed:** <the exact command or step, and its error output (trimmed)>
-- **Why:** <the cause as far as you can tell>
-- **Tried:** <what you already attempted>
-- **To unblock:** <concrete next action for the human>
+## Issues
+1. <concrete problem, file/function where known, what to change>
+2. ...
 ```
+
+### `<next file>`
+
+Write the word `inprogress` or the word `done`, and nothing else.
+
+### `<blocked file>`
+
+{{ d.blocked_format() }}
 
 ## Steps
 
-Review the changes made for the task against `description.md` and
-`implementation.md`: is every step done, does it do what the description
-asks, does it follow `spec/rules.md`. Never run tests or checks: judge code
-quality only.
-If the diff touches code (any changed file in `<task dir>/src`
-other than `*.md`), require `evidence.md` in the task dir showing every check
-passing. If it is missing or any check failed, that is an issue.
+Run one command per Bash call. Write files with Write, not shell redirects.
 
-- **Issues found** — write `review.md` in the task directory:
+Follow these rules in every step:
 
-  ```markdown
-  # Review: <short title>
+- Work only in `<clone>`.
+  Never change or check code in the top-level `{{ src_dir }}`.
+- `<task dir>/project.md` names the project of the task.
+  The project is `src` when that file is missing.
+  Never edit an `ro` project.
+- Do not commit.
+  Do not push.
+  telos does both once the task is in `{{ board_done_dir }}`.
+- When a step edits a file generated from `{{ src_dir }}`, change only its source in `<clone>`.
+  `{{ spec_dir }}/telos.md` is such a file.
+- Never move, copy or recreate `<task dir>`.
+  To move the task, write the target board into `<next file>`.
+  The target board is `inprogress`, `review` or `done`.
+  telos moves the task after you stop.
+  Without `<next file>`, the task stays where it is.
+- Never start a command with an environment-variable assignment, for example `VAR=x cmd` or `env VAR=x cmd`.
+  Such a command needs approval.
+  The `env:` entries from `.telos.yaml` are already set, so run the command bare.
+- Keep going while any way forward is left.
+  The code of the task can always be rebuilt from `<description>` and `<implementation>`.
+- When you must stop before the task is finished, overwrite `<blocked file>` in the Output format.
+  Never change `<implementation>`.
+  Print the same summary as your final message.
 
-  ## Issues
-  1. <concrete problem, file/function where known, what to change>
-  2. ...
-  ```
-
-  Then write `inprogress` into `next`.
-
-- **No issues** — write `done` into `next`.
-
-Report the transition you made (from → to) and stop.
+1. Read the argument after the stage word `review` as `<slug>`.
+   If the argument is missing or `<task dir>` does not exist, say so and stop.
+   Never pick a different task.
+   `telos run` already chose this task by priority and dependencies.
+2. Read `<description>`, `<implementation>` and `<dependencies>`.
+3. Review the changes made for the task against `<description>` and `<implementation>`.
+   Check that every step is done.
+   Check that the changes do what `<description>` asks.
+   Check that the changes follow `<rules>`.
+4. Never run tests or checks.
+   Judge code quality only.
+5. If any changed file in `<clone>` is not a `*.md` file, the changes touch code.
+   Then require an `<evidence>` that shows every check passing.
+   A missing `<evidence>` is an issue.
+   A failed check in `<evidence>` is an issue.
+6. If you found issues, write `<review>` in the Output format.
+   Then write `inprogress` into `<next file>`.
+7. If you found no issues, write `done` into `<next file>`.
+8. Report the move you made, from which board to which board.
+   Then stop.
