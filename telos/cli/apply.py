@@ -23,7 +23,7 @@ def land_clone_work(telos: Telos, task) -> bool:
     the clone. False, clone kept, when the project's state blocks the patch."""
     base = telos.base_branch(task.project)
     task.src.commit(task.name)
-    diff = task.src.git("diff", f"origin/{base}...HEAD").stdout
+    diff = task.src.git("diff", "--binary", f"origin/{base}...HEAD").stdout
     if diff:
         repo = telos.repo(task.project)
         # check first: a failed apply must leave the user's working tree untouched

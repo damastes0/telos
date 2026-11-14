@@ -63,6 +63,16 @@ class TestApply(InTempDir):
         assert Path("src/f.txt").read_text() == "hi\n"
         assert not Path("board/manual/A/src").exists()
 
+    def test_inprogress_clone_binary_file_lands_in_src(self):
+        make_src()
+        make_task("inprogress", "A")
+        task = Telos().board.inprogress.task("A")
+        task.src.clone("src", "develop", "A")
+        Path(task.src.path, "f.bin").write_bytes(bytes(range(256)))
+        code, _ = self.apply("A")
+        assert code == 0
+        assert Path("src/f.bin").read_bytes() == bytes(range(256))
+
     def test_accept_archives_manual_task(self):
         make_src()
         make_task("manual", "A")

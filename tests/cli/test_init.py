@@ -26,7 +26,7 @@ class TestCli(InTempDir):
 
     def test_help_starts_with_first_section(self):
         description = telos.build_parser().description
-        assert description.startswith("setup")
+        assert description.startswith("project setup")
         assert "more:" not in description
 
     def test_old_command_names_are_gone(self):
