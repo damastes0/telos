@@ -80,7 +80,7 @@ class TestPlan(InTempDir):
             plan, "multi_select_menu", return_value=["b_two", "a_one"]
         ), mock.patch.object(Telos, "run_skill", fake_run_skill):
             plan.cmd_plan(SimpleNamespace(slug=[]))
-        assert calls == [("telos-plan", "b_two"), ("telos-plan", "a_one")]
+        assert calls == [("telos-plan", "b_two", "a_one")]
 
     def test_raw_idea_is_refused(self):
         idea = Path("board/ideas/caching")

@@ -243,6 +243,9 @@ A skill that reuses one of these terms promotes it to Shared definitions first.
 - `<raw idea>` - a slug that is only in `{{ board_ideas_dir }}`, or a task without `<description>`
 - `<leftover files>` - the files in `<task dir>` other than `idea.md`, `description.md`, `type.md` and `plan.md`.
   They show that the task was revisited and not proposed again.
+- `<batch mode>` - the mode when the argument is two or more slugs
+- `<batch>` - the tasks of `<batch mode>`, the named slugs
+- `<touched files>` - the `src/...` paths that the steps of one subtask `implementation.md` touch
 
 ### telos-propose
 
