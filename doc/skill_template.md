@@ -258,8 +258,9 @@ A skill that reuses one of these terms promotes it to Shared definitions first.
 
 ### telos-ready
 
-- `<all mode>` - the mode when the argument is `all`.
+- `<batch mode>` - the mode when the argument is two or more slugs, or `all`.
   `all` is a reserved slug and never a task name.
+- `<batch>` - the tasks of `<batch mode>`: the named slugs, or every task in `{{ board_backlog_dir }}` for `all`
 - `<touched files>` - the `src/...` paths that the steps of one `implementation.md` touch
 - `<later boards>` - `{{ board_ready_dir }}`, `{{ board_inprogress_dir }}`, `{{ board_review_dir }}` and `{{ board_done_dir }}`
 

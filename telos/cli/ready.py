@@ -1,6 +1,6 @@
 from ..error import fail
 from ..telos import Telos
-from .menu import menu_label, menu_order, select_menu
+from .menu import menu_label, menu_order, multi_select_menu
 from .common import check_target, get_task, hint_command, settle_steps
 
 
@@ -13,16 +13,21 @@ def cmd_ready(args):
             "; ".join(steps),
         )
 
-    def run_add(slug):
+    def run_add(slugs):
         backlog = telos.board.backlog
-        named = backlog.tasks() if slug == "all" else [get_task(backlog, slug)]
+        if slugs == ["all"]:
+            named = backlog.tasks()
+            if not named:
+                return 0
+        else:
+            named = [get_task(backlog, slug) for slug in slugs]
         for task in named:
             if problem := check_target(telos, task, "ready"):
                 fail(*problem)
-        return telos.run_skill("telos-ready", slug)
+        return telos.run_skill("telos-ready", *slugs)
 
     text = " ".join(args.slug or [])
-    if text and not telos.board.backlog.task(text):
+    if text and text != "all" and not telos.board.backlog.task(text):
         stem = text.lower().removesuffix("s")
         near = [
             task.name
@@ -33,19 +38,16 @@ def cmd_ready(args):
             fail(f"no backlog task {text}", f"run telos ready {near[0]}")
         fail(f'no task "{text}" in board/backlog', f'telos propose "{text}"')
     if text:
-        return run_add(text)
+        return run_add([text])
 
     tasks = menu_order(telos.board.backlog.tasks())
     if not tasks:
         return 0
-    options = [task.name for task in tasks]
     labels = [menu_label(task) for task in tasks]
-    if len(tasks) > 1:
-        options, labels = ["All", *options], ["All", *labels]
-    pick = select_menu(options, "Choose a task", labels=labels, allow_none=True)
-    if pick is None:
+    slugs = multi_select_menu([task.name for task in tasks], "Choose tasks", labels)
+    if not slugs:
         return 0
-    return run_add("all" if pick == "All" else pick)
+    return run_add(slugs)
 
 
 def add_parser(sub):
@@ -55,6 +57,6 @@ def add_parser(sub):
     parser.add_argument(
         "slug",
         nargs="*",
-        help="a backlog task slug; omit to pick from a list",
+        help="a backlog task slug, or all; omit to pick one or more from a list",
     )
     parser.set_defaults(func=cmd_ready)

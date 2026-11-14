@@ -24,38 +24,56 @@ class TestAdd(InTempDir):
             contextlib.redirect_stdout(io.StringIO()):
             return ready.cmd_ready(SimpleNamespace(slug=words))
 
-    def recorder(self, calls, results=None):
-        """Fake run_skill: record (skill name, slug) and return the
-        configured exit code."""
+    def recorder(self, calls, result=0):
+        """Fake run_skill: record (skill name, *slugs) and return `result`."""
 
-        def fake_run_skill(self, name, slug, **kwargs):
-            calls.append((name, slug))
-            return (results or {}).get(slug, 0)
+        def fake_run_skill(self, name, *slugs, **kwargs):
+            calls.append((name, *slugs))
+            return result
 
         return fake_run_skill
 
-    def test_all_runs_one_session(self):
-        calls = []
-        assert self.ready(self.recorder(calls, {"all": 3}), answer="") == 3
-        assert calls == [("telos-ready", "all")]
+    def ticked(self, calls, slugs):
+        """Run cmd_ready with no slug and the menu returning `slugs`."""
+        with mock.patch.object(ready, "multi_select_menu", return_value=slugs):
+            return self.ready(self.recorder(calls))
 
-    def test_pick_one(self):
+    def test_one_tick_runs_single_task(self):
         calls = []
-        assert self.ready(self.recorder(calls), answer="3") == 0
+        assert self.ticked(calls, ["b"]) == 0
         assert calls == [("telos-ready", "b")]
 
-    def test_single_task_shows_menu(self):
-        Path("board/backlog/b").rmdir()
+    def test_two_ticks_run_one_session(self):
         calls = []
-        assert self.ready(self.recorder(calls), answer="") == 0
-        assert calls == [("telos-ready", "a")]
-        calls.clear()
-        assert self.ready(self.recorder(calls), answer="2") == 0
+        assert self.ticked(calls, ["a", "b"]) == 0
+        assert calls == [("telos-ready", "a", "b")]
+
+    def test_none_ticked_runs_nothing(self):
+        calls = []
+        assert self.ticked(calls, []) == 0
         assert calls == []
 
-    def test_none_runs_nothing(self):
+    def test_menu_offers_backlog_tasks_only(self):
+        seen = []
+
+        def fake_menu(options, prompt, labels):
+            seen.extend(options)
+            return []
+
+        with mock.patch.object(ready, "multi_select_menu", fake_menu):
+            assert self.ready(self.recorder([])) == 0
+        assert seen == ["a", "b"]
+
+    def test_all_runs_one_session(self):
         calls = []
-        assert self.ready(self.recorder(calls), answer="4") == 0
+        assert self.ready(self.recorder(calls, 3), words=["all"]) == 3
+        assert calls == [("telos-ready", "all")]
+
+    def test_all_with_empty_backlog_runs_nothing(self):
+        for slug in ("a", "b"):
+            Path("board/backlog", slug).rmdir()
+        calls = []
+        assert self.ready(self.recorder(calls), words=["all"]) == 0
         assert calls == []
 
     def test_text_naming_no_task_fails(self):

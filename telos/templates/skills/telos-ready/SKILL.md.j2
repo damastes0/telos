@@ -4,6 +4,7 @@ description: Write implementation steps for a backlog task, and its dependencies
 allowed-tools: >-
    Read({{ board_dir }}/**)
    Read({{ spec_dir }}/**)
+   Read(.telos.yaml)
    Read({{ src_dir }}/**)
    Glob({{ src_dir }}/**)
    Grep({{ src_dir }}/**)
@@ -33,8 +34,9 @@ An agent follows these steps while it does the actual work.
 {{ d.implementation() }}
 {{ d.dependencies() }}
 {{ d.clone() }}
-- `<all mode>` - the mode when the argument is `all`.
+- `<batch mode>` - the mode when the argument is two or more slugs, or `all`.
   `all` is a reserved slug and never a task name.
+- `<batch>` - the tasks of `<batch mode>`: the named slugs, or every task in `{{ board_backlog_dir }}` for `all`
 - `<touched files>` - the `src/...` paths that the steps of one `implementation.md` touch
 - `<later boards>` - `{{ board_ready_dir }}`, `{{ board_inprogress_dir }}`, `{{ board_review_dir }}` and `{{ board_done_dir }}`
 {{ d.question_block() }}
@@ -78,7 +80,7 @@ Run one command per Bash call. Write files with Write, not shell redirects.
 
 1. Read the argument as `<slug>`, a task in `{{ board_backlog_dir }}`.
    If the argument is empty, ask which task to prepare.
-   In `<all mode>`, follow the "All mode" steps instead of the steps below.
+   In `<batch mode>`, follow the "Batch mode" steps instead of the steps below.
 2. Read `<description>`, `<dependencies>` and anything relevant in `{{ src_dir }}`.
    Never ask something that they already answer.
 3. Write `<implementation>` in the Output format.
@@ -124,31 +126,60 @@ Run one command per Bash call. Write files with Write, not shell redirects.
    Do not move anything.
 9. Report the paths you wrote and stop.
 
-### All mode
+### Batch mode
 
-In `<all mode>`, plan every task in `{{ board_backlog_dir }}` in this one session.
+In `<batch mode>`, plan every task of `<batch>` in this one session.
+You are the supervisor.
+Subagents write the plans, you check them, and you ask the user every question.
 Ask for a single approval at the end.
+"Single-task step <n>" means step <n> of the Steps list above.
+"Batch step <n>" means step <n> of the list below.
 
-1. List `{{ board_backlog_dir }}` and read every `dependencies.md`.
-   Drop each task that is a dependency of another backlog task.
-   The subagent of its dependant plans it, so no two subagents write the same file.
-2. For each remaining task, spawn one subagent that does steps 2 to 5 above.
-   - Its step 4 runs against the boards only, not against the batch.
-   - It writes `implementation.md` for the task and its dependencies.
+1. List `{{ board_backlog_dir }}` and read every `dependencies.md` there.
+   For each task of `<batch>`, collect the backlog tasks it depends on, directly or transitively.
+   Drop each task of `<batch>` that another task of `<batch>` depends on in this way.
+   The subagent of its dependant plans it.
+   Give every collected dependency to exactly one remaining task, the earliest by the batch order of batch step 4.
+   So no two subagents write the same file.
+2. For each remaining task, spawn one subagent that does single-task steps 2 to 5.
+   - Its single-task step 4 runs against the boards only, not against the batch.
+   - It writes `implementation.md` for the task and for the dependencies given to it.
+     It plans no other dependency, and only lists it.
+   - It never asks the user.
+     Where it is unsure, it writes its best guess and returns the open question.
+     Each open question names its task and its options, with the recommended one.
    - It never moves anything.
    - It overwrites an `implementation.md` from an earlier run and never reuses it.
-   - If it cannot write a confident plan, it reports the task as `failed`.
+   - If it cannot write a plan at all, it reports the task as `failed`.
      It then writes no `implementation.md`.
    - Spawn all subagents in parallel, as multiple Agent calls in a single message.
      Never spawn one after another.
-3. After all subagents finish, repeat step 4 in this session on every passing plan.
+3. After all subagents finish, check every passing plan in this session.
+   Read its `implementation.md`, `description.md`, `project.md` and `dependencies.md`.
+   - Files: the task has `description.md` and `implementation.md`.
+     `project.md` names a project that `.telos.yaml` lists as `rw`, or is missing for `src`.
+   - Slugs: every task directory name is a valid `<slug>`.
+     No slug exists twice across the boards and the archive.
+   - Dependencies: every slug in `dependencies.md` names an existing task.
+     No dependency points to a task in `{{ board_propose_dir }}` or `{{ board_ideas_dir }}`.
+     No dependency cycle exists.
+   - Overlap: no two tasks of the batch describe the same change by their `description.md`.
+   - Grounding: every `src/...` path in `implementation.md` exists, or a step creates it.
+   Fix each mechanical failure in place, for example a bad dependency line or a wrong path.
+   Never rewrite a plan beyond the fix.
+   Ask the user about every scope overlap with one `<question block>`.
+4. Repeat single-task step 4 on every passing plan.
    Run it against the boards and against the other passing plans.
    Subagents cannot see the plans of each other.
    Inside the batch, the earlier task is the dependency of the later one.
    The task with the lower `priority.md` value is earlier, and `0` is the highest priority.
    For equal priority, slug order decides.
    Skip any pair that would create a cycle.
-4. Show every passing plan, with the dependencies added and their shared files.
+5. List every fix you made in batch step 3.
+   Then ask the open questions of the subagents, one `<question block>` at a time.
+   Apply each answer to the plan it belongs to.
+   Repeat batch steps 3 and 4 on every plan that an answer changed.
+6. Show every passing plan, with the dependencies added and their shared files.
    Then present this `<question block>`:
 
    ```
@@ -160,9 +191,9 @@ Ask for a single approval at the end.
    ```
 
    The user may reject any plan by name or drop an added dependency before answering.
-5. Move the approved tasks with `mv` as step 7 describes.
-   Move dependencies before their dependants, including the dependencies added in step 3.
+7. Move the approved tasks with `mv` as single-task step 7 describes.
+   Move dependencies before their dependants, including the dependencies added in batch step 4.
    Rejected and failed tasks stay in `{{ board_backlog_dir }}`.
    Every task that depends on one of them, directly or transitively, also stays.
    A ready task may not depend on a backlog task.
-6. Report which tasks moved and which stayed, and stop.
+8. Report which tasks moved and which stayed, and stop.

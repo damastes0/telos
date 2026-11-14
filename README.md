@@ -4,7 +4,7 @@ A board-driven workflow for projects run with an AI coding agent (Claude Code).
 Tasks move through `board/` stages: ideas → propose → backlog → ready →
 inprogress → review → done.
 
-Menus on a terminal use keys: ↑/↓ move, space ticks (`telos plan`), enter confirms, esc or q cancels; without a terminal they take a typed number.
+Menus on a terminal use keys: ↑/↓ move, space ticks (`telos plan`, `telos ready`), enter confirms, esc or q cancels; without a terminal they take a typed number.
 
 The happy path: `init → idea → propose → plan → ready → run → merge / accept`.
 Every other command is listed under [Use](#use).
@@ -34,7 +34,7 @@ telos propose                     # menu: work on an idea (board/ideas) or updat
 telos propose <slug>              # propose an idea (moved to board/propose once it has a description.md) or revisit a proposal
 telos propose <text...>           # text: propose a new idea from that description (one word is accepted too); a small task is planned straight into board/backlog with its implementation.md, a task that would split waits for `telos plan`
 telos plan [<slug>]               # plan a proposed task into board/backlog; text that names no task in board/propose fails; no arg: pick one or more from a menu (space ticks, one planning session per ticked task)
-telos ready [<slug>]              # write implementation steps into board/ready; text that names no task in board/backlog fails; no arg: pick from a menu, "All" (offered only with two or more backlog tasks) promotes every backlog task one by one
+telos ready [<slug> | all]        # write implementation steps into board/ready; text that names no task in board/backlog fails; no arg: pick one or more from a menu (space ticks); two or more ticked tasks, or all, are planned in one session with one subagent per task and one approval for the batch
 telos drop [<slug>]               # move a task (also a parked one) and every task depending on it to board/dropped ("won't do"), after a y/N prompt
 telos park [<slug>]               # move a task and every task depending on it to board/parked ("maybe later"), deleting their src clones and branches (y/N first); gone from tree, plan, run and the stage menus
 telos revisit [<slug>]            # move a task (also a parked one: to board/propose, or board/ideas when it has no description.md) and the tasks depending on it back to board/propose, deleting their src clones and branches (y/N first); subtasks of one proposal merge back into it
