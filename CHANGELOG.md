@@ -24,6 +24,9 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - `telos ready` without a slug is a multi-select menu (space ticks) and the "All" row is gone.
   Two or more ticked tasks, or `telos ready all`, run one session with one subagent per task in
   parallel; the session checks every plan, asks the open questions and asks one approval for the batch.
+- `telos plan` with two or more ticked tasks runs one session with one subagent per task in
+  parallel; the session checks every plan, asks the open questions and shows one adjust dialog for
+  the batch. A failed task stays in `board/propose/`.
 - `telos-rebase`, `telos-inprogress` and `telos-review` are no longer skills: their instructions are
   references of `telos-run`, which `telos run` and `telos apply` start as `/telos-run <stage> <task>`.
   Per-stage `skills.<stage>` agent and model config is unchanged. Run `telos update` to drop the old skills.

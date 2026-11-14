@@ -23,7 +23,7 @@ def cmd_plan(args):
 
     for slug in slugs:
         get_task(propose, slug)
-        telos.run_skill("telos-plan", slug)
+    telos.run_skill("telos-plan", *slugs)
     # the planner writes project.md per subtask: refuse unplannable targets
     bad = False
     for task in telos.board.backlog.tasks():

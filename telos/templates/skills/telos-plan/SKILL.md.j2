@@ -18,6 +18,7 @@ allowed-tools: >-
    Bash(grep -rn * {{ src_dir }}/*)
    Bash(mkdir -p {{ board_backlog_dir }}/*)
    Bash(rm -r {{ board_propose_dir }}/*)
+   Agent
 ---
 
 # Telos Plan
@@ -39,6 +40,9 @@ The plan splits the task into subtasks, orders them by dependency and gives each
 - `<raw idea>` - a slug that is only in `{{ board_ideas_dir }}`, or a task without `<description>`
 - `<leftover files>` - the files in `<task dir>` other than `idea.md`, `description.md`, `type.md` and `plan.md`.
   They show that the task was revisited and not proposed again.
+- `<batch mode>` - the mode when the argument is two or more slugs
+- `<batch>` - the tasks of `<batch mode>`, the named slugs
+- `<touched files>` - the `src/...` paths that the steps of one subtask `implementation.md` touch
 {{ d.question_block() }}
 {{ d.adjust_dialog() }}
 
@@ -117,6 +121,7 @@ Run one command per Bash call. Write files with Write, not shell redirects.
 
 1. Read the argument as `<slug>`, a task in `{{ board_propose_dir }}`.
    If the argument is empty, ask which task to plan.
+   In `<batch mode>`, follow the "Batch mode" steps instead of the steps below.
 2. If the task is a `<raw idea>`, refuse it.
    Print `next: telos propose <slug>  (or /telos-propose <slug> in chat)` and stop.
 3. Read `<description>` and anything relevant in `{{ src_dir }}`.
@@ -184,3 +189,72 @@ Run one command per Bash call. Write files with Write, not shell redirects.
 
 14. Tell the user the session is still open.
     `/exit` or Ctrl+D returns them to the terminal.
+
+### Batch mode
+
+In `<batch mode>`, plan every task of `<batch>` in this one session.
+You are the supervisor.
+Subagents write the plans, you check them, and you ask the user every question.
+Ask for a single adjustment at the end.
+"Single-task step <n>" means step <n> of the Steps list above.
+"Batch step <n>" means step <n> of the list below.
+
+1. Check that every task of `<batch>` exists in `{{ board_propose_dir }}`.
+   Refuse a `<raw idea>` as single-task step 2 does and leave it out of the batch.
+   For each task with `<leftover files>`, present the `<question block>` of single-task step 4 yourself, before you spawn anything.
+   If the answer is A or empty, leave the task out of the batch.
+   If the answer is B, tell its subagent to read the `<leftover files>` as input.
+2. Spawn one subagent per task of `<batch>`.
+   Each does single-task steps 2 to 3 and 5 to 10 for its own task.
+   - It never asks the user.
+     Where it is unsure, it writes its best guess and returns the open question.
+     That covers the priority of a `<unit>`.
+     Each open question names its task and its options, with the recommended one.
+   - It never moves or removes anything.
+     It never runs single-task step 11 or 12.
+   - It overwrites files from an earlier run and never reuses them.
+   - If it cannot write a plan at all, it reports the task as `failed`.
+     It then writes no files for that slug.
+   - Spawn all subagents in parallel, as multiple Agent calls in a single message.
+     Never spawn one after another.
+3. After all subagents finish, check every passing plan in this session.
+   Read its `<plan>` and every subtask file it wrote.
+   Run these checks in order:
+   1. Files: every file of the Output format is present and in format.
+      `project.md` of each subtask names an `rw` project.
+   2. Slugs: no two subagents made the same slug.
+      No new slug collides with `{{ board_dir }}/*`, `{{ board_dir }}/archive` or `{{ board_dir }}/dropped`.
+   3. Dependencies: every slug in `dependencies.md` names an existing task or a subtask of the batch.
+      No dependency cycle exists.
+   4. Overlap: no two plans cover the same work, by comparing their `description.md` files.
+   5. Grounding: every `src/...` path in the steps of an `implementation.md` exists, or a step creates it.
+   Fix each mechanical failure in place: a slug clash, a missing file or a bad dependency line.
+   Fix a slug clash like this.
+   Two subagents with one slug wrote into the same `<subtask dir>`, so the files of one plan are already overwritten.
+   The earlier plan in the order of batch step 4 keeps the slug.
+   Write the subtask files of the other plan again under a new unique slug from its `<plan>`.
+   Then update that `<plan>`, its `origin/` copies and every `dependencies.md` line that names the old slug.
+   Never rewrite a plan beyond the fix.
+   Ask the user about every scope overlap with one `<question block>`.
+4. Stack the subtasks of the batch on each other.
+   Subagents cannot see the plans of each other.
+   1. Compare the `<touched files>` of every pair of subtasks from different plans.
+   2. A shared file makes the later subtask depend on the earlier one.
+      Append the slug of the earlier one to the `dependencies.md` of the later one.
+   3. The subtask with the lower `priority.md` value is earlier, and `0` is the highest priority.
+      For equal priority, slug order decides.
+   4. Skip a dependency that is already listed.
+      Skip any pair that would create a cycle.
+   5. Only file-level overlap counts.
+5. List every fix you made in batch step 3.
+   Then ask the open questions of the subagents, one `<question block>` at a time.
+   Apply each answer to the plan it belongs to.
+   Repeat batch steps 3 and 4 on every plan that an answer changed.
+6. Show every passing plan, with the dependencies added and their shared files.
+   Then present the `<adjust dialog>` once for the whole batch.
+   - If the answer is B or C, apply the adjustment by editing the files in `{{ board_backlog_dir }}/` directly.
+   - If the answer is A or empty, go on.
+7. After the adjustments, run `rm -r {{ board_propose_dir }}/<slug>/` for each passing task yourself, never inside a subagent.
+   A failed task keeps its directory in `{{ board_propose_dir }}`.
+8. Report the paths you wrote and which tasks failed.
+   Then print the two `next:` lines of single-task step 13 for each passing task, and stop.
