@@ -5,6 +5,7 @@ from ..agents import AGENTS
 from ..board import (
     ARCHIVED_FILE,
     BOARD_ARCHIVE_DIR,
+    BOARD_PARKED_DIR,
     Board,
     ORIGIN_DIR,
     REJECT_FILE,
@@ -352,7 +353,9 @@ def archive_task(telos: "Telos", task: Task) -> bool:
         shutil.rmtree(task.path)
         print(f"removed {task.name}")
 
-    for board in all_boards(telos):
+    # parked is not a stage, so all_boards misses it; a parked task would keep
+    # the dependency and fail `telos tree` once revisited
+    for board in all_boards(telos) + [Board("parked", BOARD_PARKED_DIR)]:
         for other in board.tasks():
             other.remove_dependency(task.name)
     return True
