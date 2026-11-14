@@ -1,7 +1,7 @@
 from ..error import fail
 from ..telos import Telos
 from .menu import menu_label, menu_order, multi_select_menu
-from .common import check_target, get_task, hint_command, settle_steps
+from .common import check_target, get_task, settle_steps
 
 
 def cmd_ready(args):

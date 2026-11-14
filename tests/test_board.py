@@ -155,7 +155,7 @@ class TestTask(InTempDir):
         make_task("ready", "z", dependencies=[name, "y"])
         t.save()
         assert merge.cmd_merge(SimpleNamespace(task=name)) == 0
-        assert t.src.rev("MERGE_HEAD")
+        assert t.repo("src").rev("MERGE_HEAD")
         staged = git("src", "diff", "--cached", "--name-only")
         assert staged.split() == ["feature.txt"], staged
         # not archived while its branch is being merged
@@ -166,7 +166,7 @@ class TestTask(InTempDir):
         # an empty editor result cancels: the merge stays in progress
         with mock.patch.dict(os.environ, {"EDITOR": "true"}):
             assert reject.cmd_reject(SimpleNamespace(reason=None)) == 1
-        assert t.src.rev("MERGE_HEAD")
+        assert t.repo("src").rev("MERGE_HEAD")
         assert not Path("board/done", name, "reject.md").exists()
 
         editor = "sh -c 'echo rename feature.txt > \"$1\"' sh"
@@ -174,7 +174,7 @@ class TestTask(InTempDir):
             assert reject.cmd_reject(SimpleNamespace(reason=None)) == 0
         assert name in Path("board/ready", dependent, "reject.md").read_text()
         shutil.rmtree(f"board/ready/{dependent}")
-        assert not t.src.rev("MERGE_HEAD")
+        assert not t.repo("src").rev("MERGE_HEAD")
         assert "rename feature.txt" in Path("board/ready", name, "reject.md").read_text()
         assert Path("board/ready", name, "src", "feature.txt").exists()
 
@@ -182,7 +182,7 @@ class TestTask(InTempDir):
         shutil.move(f"board/ready/{name}", "board/done/")
         assert merge.cmd_merge(SimpleNamespace(task=name)) == 0
         assert accept.cmd_accept(SimpleNamespace(slug=None)) == 0
-        assert not t.src.has_branch(name)
+        assert not t.repo("src").has_branch(name)
         log = git("src", "log", "-1", "--format=%s")
         assert log.startswith("Merge branch"), log
         archived = Path(BOARD_ARCHIVE_DIR, name)
