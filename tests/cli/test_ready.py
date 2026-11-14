@@ -130,6 +130,23 @@ class TestAdd(InTempDir):
             )
         assert calls == []
 
+    def test_dirty_second_rw_project_refuses_ready(self):
+        Path(".telos.yaml").write_text(
+            "project:\n"
+            "  src:\n    branch: develop\n    mode: rw\n    repo: ''\n"
+            "  other:\n    branch: develop\n    mode: rw\n    repo: other\n"
+        )
+
+        def settle(telos, name="src", **kwargs):
+            return ["commit the changes in other/"] if name == "other" else []
+
+        with mock.patch.object(ready, "settle_steps", side_effect=settle):
+            self.assert_error(
+                lambda: ready.cmd_ready(SimpleNamespace(slug=[])),
+                "cannot move a new task to ready",
+                "other/",
+            )
+
     def test_add_refused_by_settle_steps(self):
         with mock.patch.object(ready, "settle_steps", return_value=["commit src"]):
             self.assert_error(

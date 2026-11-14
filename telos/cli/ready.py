@@ -7,7 +7,11 @@ from .common import check_target, get_task, hint_command, settle_steps
 def cmd_ready(args):
     telos = Telos()
 
-    if steps := settle_steps(telos, allow_ready=True):
+    steps = []
+    for name, project in telos.settings.projects.items():
+        if project.mode == "rw":
+            steps += settle_steps(telos, name, allow_ready=True)
+    if steps:
         fail(
             "cannot move a new task to ready: not everything is done, merged and clean",
             "; ".join(steps),
