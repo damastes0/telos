@@ -5,7 +5,7 @@ from unittest import mock
 from telos_loader import InTempDir, make_task
 from telos.board import Task
 from telos.cli import menu
-from telos.cli.menu import menu_label, menu_order, multi_select_menu, pick_rows, say, select_menu
+from telos.cli.menu import menu_label, menu_order, multi_select_menu, pick_rows, say, sectioned_menu, select_menu
 
 
 def _menu(answers, **kw):
@@ -55,6 +55,26 @@ class TestSelectMenu(InTempDir):
         assert pick == "c_d"
         assert "1. a b" in buf.getvalue() and "a_b" not in buf.getvalue()
         assert "3. None" in buf.getvalue()
+
+
+class TestClosedStdin(InTempDir):
+    def picks_on_eof(self, pick):
+        """Run `pick` without a terminal and with stdin closed."""
+        with (
+            mock.patch.object(menu, "is_tty", return_value=False),
+            mock.patch("builtins.input", side_effect=EOFError),
+            contextlib.redirect_stdout(io.StringIO()),
+        ):
+            return pick()
+
+    def test_select_menu_returns_none(self):
+        assert self.picks_on_eof(lambda: select_menu(["a", "b"], "pick", allow_none=True)) is None
+        assert self.picks_on_eof(lambda: select_menu(["a", "b"], "pick")) is None
+
+    def test_sectioned_menu_returns_none(self):
+        task = Task(str(make_task("backlog", "some_task")))
+        sections = [("head", [task], lambda t: "")]
+        assert self.picks_on_eof(lambda: sectioned_menu(sections, "none")) is None
 
 
 class TestSay(InTempDir):
