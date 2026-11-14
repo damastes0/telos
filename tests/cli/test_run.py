@@ -29,8 +29,8 @@ class TestRun(InTempDir):
         calls = []
 
         def fake_run_skill(self, board, task, **kwargs):
-            calls.append((board, task))
-            agent(board, task)
+            calls.append((board, task.name))
+            agent(board, task.name)
 
         with mock.patch.object(Telos, "run_stage", fake_run_skill):
             result = run.cmd_run(self.args)
@@ -384,8 +384,8 @@ class TestDoneConflict(InTempDir):
         calls = []
 
         def fake_run_skill(self, board, task, *extra, **kwargs):
-            calls.append((board, task))
-            agent(board, task)
+            calls.append((board, task.name))
+            agent(board, task.name)
 
         with mock.patch.object(Telos, "run_stage", fake_run_skill):
             run.cmd_run(self.args)
@@ -463,8 +463,13 @@ class TestRunEndToEnd(InTempDir):
         def telos_with_fake_agent():
             return real_telos(agents={"claude": agent, "copilot": agent})
 
-        with mock.patch.object(run, "Telos", telos_with_fake_agent):
+        # no real bwrap in the tests: the fake agent runs unwrapped
+        no_sandbox = mock.patch("telos.telos.sandbox_prefix", return_value=[])
+        with mock.patch.object(run, "Telos", telos_with_fake_agent), no_sandbox as prefix:
             run.cmd_run(args)
 
+        # each stage is sandboxed in the directory the task is in at that moment
+        sandboxed_dirs = [call.args[0] for call in prefix.call_args_list]
+        assert sandboxed_dirs == ["board/inprogress/example", "board/review/example"]
         assert agent.prompts[0] == "/telos-run inprogress example"
         assert Path("board/review/example").is_dir()

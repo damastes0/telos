@@ -17,6 +17,20 @@ class TestAgentSeam(InTempDir):
             "copilot", "-i", "/p", "--add-dir", "/root",
         ]
 
+    def test_real_agents_build_their_headless_argv(self):
+        claude = AGENTS["claude"].argv("/p", "m", ".", headless=True)
+        assert claude == [
+            "claude", "-p", "/p", "--dangerously-skip-permissions", "--model", "m",
+        ]
+        copilot = AGENTS["copilot"].argv("/p", None, "/root", headless=True)
+        assert copilot == [
+            "copilot", "-p", "/p", "--allow-all", "--no-ask-user", "--add-dir", "/root",
+        ]
+
+    def test_real_agents_name_their_state_paths(self):
+        assert AGENTS["claude"].state_paths == ["~/.claude", "~/.claude.json"]
+        assert AGENTS["copilot"].state_paths == ["~/.copilot"]
+
     def test_unknown_agent_exits(self):
         self.assert_error(
             lambda: Telos(agents={}).run_skill("telos-idea"),

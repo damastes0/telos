@@ -17,7 +17,7 @@ class FakeAgent(Agent):
         self.next_board = next_board
         self.prompts = []
 
-    def argv(self, prompt, model, root):
+    def argv(self, prompt, model, root, headless=False):
         self.prompts.append(prompt)
         task_dirs = glob.glob(f"board/*/{prompt.split()[-1]}")
         if not task_dirs:

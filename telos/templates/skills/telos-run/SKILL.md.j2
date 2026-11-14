@@ -45,7 +45,6 @@ Run one command per Bash call. Write files with Write, not shell redirects.
    `telos run <slug>` rejects a bad task, so report its output.
 3. Run `telos run <slug>` as a background command and wait for it to exit.
    Add `-f` only if the user asked to retry a blocked task.
-   Never use `-i`.
 4. Do not do the stage work yourself.
    Each stage is a separate non-interactive agent session.
 5. Never move a task.

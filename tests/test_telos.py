@@ -1,12 +1,14 @@
 import os
+import shutil
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 from unittest import mock
 
-from telos_loader import InTempDir
+from telos_loader import InTempDir, make_task_dir
 from telos.config import CONFIG_PATH
-from telos.telos import Telos
+from telos.telos import Telos, sandbox_prefix
 
 
 class TestRunSkillModel(InTempDir):
@@ -31,14 +33,6 @@ class TestRunSkillModel(InTempDir):
         )
         assert self.model_for("telos-review") == "sonnet"
         assert self.model_for("telos-ready") == "haiku"
-
-    def test_stage_is_configured_under_its_own_name(self):
-        Path(CONFIG_PATH).write_text("skills:\n  review:\n    model: sonnet\n")
-        with mock.patch.object(subprocess, "run") as run:
-            Telos().run_stage("review", "x")
-        cmd = run.call_args.args[0]
-        assert cmd[:2] == ["claude", "/telos-run review x"]
-        assert cmd[cmd.index("--model") + 1] == "sonnet"
 
     def test_skill_agent_beats_default_agent(self):
         Path(CONFIG_PATH).write_text(
@@ -138,11 +132,89 @@ class TestRunSkillInteractive(InTempDir):
         call = self.run_call()
         assert call.args[0] == ["claude", "/telos-review"]
         assert call.kwargs.get("cwd") is None
+        # the user types into an interactive session: stdin is inherited
+        assert call.kwargs.get("stdin") is None
 
     def test_no_tty_still_runs_interactively(self):
         with mock.patch.object(sys.stdin, "isatty", return_value=False):
             cmd = self.run_call().args[0]
         assert cmd == ["claude", "/telos-review"]
+
+
+class TestRunStageSandbox(InTempDir):
+    def stage_cmd(self, config=""):
+        """(bwrap prefix, agent argv) that run_stage launches for task x in review."""
+        if config:
+            Path(CONFIG_PATH).write_text(config)
+        make_task_dir(Path("board/review/x"))
+        task = Telos().board.review.task("x")
+        # the agents' state lives in a fake home: only claude has run there
+        os.mkdir(".claude")
+        fake_home = mock.patch.dict(os.environ, {"HOME": os.getcwd()})
+        bwrap_found = mock.patch.object(shutil, "which", return_value="/usr/bin/bwrap")
+        with mock.patch.object(subprocess, "run") as run, bwrap_found, fake_home:
+            Telos().run_stage("review", task)
+        assert run.call_args.kwargs["stdin"] == subprocess.DEVNULL
+        cmd = run.call_args.args[0]
+        split = cmd.index("--") + 1
+        return cmd[:split], cmd[split:]
+
+    def binds(self, prefix):
+        return [prefix[i + 1] for i, arg in enumerate(prefix) if arg == "--bind"]
+
+    def test_claude_stage_is_headless_inside_the_sandbox(self):
+        prefix, agent = self.stage_cmd("skills:\n  review:\n    model: sonnet\n")
+        assert prefix[0] == "bwrap"
+        # writable: temp, the task dir and the claude state that exists
+        assert self.binds(prefix) == [
+            os.path.realpath(tempfile.gettempdir()),
+            os.path.realpath("board/review/x"),
+            os.path.realpath(".claude"),
+        ]
+        assert agent == [
+            "claude", "-p", "/telos-run review x",
+            "--dangerously-skip-permissions", "--model", "sonnet",
+        ]
+
+    def test_copilot_stage_is_headless_inside_the_sandbox(self):
+        prefix, agent = self.stage_cmd("agent:\n  default: copilot\n")
+        assert prefix[0] == "bwrap"
+        # the claude state is not copilot's: it stays read-only
+        assert os.path.realpath(".claude") not in self.binds(prefix)
+        assert agent == [
+            "copilot", "-p", "/telos-run review x", "--allow-all", "--no-ask-user",
+            "--add-dir", os.getcwd(),
+        ]
+
+    def test_cli_override_names_the_agent_not_bwrap(self):
+        prefix, agent = self.stage_cmd("agent:\n  claude:\n    cli: my-claude\n")
+        assert prefix[0] == "bwrap"
+        assert agent[0] == "my-claude"
+
+    def test_prefix_makes_only_the_given_paths_writable(self):
+        os.mkdir("task")
+        os.mkdir("state")
+        with mock.patch.object(shutil, "which", return_value="/usr/bin/bwrap"):
+            prefix = sandbox_prefix("task", ["state", "never_created"])
+        assert prefix[:8] == [
+            "bwrap", "--ro-bind", "/", "/", "--dev", "/dev", "--proc", "/proc",
+        ]
+        assert self.binds(prefix) == [
+            os.path.realpath(tempfile.gettempdir()),
+            os.path.realpath("task"),
+            os.path.realpath("state"),
+        ]
+        assert prefix[-3:] == ["--new-session", "--die-with-parent", "--"]
+
+    def test_missing_bwrap_exits_with_a_fix(self):
+        make_task_dir(Path("board/review/x"))
+        task = Telos().board.review.task("x")
+        with mock.patch.object(shutil, "which", return_value=None):
+            self.assert_error(
+                lambda: Telos().run_stage("review", task),
+                "bwrap is not installed",
+                "install bubblewrap",
+            )
 
 
 class TestStageSkills:

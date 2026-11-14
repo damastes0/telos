@@ -2,8 +2,9 @@ import jinja2
 import os
 import shutil
 import subprocess
+import tempfile
 from .agents import AGENTS
-from .board import BOARD_DIR, Board, PRIORITIES, SRC_DIR, STAGES, TYPES
+from .board import BOARD_DIR, Board, PRIORITIES, SRC_DIR, STAGES, TYPES, Task
 from .config import (
     CONFIG_DEFAULT,
     CONFIG_PATH,
@@ -205,28 +206,52 @@ class Telos:
         Path(old, ".gitkeep").unlink(missing_ok=True)
         old.rmdir()
 
-    def run_skill(self, name: str, *args: str, config: str | None = None) -> None:
-        """Run skill `name` in its agent, interactively, from the project root. The
-        agent and model are configured under `config`, else the skill name without
-        the `telos-` prefix, falling back as in `Telos.agent` and `Telos.model`."""
+    def run_skill(
+        self,
+        name: str,
+        *args: str,
+        config: str | None = None,
+        task_dir: str | None = None,
+    ) -> None:
+        """Run skill `name` in its agent from the project root. The agent and
+        model are configured under `config`, else the skill name without the
+        `telos-` prefix, falling back as in `Telos.agent` and `Telos.model`.
+
+        The session is interactive. With `task_dir` it is unattended instead:
+        headless, and able to write only inside that directory."""
         prompt = " ".join([f"/{name}", *filter(None, args)])
         skill = config or name.removeprefix("telos-")
-        agent = self.agent(skill)
-        if agent not in self.agents:
+        agent_name = self.agent(skill)
+        if agent_name not in self.agents:
             fail(
-                f"unknown agent {agent} for {name}",
+                f"unknown agent {agent_name} for {name}",
                 f"set the agent to one of {', '.join(self.agents)} in {CONFIG_PATH}",
             )
-        cmd = self.agents[agent].argv(prompt, self.model(skill), os.getcwd())
-        cli = self.settings.agent_settings(agent).cli
+        agent = self.agents[agent_name]
+        headless = task_dir is not None
+        cmd = agent.argv(prompt, self.model(skill), os.getcwd(), headless)
+        cli = self.settings.agent_settings(agent_name).cli
         if cli:
             cmd[0] = cli
-        subprocess.run(cmd, check=True, env=self.skill_env())
+        stdin = None
+        if headless:
+            cmd = sandbox_prefix(task_dir, agent.state_paths) + cmd
+            # nobody types: an open stdin pipe must not keep the session waiting
+            stdin = subprocess.DEVNULL
+        subprocess.run(cmd, check=True, env=self.skill_env(), stdin=stdin)
 
-    def run_stage(self, stage: str, *args: str) -> None:
-        """Run a `telos run` stage (inprogress, review, rebase) as the `telos-run`
-        skill, configured under the stage name."""
-        self.run_skill("telos-run", stage, *args, config=stage)
+    def run_stage(self, stage: str, task: Task, *args: str) -> None:
+        """Run a `telos run` stage (inprogress, review, rebase) on `task` as the
+        `telos-run` skill, configured under the stage name. The session is
+        unattended and can write only inside the task's directory."""
+        self.run_skill(
+            "telos-run",
+            stage,
+            task.name,
+            *args,
+            config=stage,
+            task_dir=task.path,
+        )
 
     def skill_env(self) -> dict[str, str]:
         """os.environ plus the git author/committer read here, so the agent's
@@ -242,3 +267,31 @@ class Telos:
                 env.setdefault(f"GIT_AUTHOR_{role}", value)
                 env.setdefault(f"GIT_COMMITTER_{role}", value)
         return env
+
+
+def sandbox_prefix(task_dir: str, state_paths: list[str]) -> list[str]:
+    """The bwrap argv to put in front of an agent argv: the whole filesystem is
+    read-only, except the task dir, the temp dir and the agent's own
+    `state_paths`. Reads and the network stay open."""
+    if not shutil.which("bwrap"):
+        fail(
+            f"cannot run the stage for {task_dir}: bwrap is not installed",
+            "install bubblewrap (Debian/Ubuntu: sudo apt install bubblewrap); "
+            "macOS is not supported",
+            why="telos limits the writes of a stage to its task directory with bwrap",
+        )
+    writable = [tempfile.gettempdir(), task_dir]
+    for path in state_paths:
+        path = os.path.expanduser(path)
+        # an agent that never ran here has no state yet
+        if os.path.exists(path):
+            writable.append(path)
+
+    # the read-only root comes first: the writable binds are mounted over it
+    cmd = ["bwrap", "--ro-bind", "/", "/", "--dev", "/dev", "--proc", "/proc"]
+    for path in writable:
+        # realpath: bwrap must get the directory itself, not a symlink to it
+        path = os.path.realpath(path)
+        cmd += ["--bind", path, path]
+    # --new-session: the agent cannot push keystrokes into the user's terminal
+    return cmd + ["--new-session", "--die-with-parent", "--"]

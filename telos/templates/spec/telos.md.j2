@@ -170,7 +170,10 @@ skills:
 ```
 
 A skill's agent is `skills.<name>.agent`, else `agent.default`, else claude. Its model
-is `skills.<name>.model`, else `agent.<agent>.model`, else none: the agent runs with its own default model. Every skill runs as an
+is `skills.<name>.model`, else `agent.<agent>.model`, else none: the agent runs with its own default model. The stages of `telos run`
+(inprogress, review, rebase) run unattended: the agent session is headless, asks nothing and ends by itself, and it can
+write only inside the task directory (its `{{ src_dir }}` clone included), the temp directory and the agent's own state (`~/.claude` and `~/.claude.json`, `~/.copilot`). Reads and the network stay open. This
+needs `bwrap` (bubblewrap) on PATH; without it `telos run` stops with an error. Every other skill runs as an
 interactive session in the project root: the agent opens and the user ends it. `telos init` detects the
 agent CLIs on PATH and asks which to add and which is the default.
 `telos rules` (`/telos-rules`) discusses and maintains the project rules in `{{ spec_dir }}/rules.md`: it audits them against `{{ src_dir }}` and keeps each rule concrete, checkable and with a one-line *Why*. `telos propose` challenges an idea that contradicts a rule.

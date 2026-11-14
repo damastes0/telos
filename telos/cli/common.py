@@ -526,7 +526,7 @@ def rebase_task(telos: "Telos", task: Task, base: str) -> None:
     src = task.src
     while src.rebasing():
         say("start", f"rebasing {task.name} onto {base}")
-        telos.run_stage("rebase", task.name, base)
+        telos.run_stage("rebase", task, base)
         if not src.rebasing():
             return
         if src.conflicted():

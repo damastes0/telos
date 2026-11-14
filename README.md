@@ -12,7 +12,8 @@ Every other command is listed under [Use](#use).
 ## Install
 
 Needs Python 3.11+, Linux or macOS (Windows through WSL; native Windows is refused) and an
-agent binary (`claude`) on your `PATH`:
+agent binary (`claude`) on your `PATH`. `telos run` also needs `bwrap` (bubblewrap) on your
+`PATH`, so it works on Linux only; see [Agent sessions](#agent-sessions).
 
 ```bash
 pip install telos-board
@@ -58,10 +59,34 @@ Every command except `init` needs a `.telos.yaml` in the current directory (an e
 
 `telos init` writes `spec/telos.md`, which explains the workflow in full.
 
-## Interactive sessions
+## Agent sessions
 
-Every skill runs as an interactive agent session in the project root: the
-agent opens and you end it before telos moves the task.
+`telos run` works unattended. Each stage (inprogress, review, rebase) is a
+headless agent session (`claude -p`, `copilot -p`) that asks nothing and ends
+by itself, then telos moves the task. The rebase that `telos apply` starts
+for a task with a clone runs the same way.
+
+A stage session can write only inside its task directory (`board/<stage>/<task>`,
+with the task's `src` clone in it), the temp directory and the state of the
+agent that runs the stage (`~/.claude` and `~/.claude.json` for claude,
+`~/.copilot` for copilot). Everything else is
+read-only; reads and the network stay open. telos enforces this by starting
+the agent inside `bwrap`, so `telos run` needs bubblewrap on PATH
+(Debian/Ubuntu: `sudo apt install bubblewrap`) and exits with an error
+without it. macOS has no `bwrap`, so `telos run` does not work there.
+
+Known limit: the agent's state directory holds its global settings, hooks
+and skills, and a stage session can write them. The sandbox does not protect
+those files.
+
+There is no setting that widens the writable paths. A tool that writes
+somewhere else (a package cache, a shared virtualenv) fails inside a stage:
+point it into the task directory or the temp directory with an `env:` entry
+(below), or the task stops with a `blocked.md`.
+
+Every other skill (`propose`, `plan`, `ready`, `apply`, `unblock`, ...) runs
+as an interactive agent session in the project root, without these limits:
+the agent opens and you end it.
 
 ## Environment variables
 

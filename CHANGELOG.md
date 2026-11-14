@@ -15,6 +15,12 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   the project has uncommitted changes.
 
 ### Changed
+- The stages of `telos run` (inprogress, review, rebase) run unattended: each is a headless agent
+  session started inside `bwrap`, for claude and copilot alike. It can write only inside the task
+  directory (clone included), the temp directory and the agent's own state; reads and the network
+  stay open, and no setting widens this. `telos run` needs bubblewrap on PATH and exits with an
+  error without it (macOS is not supported). `/telos-run` in chat works with these sessions. Every
+  other skill stays an interactive session.
 - `telos ready` without a slug is a multi-select menu (space ticks) and the "All" row is gone.
   Two or more ticked tasks, or `telos ready all`, run one session with one subagent per task in
   parallel; the session checks every plan, asks the open questions and asks one approval for the batch.
@@ -38,8 +44,8 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `telos propose` and `telos rules` no longer run an expert step (`telos init` is a plain project
   interview). An existing `spec/experts.md` and `spec/experts/` stay in place and are ignored.
 - `spec/steps/<step>.md` hooks are no longer supported; migrate their instructions into `spec/rules.md` or a project skill.
-- The agent sandbox, headless runs, `sandbox.allow` in `.telos.yaml` (ignored now) and `telos run -i`: every skill runs as an interactive session.
-- `/telos-run` no longer works with interactive sessions; it is kept unchanged until headless runs return.
+- The per-agent sandbox settings (Claude `--settings` and `--allowedTools`, Copilot `--sandbox`),
+  `sandbox.allow` in `.telos.yaml` (ignored now) and `telos run -i`.
 - `telos unready` and `telos next`, with no alias. Instead of `unready`, use `telos revisit <task>` (it sends the task to propose and deletes its clone and branch); instead of `next`, run `telos run`, which prints the task it picks.
 
 ## [0.5.0]
