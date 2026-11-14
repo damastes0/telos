@@ -1,7 +1,7 @@
 from ..board import BOARD_DROPPED_DIR, BOARD_PARKED_DIR, Board, Task, all_boards
 from ..telos import Telos
-from .menu import ask_yes, choose_task
-from .common import find_task, move_tasks, no_selection, no_such_task, plan_move
+from .menu import ask_yes
+from .common import move_tasks, pick_task, plan_move
 
 
 def droppable_boards(telos: "Telos") -> list[Board]:
@@ -28,18 +28,7 @@ def drop_task(telos: "Telos", task: Task, board: Board) -> int:
 
 def cmd_drop(args):
     telos = Telos()
-    boards = droppable_boards(telos)
-
-    slug = args.slug or ""
-    if not slug:
-        tasks = [task for board in boards for task in board.tasks()]
-        if (slug := choose_task(tasks=tasks, allow_none=True)) is None:
-            no_selection("telos drop <slug>")
-
-    found = find_task(boards, slug)
-    if found is None:
-        no_such_task(slug)
-    board, task = found
+    board, task = pick_task(droppable_boards(telos), args.slug or "", "telos drop <slug>")
     return drop_task(telos, task, board)
 
 

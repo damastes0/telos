@@ -17,7 +17,7 @@ from ..board import (
 )
 from ..error import fail, report
 from ..telos import SPEC_DIR, Telos
-from .menu import ask_yes, menu_order, say, task_details
+from .menu import ask_yes, choose_task, menu_order, say, task_details
 from pathlib import Path
 from typing import NoReturn
 
@@ -63,6 +63,19 @@ def find_task(boards: list[Board], slug: str) -> tuple[Board, Task] | None:
         if task := board.task(slug):
             return board, task
     return None
+
+
+def pick_task(boards: list[Board], slug: str, retry: str) -> tuple[Board, Task]:
+    """The task `slug` on `boards`, picked from a menu when `slug` is empty."""
+    if not slug:
+        tasks = [task for board in boards for task in board.tasks()]
+        if (slug := choose_task(tasks=tasks, allow_none=True)) is None:
+            no_selection(retry)
+
+    found = find_task(boards, slug)
+    if found is None:
+        no_such_task(slug)
+    return found
 
 
 def print_dependency_tree(
