@@ -118,7 +118,10 @@ def select_menu(
     for i, text in enumerate(shown, 1):
         print(f"  {i}. {text}")
     while True:
-        choice = input(f"[1-{len(names)}] (default {default_idx}): ").strip()
+        try:
+            choice = input(f"[1-{len(names)}] (default {default_idx}): ").strip()
+        except EOFError:  # closed stdin picks nothing
+            return None
         if not choice:
             choice = str(default_idx)
         if choice.isdigit() and 1 <= int(choice) <= len(names):
@@ -203,7 +206,10 @@ def sectioned_menu(
     print()
     print(f"  0. {none_label}")
     while True:
-        choice = input(f"[0-{len(slugs)}] (default 0): ").strip() or "0"
+        try:
+            choice = input(f"[0-{len(slugs)}] (default 0): ").strip() or "0"
+        except EOFError:  # closed stdin is the same as picking 0
+            return None
         if choice.isdigit() and int(choice) <= len(slugs):
             return slugs[int(choice) - 1] if int(choice) else None
         print(f"Invalid choice, enter a number between 0 and {len(slugs)}.")
