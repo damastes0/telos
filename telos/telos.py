@@ -66,9 +66,19 @@ class Telos:
                     why=str(error),
                 )
         self.loaded = loaded
+        if loaded is not None and not isinstance(loaded, dict):
+            fail(
+                f"{CONFIG_PATH}: top level must be a mapping, got {loaded!r}",
+                f"edit the top level of {CONFIG_PATH}",
+            )
         # a hand-written config may leave out sections or keys: defaults fill them in
         self.config = deepcopy(CONFIG_DEFAULT)
         for section, values in (loaded or {}).items():
+            if values is not None and not isinstance(values, dict):
+                fail(
+                    f"{CONFIG_PATH}: {section} must be a mapping, got {values!r}",
+                    f"edit {section} in {CONFIG_PATH}",
+                )
             self.config[section] = {**self.config.get(section, {}), **(values or {})}
         # the legacy top-level `src:` is the `src` project
         legacy = self.config.pop("src", {})
@@ -76,6 +86,12 @@ class Telos:
         projects.setdefault("src", legacy)
         # the legacy `agent.model` is the claude model
         migrate_agent_model(self.config)
+        for name, values in projects.items():
+            if values is not None and not isinstance(values, dict):
+                fail(
+                    f"{CONFIG_PATH}: project.{name} must be a mapping, got {values!r}",
+                    f"edit project.{name} in {CONFIG_PATH}",
+                )
         self.projects = Projects(
             self,
             {

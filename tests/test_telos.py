@@ -223,3 +223,36 @@ class TestStageSkills:
         for stage in ["rebase", "inprogress", "review"]:
             assert (skills_dir / "telos-run" / "references" / f"{stage}.md.j2").is_file()
             assert not (skills_dir / f"telos-{stage}").exists()
+
+
+class TestConfigShape(InTempDir):
+    def load(self, text):
+        Path(CONFIG_PATH).write_text(text)
+        return Telos()
+
+    def test_scalar_section_names_the_section(self):
+        err = self.assert_error(
+            lambda: self.load("agent: claude\n"),
+            "agent must be a mapping",
+            f"edit agent in {CONFIG_PATH}",
+        )
+        assert "TypeError" not in err
+
+    def test_scalar_project_names_the_project(self):
+        err = self.assert_error(
+            lambda: self.load("project:\n  api: some-url\n"),
+            "project.api must be a mapping",
+            f"edit project.api in {CONFIG_PATH}",
+        )
+        assert "TypeError" not in err
+
+    def test_list_top_level_names_the_file(self):
+        err = self.assert_error(
+            lambda: self.load("- a\n- b\n"),
+            "top level must be a mapping",
+            f"edit the top level of {CONFIG_PATH}",
+        )
+        assert "TypeError" not in err
+
+    def test_empty_section_and_project_still_load(self):
+        self.load("agent:\nproject:\n  api:\n")
