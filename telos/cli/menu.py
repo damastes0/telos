@@ -1,8 +1,11 @@
 import os
+import select
 import shlex
 import subprocess
 import sys
 import tempfile
+import termios
+import tty
 from collections.abc import Callable
 from pathlib import Path
 from ..board import Board, Task, rank
@@ -10,6 +13,78 @@ from ..board import Board, Task, rank
 
 # ANSI codes for telos run's own status lines, by kind
 COLORS = {"start": "1;36", "forward": "32", "back": "33", "stop": "31"}
+
+
+KEYS = {
+    b"\x1b[A": "up", b"\x1b[B": "down",
+    b"\x1bOA": "up", b"\x1bOB": "down",  # application-mode arrows
+    b" ": "space",
+    b"\r": "enter", b"\n": "enter",
+}
+CANCEL_KEYS = (b"\x1b", b"q", b"\x03")  # esc, q, Ctrl+C (raw mode gives no SIGINT)
+
+
+def is_tty() -> bool:
+    return sys.stdin.isatty() and sys.stdout.isatty()
+
+
+def read_key() -> str:
+    """One key press as up, down, space, enter, cancel or other. The terminal
+    is raw only while the key is read, and restored even on an exception."""
+    fd = sys.stdin.fileno()
+    saved = termios.tcgetattr(fd)
+    try:
+        tty.setraw(fd)
+        data = os.read(fd, 1)
+        # an arrow key is three bytes; a lone esc has nothing after it
+        if data == b"\x1b" and select.select([fd], [], [], 0.05)[0]:
+            data += os.read(fd, 2)
+    finally:
+        termios.tcsetattr(fd, termios.TCSADRAIN, saved)
+    if data in CANCEL_KEYS:
+        return "cancel"
+    return KEYS.get(data, "other")
+
+
+def pick_rows(
+    rows: list[tuple[str, bool]], start: int = 0, multi: bool = False
+) -> list[int] | None:
+    """Key-driven pick over `rows` of (text, selectable); headers are the
+    unselectable rows. Returns the chosen row indexes, or None on cancel.
+    With `multi`, space ticks rows and enter returns the ticked ones in order
+    (the cursor row when none is ticked); otherwise enter returns the cursor row."""
+    selectable = [i for i, (_, ok) in enumerate(rows) if ok]
+    pos = selectable.index(start) if start in selectable else 0
+    ticked: set[int] = set()
+    hint = "↑/↓ move, enter confirm, esc cancel"
+    if multi:
+        hint = "↑/↓ move, space tick, enter confirm, esc cancel"
+    drawn = 0  # shortcut: a row wider than the terminal wraps and leaves stale lines, truncate rows if it matters
+    while True:
+        if drawn:
+            print(f"\033[{drawn}A\033[J", end="")
+        lines = []
+        for i, (text, ok) in enumerate(rows):
+            if not ok:
+                lines.append(f"{text}:")
+                continue
+            box = ("[x] " if i in ticked else "[ ] ") if multi else ""
+            line = f"{box}{text}"
+            lines.append(f"\033[7m> {line}\033[0m" if i == selectable[pos] else f"  {line}")
+        lines.append(hint)
+        print("\n".join(lines), flush=True)
+        drawn = len(lines)
+        key = read_key()
+        if key == "cancel":
+            return None
+        if key == "enter":
+            return sorted(ticked) if ticked else [selectable[pos]]
+        if key == "up":
+            pos = (pos - 1) % len(selectable)
+        elif key == "down":
+            pos = (pos + 1) % len(selectable)
+        elif key == "space" and multi:
+            ticked ^= {selectable[pos]}
 
 
 def select_menu(
@@ -35,6 +110,11 @@ def select_menu(
     # `default` is an option name, or "None" for the None entry (needs allow_none)
     default_idx = names.index(default) + 1 if default in names else 1
     print(prompt)
+    if is_tty():
+        picked = pick_rows([(text, True) for text in shown], default_idx - 1)
+        if picked is None or (allow_none and picked[0] == len(options)):
+            return None
+        return options[picked[0]]
     for i, text in enumerate(shown, 1):
         print(f"  {i}. {text}")
     while True:
@@ -45,6 +125,19 @@ def select_menu(
             idx = int(choice) - 1
             return None if allow_none and idx == len(options) else options[idx]
         print(f"Invalid choice, enter a number between 1 and {len(names)}.")
+
+
+def multi_select_menu(
+    options: list[str], prompt: str = "Choose", labels: list[str] | None = None
+) -> list[str]:
+    """Pick several of `options` (ticked ones in menu order, the cursor entry
+    when none is ticked); [] on cancel. Without a terminal: a single numbered pick."""
+    if not is_tty():
+        pick = select_menu(options, prompt, allow_none=True, labels=labels)
+        return [] if pick is None else [pick]
+    print(prompt)
+    picked = pick_rows([(text, True) for text in labels or options], multi=True)
+    return [] if picked is None else [options[i] for i in picked]
 
 
 def menu_order(tasks: list[Task]) -> list[Task]:
@@ -84,16 +177,30 @@ def sectioned_menu(
     the chosen slug, or None for `none_label` (default `0`). Empty sections
     are left out; with no task at all nothing is asked."""
     slugs: list[str] = []
+    rows: list[tuple[str, bool]] = []  # (text, selectable), headers unselectable
+    row_slug: dict[int, str] = {}  # row index -> slug
     for header, tasks, tag in sections:
         if not tasks:
             continue
-        print(f"{header}:")
+        rows.append((header, False))
         for task in menu_order(tasks):
             slugs.append(task.name)
-            print(f"  {len(slugs)}. {menu_label(task)}{tag(task)}")
-        print()
+            row_slug[len(rows)] = task.name
+            rows.append((f"{menu_label(task)}{tag(task)}", True))
     if not slugs:
         return None
+    if is_tty():
+        rows.append((none_label, True))
+        picked = pick_rows(rows)
+        return None if picked is None else row_slug.get(picked[0])
+    number = 0
+    for text, selectable in rows:
+        if selectable:
+            number += 1
+            print(f"  {number}. {text}")
+        else:
+            print(f"\n{text}:" if number else f"{text}:")
+    print()
     print(f"  0. {none_label}")
     while True:
         choice = input(f"[0-{len(slugs)}] (default 0): ").strip() or "0"

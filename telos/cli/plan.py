@@ -1,6 +1,6 @@
 from ..error import fail, report
 from ..telos import Telos
-from .menu import proposal_menu, select_menu
+from .menu import multi_select_menu, proposal_menu
 from .common import check_target, get_task, hint_command, no_selection
 
 
@@ -14,17 +14,16 @@ def cmd_plan(args):
     if text and not propose.task(text):
         fail(f'no task "{text}" in board/propose', f'telos propose "{text}"')
 
-    slug = text
-    if not slug:
+    slugs = [text] if text else []
+    if not slugs:
         ordered, labels = proposal_menu(propose.proposals())
-        slug = select_menu(
-            [t.name for t in ordered], "Choose a task", allow_none=True, labels=labels
-        )
-        if slug is None:
+        slugs = multi_select_menu([t.name for t in ordered], "Choose tasks", labels)
+        if not slugs:
             no_selection("telos plan <slug>")
 
-    get_task(propose, slug)
-    telos.run_skill("telos-plan", slug)
+    for slug in slugs:
+        get_task(propose, slug)
+        telos.run_skill("telos-plan", slug)
     # the planner writes project.md per subtask: refuse unplannable targets
     bad = False
     for task in telos.board.backlog.tasks():
@@ -42,6 +41,6 @@ def add_parser(sub):
     parser.add_argument(
         "slug",
         nargs="*",
-        help="a proposed task slug; omit to pick from a list",
+        help="a proposed task slug; omit to pick one or more from a list",
     )
     parser.set_defaults(func=cmd_plan)

@@ -46,9 +46,9 @@ class TestPlan(InTempDir):
                 (task / filename).write_text("x")
         menus = []
 
-        def fake_menu(names, prompt, **kwargs):
-            menus.append(kwargs["labels"])
-            return names[0]
+        def fake_menu(names, prompt, labels):
+            menus.append(labels)
+            return names[:1]
 
         calls = []
 
@@ -56,7 +56,7 @@ class TestPlan(InTempDir):
             calls.append((name, *args))
             return 0
 
-        with mock.patch.object(plan, "select_menu", fake_menu), mock.patch.object(
+        with mock.patch.object(plan, "multi_select_menu", fake_menu), mock.patch.object(
             Telos, "run_skill", fake_run_skill
         ):
             plan.cmd_plan(SimpleNamespace(slug=[]))
@@ -65,6 +65,22 @@ class TestPlan(InTempDir):
             "(revisited)",
         ]
         assert calls == [("telos-plan", "z_proposed")]
+
+    def test_menu_plans_every_picked_slug_in_order(self):
+        for name in ("a_one", "b_two"):
+            make_task("propose", name)
+            Path("board/propose", name, "description.md").write_text("x")
+        calls = []
+
+        def fake_run_skill(self, *args, **kwargs):
+            calls.append(args)
+            return 0
+
+        with mock.patch.object(
+            plan, "multi_select_menu", return_value=["b_two", "a_one"]
+        ), mock.patch.object(Telos, "run_skill", fake_run_skill):
+            plan.cmd_plan(SimpleNamespace(slug=[]))
+        assert calls == [("telos-plan", "b_two"), ("telos-plan", "a_one")]
 
     def test_raw_idea_is_refused(self):
         idea = Path("board/ideas/caching")
@@ -93,7 +109,7 @@ class TestPlan(InTempDir):
     def test_no_selection(self):
         make_task("propose", "P")
         Path("board/propose/P/description.md").write_text("# P\n")
-        with mock.patch.object(plan, "select_menu", return_value=None):
+        with mock.patch.object(plan, "multi_select_menu", return_value=[]):
             self.assert_error(
                 lambda: plan.cmd_plan(SimpleNamespace(slug=[])),
                 "no task selected",
