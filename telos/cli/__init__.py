@@ -107,7 +107,3 @@ def main():
             f"unexpected {type(e).__name__}: {e}",
             "rerun with TELOS_DEBUG=1 and report the traceback",
         )
-
-
-if __name__ == "__main__":
-    sys.exit(main())

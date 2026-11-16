@@ -108,7 +108,6 @@ class Telos:
         self.board = SimpleNamespace(
             **{name: Board(name, path) for name, path in STAGES.items()}
         )
-        self.src = self.repo("src")
 
     def repo(self, name: str) -> "Vcs":
         """The checkout of project `name`: `src/` or `<name>/`."""
