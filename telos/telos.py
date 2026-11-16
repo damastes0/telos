@@ -108,6 +108,17 @@ class Telos:
         self.board = SimpleNamespace(
             **{name: Board(name, path) for name, path in STAGES.items()}
         )
+        self.export_git_identity()
+
+    def export_git_identity(self) -> None:
+        """Put the workspace repo's git identity in os.environ, so every git
+        commit telos or its agent runs finds an author. The shell wins."""
+        workspace = self.repo(".")
+        for key, role in (("name", "NAME"), ("email", "EMAIL")):
+            value = workspace.config(f"user.{key}")
+            if value:
+                os.environ.setdefault(f"GIT_AUTHOR_{role}", value)
+                os.environ.setdefault(f"GIT_COMMITTER_{role}", value)
 
     def repo(self, name: str) -> "Vcs":
         """The checkout of project `name`: `src/` or `<name>/`."""
@@ -269,18 +280,10 @@ class Telos:
         )
 
     def skill_env(self) -> dict[str, str]:
-        """os.environ plus the git author/committer read here, so the agent's
-        `git rebase --continue` can commit. The `env:` config entries are added
-        too; the shell wins."""
+        """os.environ plus the `env:` config entries; the shell wins."""
         env = dict(os.environ)
         for key, value in self.settings.env.items():
             env.setdefault(key, os.path.expanduser(str(value)))
-        project = self.repo(".")
-        for key, role in (("name", "NAME"), ("email", "EMAIL")):
-            value = project.config(f"user.{key}")
-            if value:
-                env.setdefault(f"GIT_AUTHOR_{role}", value)
-                env.setdefault(f"GIT_COMMITTER_{role}", value)
         return env
 
 
