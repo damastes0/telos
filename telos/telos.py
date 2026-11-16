@@ -38,11 +38,9 @@ SKILLS_DIR = os.path.join(".claude", "skills")
 
 
 class Telos:
-    def __init__(self, agents: dict | None = None, vcs=Vcs):
-        """`agents` (name -> Agent) and `vcs` (path -> Vcs) are the seams tests
-        replace with fakes."""
+    def __init__(self, agents: dict | None = None):
+        """`agents` (name -> Agent) is the seam tests replace with fakes."""
         self.agents = AGENTS if agents is None else agents
-        self.vcs = vcs
         path = Path(CONFIG_PATH)
         loaded = None
         if path.exists():
@@ -122,7 +120,7 @@ class Telos:
 
     def repo(self, name: str) -> "Vcs":
         """The checkout of project `name`: `src/` or `<name>/`."""
-        return self.vcs(name)
+        return Vcs(name)
 
     @property
     def settings(self) -> Config:

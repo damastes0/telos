@@ -1,12 +1,10 @@
-"""Fakes for the Agent, Vcs and Board seams."""
+"""Fakes for the Agent and Board seams."""
 
 import glob
-import subprocess
 import sys
 
 from telos.agents import Agent
 from telos.board import Board
-from telos.vcs import Vcs
 
 
 class FakeAgent(Agent):
@@ -25,22 +23,6 @@ class FakeAgent(Agent):
         next_path = f"{task_dirs[0]}/next"
         script = f"open({next_path!r}, 'w').write({self.next_board!r})"
         return [sys.executable, "-c", script]
-
-
-class FakeVcs(Vcs):
-    """Runs no git: records the commands and answers with canned output."""
-
-    def __init__(self, path, stdout="", returncode=0):
-        super().__init__(path)
-        self.stdout = stdout
-        self.returncode = returncode
-        self.commands = []
-
-    def git(self, *args, check=False, **kwargs):
-        self.commands.append(args)
-        return subprocess.CompletedProcess(
-            args, self.returncode, stdout=self.stdout, stderr=""
-        )
 
 
 class FakeBoard(Board):

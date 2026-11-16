@@ -4,7 +4,7 @@ import subprocess
 
 
 class Vcs:
-    """Seam for git: one checkout at `path`, git run through subprocess."""
+    """One git checkout at `path`, git run through subprocess."""
 
     def __init__(self, path: str):
         self.path = path
