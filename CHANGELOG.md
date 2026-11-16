@@ -53,6 +53,9 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - `telos unready` and `telos next`, with no alias. Instead of `unready`, use `telos revisit <task>` (it sends the task to propose and deletes its clone and branch); instead of `next`, run `telos run`, which prints the task it picks.
 
 ### Fixed
+- A git identity set only in the workspace repo's config is now used for every commit telos makes
+  (`telos run`, `rebase --continue`), not only for the agent: it is exported once at start, and a
+  `GIT_AUTHOR_*` / `GIT_COMMITTER_*` set in the shell still wins.
 - Compaction keeps writing to `spec/<project>/features` after the extra `rw` project is removed,
   instead of starting a new `spec/features`.
 - telos commits the task clone's work before syncing it with the base branch. A conflict between

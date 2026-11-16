@@ -122,6 +122,39 @@ class TestSkillEnv(InTempDir):
         assert "WEBCORE_PATH" not in self.env(config="")
 
 
+class TestGitIdentityAtStart(InTempDir):
+    KEYS = ("GIT_AUTHOR_NAME", "GIT_COMMITTER_NAME", "GIT_AUTHOR_EMAIL", "GIT_COMMITTER_EMAIL")
+
+    def start(self, **shell):
+        """Build Telos in a repo whose identity is only in its local config."""
+        subprocess.run(["git", "init", "-q"], check=True)
+        subprocess.run(["git", "config", "user.name", "Local Name"], check=True)
+        subprocess.run(["git", "config", "user.email", "local@example.com"], check=True)
+        isolated = {"GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_SYSTEM": os.devnull}
+        with mock.patch.dict(os.environ, {**isolated, **shell}):
+            for key in self.KEYS:
+                if key not in shell:
+                    os.environ.pop(key, None)
+            Telos()
+            return {key: os.environ.get(key) for key in self.KEYS}
+
+    def test_local_identity_is_exported(self):
+        self.assertEqual(
+            self.start(),
+            {
+                "GIT_AUTHOR_NAME": "Local Name",
+                "GIT_COMMITTER_NAME": "Local Name",
+                "GIT_AUTHOR_EMAIL": "local@example.com",
+                "GIT_COMMITTER_EMAIL": "local@example.com",
+            },
+        )
+
+    def test_shell_identity_wins(self):
+        got = self.start(GIT_AUTHOR_NAME="Shell Name")
+        assert got["GIT_AUTHOR_NAME"] == "Shell Name"
+        assert got["GIT_COMMITTER_NAME"] == "Local Name"
+
+
 class TestRunSkillInteractive(InTempDir):
     def run_call(self, name="telos-review"):
         with mock.patch.object(subprocess, "run") as run:

@@ -11,7 +11,7 @@ from telos.vcs import Vcs
 
 def failing_git(repo, *args, **kwargs):
     repo.failure = "fatal: unresolved conflicts"
-    return SimpleNamespace(returncode=1)
+    return SimpleNamespace(returncode=1, stdout="")
 
 
 class TestAccept(InTempDir):
