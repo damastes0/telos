@@ -13,6 +13,7 @@ from .common import (
     rebase_task,
     revisit_boards,
     revisit_task,
+    start_branch,
     sync_src,
 )
 from .menu import apply_menu, ask_yes
@@ -84,6 +85,14 @@ def cmd_apply(args):
         fail(
             f"cannot apply {task.name}: its dependencies are not done",
             f"plan it with telos ready, and finish: {', '.join(task.dependencies)}",
+        )
+    if start_branch(telos, task) != telos.base_branch(task.project):
+        # applying would put the dependency's unreviewed commits into the project
+        repo = telos.repo(task.project)
+        unmerged = [d for d in task.dependencies if repo.has_branch(d)]
+        fail(
+            f"cannot apply {task.name}: {', '.join(unmerged)} is not merged yet",
+            f"telos merge {unmerged[0]}",
         )
     if not task.has_implementation:
         refuse_without_implementation(telos, board, task)
