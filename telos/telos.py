@@ -327,5 +327,14 @@ def sandbox_prefix(task_dir: str, state_paths: list[str]) -> list[str]:
         # realpath: bwrap must get the directory itself, not a symlink to it
         path = os.path.realpath(path)
         cmd += ["--bind", path, path]
+    # telos runs git in the clone outside the sandbox: hooks and config must stay
+    # unwritable, and these binds must come after the writable task dir bind.
+    # shortcut: the agent can still replace the whole .git directory.
+    git_dir = os.path.join(task_dir, SRC_DIR, ".git")
+    for name in ("config", "hooks"):
+        path = os.path.join(git_dir, name)
+        if os.path.exists(path):
+            path = os.path.realpath(path)
+            cmd += ["--ro-bind", path, path]
     # --new-session: the agent cannot push keystrokes into the user's terminal
     return cmd + ["--new-session", "--die-with-parent", "--"]

@@ -239,6 +239,27 @@ class TestRunStageSandbox(InTempDir):
         ]
         assert prefix[-3:] == ["--new-session", "--die-with-parent", "--"]
 
+    def test_prefix_makes_clone_git_hooks_and_config_read_only(self):
+        os.makedirs("task/src/.git/hooks")
+        Path("task/src/.git/config").write_text("")
+        with mock.patch.object(shutil, "which", return_value="/usr/bin/bwrap"):
+            prefix = sandbox_prefix("task", [])
+        task_bind = ["--bind", os.path.realpath("task")]
+        task_at = next(
+            i for i in range(len(prefix)) if prefix[i : i + 2] == task_bind
+        )
+        for name in ("config", "hooks"):
+            real = os.path.realpath(f"task/src/.git/{name}")
+            ro = ["--ro-bind", real, real]
+            at = next(i for i in range(len(prefix)) if prefix[i : i + 3] == ro)
+            assert at > task_at
+
+    def test_prefix_without_a_clone_adds_no_ro_bind(self):
+        os.mkdir("task")
+        with mock.patch.object(shutil, "which", return_value="/usr/bin/bwrap"):
+            prefix = sandbox_prefix("task", [])
+        assert prefix.count("--ro-bind") == 1  # only the root
+
     def test_missing_bwrap_exits_with_a_fix(self):
         make_task_dir(Path("board/review/x"))
         task = Telos().board.review.task("x")
