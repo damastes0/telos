@@ -3,6 +3,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import unittest
 from pathlib import Path
 from unittest import mock
 
@@ -174,6 +175,13 @@ class TestRunSkillInteractive(InTempDir):
         assert cmd == ["claude", "/telos-review"]
 
 
+def bwrap_runs():
+    if not shutil.which("bwrap"):
+        return False
+    probe = subprocess.run(["bwrap", "--ro-bind", "/", "/", "true"], capture_output=True)
+    return probe.returncode == 0
+
+
 class TestRunStageSandbox(InTempDir):
     def stage_cmd(self, config=""):
         """(bwrap prefix, agent argv) that run_stage launches for task x in review."""
@@ -238,6 +246,19 @@ class TestRunStageSandbox(InTempDir):
             os.path.realpath("state"),
         ]
         assert prefix[-3:] == ["--new-session", "--die-with-parent", "--"]
+
+    @unittest.skipUnless(bwrap_runs(), "bwrap cannot run here")
+    def test_real_sandbox_allows_task_dir_writes_and_blocks_others(self):
+        os.mkdir("task")
+        prefix = sandbox_prefix("task", [])
+        subprocess.run(prefix + ["touch", os.path.realpath("task/inside")], check=True)
+        assert os.path.exists("task/inside")
+        # outside the task dir and the system temp dir: must stay read-only
+        with tempfile.TemporaryDirectory(dir=Path(__file__).parent) as outside:
+            probe = Path(outside) / "probe"
+            result = subprocess.run(prefix + ["touch", str(probe)], capture_output=True)
+            assert result.returncode != 0
+            assert not probe.exists()
 
     def test_prefix_makes_clone_git_hooks_and_config_read_only(self):
         os.makedirs("task/src/.git/hooks")
