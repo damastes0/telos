@@ -90,6 +90,15 @@ class TestProjectCommand(InTempDir):
         self.assertIn("fix: telos drop t", err)
         self.assertTrue(os.path.isdir("lib"))
 
+    def test_remove_refused_while_a_parked_task_targets_it(self):
+        run("project", "add", make_remote("lib"))
+        task = make_task("parked", "t")
+        (task / "project.md").write_text("lib\n")
+        code, _, err = run("project", "remove", "lib", answers=["y"])
+        self.assertEqual(code, 1)
+        self.assertIn("error: lib is targeted by: t", err)
+        self.assertTrue(os.path.isdir("lib"))
+
     def test_remove(self):
         run("project", "add", make_remote("lib"))
         self.assertEqual(run("project", "remove", "lib", answers=["y"])[0], 0)
