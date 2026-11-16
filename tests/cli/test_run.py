@@ -423,6 +423,26 @@ class TestDoneConflict(InTempDir):
         (clone,) = Path("board").glob("*/example/src")
         git(clone, "merge-base", "--is-ancestor", "origin/other", "HEAD")
 
+    def test_uncommitted_work_conflicting_with_base_runs_rebase_stage(self):
+        # the agent leaves uncommitted work in f.txt and does not finish
+        self.run_with_agent(
+            lambda board, task: Path("board", board, task, "src/f.txt").write_text("b\n")
+        )
+        self.commit_file("develop", "f.txt", "c\n")
+        markers_seen = []
+
+        def agent(board, task):
+            clone = Path("board", board, task, "src")
+            if board != "rebase":
+                markers_seen.append("<<<<<<<" in (clone / "f.txt").read_text())
+
+        self.args.force = True
+        calls = self.run_with_agent(agent)
+
+        assert calls[0][0] == "rebase"
+        # only the rebase stage may see markers
+        assert not any(markers_seen)
+
     def test_no_conflict_goes_to_done(self):
         git("src", "branch", "-D", "other")
         self.add_done_task("other", "g.txt")
