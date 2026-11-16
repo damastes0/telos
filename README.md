@@ -75,9 +75,13 @@ the agent inside `bwrap`, so `telos run` needs bubblewrap on PATH
 (Debian/Ubuntu: `sudo apt install bubblewrap`) and exits with an error
 without it. macOS has no `bwrap`, so `telos run` does not work there.
 
-Known limit: the agent's state directory holds its global settings, hooks
+The clone's `.git/hooks` and `.git/config` are read-only too, because telos
+runs git in the clone outside the sandbox after the stage.
+
+Known limits: the agent's state directory holds its global settings, hooks
 and skills, and a stage session can write them. The sandbox does not protect
-those files.
+those files. An agent can also still replace the whole `.git` directory of
+the clone.
 
 There is no setting that widens the writable paths. A tool that writes
 somewhere else (a package cache, a shared virtualenv) fails inside a stage:
