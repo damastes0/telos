@@ -185,11 +185,27 @@ class Telos:
                 # skill templates live outside .claude/ so agents can edit them
                 output = Path(".claude", output)
             output.parent.mkdir(parents=True, exist_ok=True)
-            output.write_text(TEMPLATES.get_template(name).render(**variables))
+            text = TEMPLATES.get_template(name).render(**variables)
+            if output == Path("AGENTS.md") and output.exists():
+                text = self.with_telos_line(output.read_text(), text)
+            output.write_text(text)
         for path in STAGES.values():
             Path(path).mkdir(parents=True, exist_ok=True)
             Path(path, ".gitkeep").touch()
         return 0
+
+    @staticmethod
+    def with_telos_line(existing: str, rendered: str) -> str:
+        """The user's AGENTS.md, with the template's telos line appended if missing."""
+        marker = f"read `{SPEC_DIR}/telos.md`"
+        if marker in existing:
+            return existing
+        line = next(line for line in rendered.splitlines() if marker in line)
+        if not existing.strip():
+            return rendered
+        if not existing.endswith("\n"):
+            existing += "\n"
+        return f"{existing}\n{line}\n"
 
     def migrate_ideas(self) -> None:
         """Move idea-only dirs from board/propose to board/ideas; refuses, moving

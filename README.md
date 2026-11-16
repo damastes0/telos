@@ -29,7 +29,7 @@ Upgrading? See [CHANGELOG.md](CHANGELOG.md) for what changed.
 telos                             # print help
 telos --version                   # print the installed version
 telos init [<repo> [<branch>]]    # write config, spec and skills; optionally clone <repo> into src/ (branch defaults to develop); refuses when `.telos.yaml` already exists, use `telos update` instead
-telos update                      # re-render templates
+telos update                      # re-render templates; an existing `AGENTS.md` is kept, the telos line is appended only if missing
 telos idea [<text>]               # capture an idea; no arg: opens $EDITOR for the text (empty text cancels), <text>: used as given
 telos propose                     # menu: work on an idea (board/ideas) or update a proposed task, 0 (default) opens $EDITOR for the new task's description (empty text cancels)
 telos propose <slug>              # propose an idea (moved to board/propose once it has a description.md) or revisit a proposal

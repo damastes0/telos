@@ -53,6 +53,8 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - `telos unready` and `telos next`, with no alias. Instead of `unready`, use `telos revisit <task>` (it sends the task to propose and deletes its clone and branch); instead of `next`, run `telos run`, which prints the task it picks.
 
 ### Fixed
+- `telos init` and `telos update` no longer overwrite `AGENTS.md`; they create it or append the
+  telos line.
 - A git identity set only in the workspace repo's config is now used for every commit telos makes
   (`telos run`, `rebase --continue`), not only for the agent: it is exported once at start, and a
   `GIT_AUTHOR_*` / `GIT_COMMITTER_*` set in the shell still wins.
