@@ -182,6 +182,28 @@ class TestUpdate(InTempDir):
         assert "{{" not in text
 
 
+class TestUpdateAgentsMd(InTempDir):
+    LINE = "read `spec/telos.md`"
+
+    def test_missing_file_is_created_from_the_template(self):
+        Telos().update()
+        text = Path("AGENTS.md").read_text()
+        assert text.startswith("# Agents") and self.LINE in text
+
+    def test_user_lines_are_kept_and_the_telos_line_is_appended(self):
+        Path("AGENTS.md").write_text("# Mine\n\nUse tabs.")
+        Telos().update()
+        text = Path("AGENTS.md").read_text()
+        assert text.startswith("# Mine\n\nUse tabs.\n")
+        assert text.count(self.LINE) == 1
+
+    def test_file_with_the_telos_line_is_left_unchanged(self):
+        original = f"Use tabs.\nSee {self.LINE} now.\n"
+        Path("AGENTS.md").write_text(original)
+        Telos().update()
+        assert Path("AGENTS.md").read_text() == original
+
+
 class TestUpdateAgents(InTempDir):
     def test_update_adds_detected_agents_and_keeps_default(self):
         both = ["claude", "copilot"]
