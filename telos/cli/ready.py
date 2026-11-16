@@ -56,7 +56,7 @@ def cmd_ready(args):
 
 def add_parser(sub):
     parser = sub.add_parser(
-        "ready", help="write implementation steps for a backlog task and move it to ready"
+        "ready", help="check the plan and dependencies of a backlog task and move it to ready"
     )
     parser.add_argument(
         "slug",

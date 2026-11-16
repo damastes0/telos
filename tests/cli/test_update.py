@@ -165,6 +165,8 @@ class TestUpdate(InTempDir):
         for board in ("ready", "inprogress", "review", "done"):
             assert f"board/{board}" in text
         assert "priority" in text and "slug order" in text
+        assert "only if it is missing" in text
+        assert "overwrites an" not in text
         assert "{{" not in text
 
     def test_update_writes_add_overlap_spec(self):

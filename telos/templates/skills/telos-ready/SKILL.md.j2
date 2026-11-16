@@ -1,6 +1,6 @@
 ---
 name: telos-ready
-description: Write implementation steps for a backlog task, and its dependencies, then promote it to {{ board_ready_dir }}. Use when the user runs `telos ready`, or asks to prepare, detail, or promote a task from {{ board_backlog_dir }} for active work.
+description: Check the plan of a backlog task, its dependencies and the task order, then promote it to {{ board_ready_dir }}. Write implementation steps only for a task that has none. Use when the user runs `telos ready`, or asks to prepare, detail, or promote a task from {{ board_backlog_dir }} for active work.
 allowed-tools: >-
    Read({{ board_dir }}/**)
    Read({{ spec_dir }}/**)
@@ -22,7 +22,8 @@ allowed-tools: >-
 # Telos Ready
 
 You are the Implementer-planner.
-You turn the description of a task into concrete implementation steps.
+You check the plan of a task, its dependencies and the task order.
+You write implementation steps only for a task that has none.
 An agent follows these steps while it does the actual work.
 
 ## Definitions
@@ -81,11 +82,17 @@ Run one command per Bash call. Write files with Write, not shell redirects.
 1. Read the argument as `<slug>`, a task in `{{ board_backlog_dir }}`.
    If the argument is empty, ask which task to prepare.
    In `<batch mode>`, follow the "Batch mode" steps instead of the steps below.
-2. Read `<description>`, `<dependencies>` and anything relevant in `{{ src_dir }}`.
+2. Read `<description>`, `<implementation>` when it exists, `<dependencies>` and anything relevant in `{{ src_dir }}`.
    Never ask something that they already answer.
-3. Write `<implementation>` in the Output format.
+3. Write `<implementation>` in the Output format only if it is missing.
+   If it exists, never write or edit it.
+   Check an existing plan against Output rules 2 and 3.
+   Also check that every `src/...` path in it exists, or a step creates it.
+   If the check fails, report the problem and stop.
+   The task stays in `{{ board_backlog_dir }}`.
+   Give the hint `telos plan <slug>`.
 4. Stack the task on tasks that change the same file.
-   1. List the `<touched files>` of the new `<implementation>`.
+   1. List the `<touched files>` of the `<implementation>`.
    2. Check the boards with separate `ls -d` commands, never in a chain or with `cd`.
    3. Take every task in `<later boards>` that has an `implementation.md`.
       Compare its `<touched files>` with that list.
@@ -98,7 +105,8 @@ Run one command per Bash call. Write files with Write, not shell redirects.
       Do not compare hunks.
       Do not compare tasks in `{{ board_backlog_dir }}` or `{{ board_propose_dir }}`.
 5. If `<dependencies>` lists other tasks, repeat steps 2 and 3 for each one still in `{{ board_backlog_dir }}`.
-   Write its own `implementation.md` under `{{ board_backlog_dir }}/<slug>/` in the same way.
+   Write its own `implementation.md` under `{{ board_backlog_dir }}/<slug>/` in the same way, only if it is missing.
+   Never write or edit an existing one.
    The dependencies added by step 4 are already on one of the `<later boards>`.
    Do not plan them again, only list them.
 6. Show every implementation plan.
@@ -122,8 +130,10 @@ Run one command per Bash call. Write files with Write, not shell redirects.
    - Never copy files or recreate the directory.
    - Afterwards the task must exist on exactly one board.
      Check with a single `ls -d {{ board_dir }}/*/<slug>`, without a pipe or chain.
-8. If the user does not agree with the plan, leave `<implementation>` in place for revision.
-   Do not move anything.
+8. If the user does not agree with the plan, do not move anything.
+   A new `<implementation>` stays in place for revision.
+   An `<implementation>` that existed before the session stays unchanged.
+   For a new plan, point to `telos revisit <slug>` and `telos plan <slug>`.
 9. Report the paths you wrote and stop.
 
 ### Batch mode
@@ -149,7 +159,9 @@ Ask for a single approval at the end.
      Where it is unsure, it writes its best guess and returns the open question.
      Each open question names its task and its options, with the recommended one.
    - It never moves anything.
-   - It overwrites an `implementation.md` from an earlier run and never reuses it.
+   - It never writes or edits an existing `implementation.md`.
+     It only reads it for the checks of single-task steps 3 and 4.
+     If the check of single-task step 3 fails, it reports the task as `failed` with the hint `telos plan <slug>`.
    - If it cannot write a plan at all, it reports the task as `failed`.
      It then writes no `implementation.md`.
    - Spawn all subagents in parallel, as multiple Agent calls in a single message.
@@ -165,8 +177,13 @@ Ask for a single approval at the end.
      No dependency cycle exists.
    - Overlap: no two tasks of the batch describe the same change by their `description.md`.
    - Grounding: every `src/...` path in `implementation.md` exists, or a step creates it.
-   Fix each mechanical failure in place, for example a bad dependency line or a wrong path.
+   Fix each mechanical failure in place, for example a bad dependency line.
+   Fix a wrong path only in a plan written in this session.
    Never rewrite a plan beyond the fix.
+   Never fix anything inside an `implementation.md` that existed before the session.
+   A failed Grounding check on such a plan marks the task as `failed` with the hint `telos plan <slug>`.
+   So does a step in such a plan that touches files outside the project of the task.
+   Fixes to `dependencies.md` stay allowed.
    Ask the user about every scope overlap with one `<question block>`.
 4. Repeat single-task step 4 on every passing plan.
    Run it against the boards and against the other passing plans.

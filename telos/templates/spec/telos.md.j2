@@ -82,11 +82,15 @@ Each directory contains the following files:
   `ro` project: fix its `project.md` first.
 
 ### Ready
-Tasks in this phase are prepared for active work. An execution plan for the task is created and the task is prepared for active work.
-`telos ready <slug>` creates `{{ board_backlog_dir }}/<slug>/implementation.md`` with implementation steps for agent.
-If task has dependencies, they are also analyzed and for each one of them `implementation.md` is created under the corresponding directory in `{{ board_backlog_dir }}/<slug>/`.
+Tasks in this phase are prepared for active work. The execution plan of the task is checked, or created when it is missing.
+`telos ready <slug>` keeps an existing `{{ board_backlog_dir }}/<slug>/implementation.md` and never edits it; it creates the file with implementation steps for the agent only when it is missing.
+If task has dependencies, they are also analyzed, and each one without an `implementation.md` gets one under its directory in `{{ board_backlog_dir }}/<slug>/`.
+An existing plan can fail the check.
+A `src/...` path in it may not exist while no step creates it, or a step may touch files outside the project of the task.
+Then the plan is reported and never edited.
+The task and its dependants stay in the backlog with the hint `telos plan <slug>`.
 If user accepts the implementation plan, the task is moved to the ready stage to `{{ board_ready_dir }}/<slug>/`.
-`telos ready` without a slug and with at least one backlog task offers a multi-select menu of the backlog tasks; ticking none exits without running a session. One ticked task runs the single-task flow. Two or more ticked tasks, or `telos ready all`, run batch mode: one agent session spawns one subagent per task in parallel. Subagents never ask the user; they write their plans with best guesses and return their open questions. The session supervises: it checks every plan (files and `rw` project, slugs, dependencies, overlap by description, grounding of `src/...` paths), fixes mechanical problems in place and lists the fixes, asks about scope overlaps and every open question, and asks for a single approval at the end. Approved tasks move to ready; rejected or failed plans, and the tasks depending on them, stay in the backlog, while the others are unaffected.
+`telos ready` without a slug and with at least one backlog task offers a multi-select menu of the backlog tasks; ticking none exits without running a session. One ticked task runs the single-task flow. Two or more ticked tasks, or `telos ready all`, run batch mode: one agent session spawns one subagent per task in parallel. Subagents never ask the user; they write missing plans with best guesses, never edit existing ones, and return their open questions. The session supervises: it checks every plan (files and `rw` project, slugs, dependencies, overlap by description, grounding of `src/...` paths), fixes mechanical problems in place (never inside a plan that existed before) and lists the fixes, asks about scope overlaps and every open question, and asks for a single approval at the end. Approved tasks move to ready; rejected or failed plans, and the tasks depending on them, stay in the backlog, while the others are unaffected.
 
 `telos ready` also adds to the new task's `dependencies.md` every task in `{{ board_ready_dir }}`, `{{ board_inprogress_dir }}`, `{{ board_review_dir }}` or `{{ board_done_dir }}` whose `implementation.md` names a file the new plan touches; the plan shows each such dependency with the shared files and the user can drop it. In batch mode the check also covers the batch (priority first, then slug order). Existing `start_branch` stacking is unchanged.
 
