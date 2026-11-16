@@ -44,6 +44,14 @@ class TestApply(InTempDir):
         self.assert_error(lambda: self.apply("A"), "dependencies are not done", "telos ready")
         assert Path("board/ready/A").is_dir()
 
+    def test_refused_with_unmerged_dependency(self):
+        make_src()
+        git("src", "branch", "U")
+        make_task("done", "U")
+        make_task("ready", "A", dependencies=["U"])
+        self.assert_error(lambda: self.apply("A"), "U is not merged yet", "telos merge U")
+        assert Path("board/ready/A").is_dir()
+
     def test_stacking_needs_confirmation(self):
         make_src()
         make_task("manual", "M")

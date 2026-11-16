@@ -53,6 +53,8 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - `telos unready` and `telos next`, with no alias. Instead of `unready`, use `telos revisit <task>` (it sends the task to propose and deletes its clone and branch); instead of `next`, run `telos run`, which prints the task it picks.
 
 ### Fixed
+- `telos apply` refuses a task whose dependency still has an unmerged branch (`fix: telos merge
+  <dependency>`). It used to land the dependency's unreviewed commits in the project.
 - `telos merge` archives a done task that has no commit in its clone, without asking. It used to
   send the task back to `board/ready`, which looped on the next `telos run` and broke `telos tree`
   for every done task depending on it.
