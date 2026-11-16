@@ -201,20 +201,18 @@ class TestTask(InTempDir):
         t = Telos()
         t.projects["src"].update(repo="", branch="develop")
         t.update()
-        name = "x"
-        make_task("done", name)
-        task = t.board.done.task(name)
-        task.src.clone("src", "develop", name)
+        for name in ("unchanged", "x"):
+            make_task("done", name)
+            t.board.done.task(name).src.clone("src", "develop", name)
 
-        # nothing changed in the clone: sent back to ready, not archived
-        with self.assertRaises(SystemExit) as raised:
-            merge.cmd_merge(SimpleNamespace(task=name))
-        assert raised.exception.code == 1
-        assert "without any change" in Path("board/ready", name, "reject.md").read_text()
-        assert Path("board/ready", name, "src").is_dir()
+        # nothing changed in the clone: archived without a merge
+        assert merge.cmd_merge(SimpleNamespace(task="unchanged")) == 0
+        assert Path(BOARD_ARCHIVE_DIR, "unchanged").is_dir()
+        assert not Path("board/ready/unchanged").exists()
+        assert not t.repo("src").rev("MERGE_HEAD")
 
         # a commit the agent made itself still lands
-        shutil.move(f"board/ready/{name}", "board/done/")
+        name = "x"
         clone = Path("board/done", name, "src")
         Path(clone, "feature.txt").write_text("done\n")
         git(clone, "add", ".")

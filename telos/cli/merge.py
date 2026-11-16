@@ -7,7 +7,6 @@ from .common import (
     archive_task,
     check_target,
     get_task,
-    send_back_to_ready,
 )
 
 
@@ -37,20 +36,11 @@ def cmd_merge(args):
     # the task clone's origin is the project: this pushes the task branch into it
     task.src_land()
 
-    if merge and not repo.has_branch(task.name):
-        # the agent reported the work done but changed nothing in its clone
-        send_back_to_ready(
-            task,
-            "The task reached done without any change in its src clone: "
-            "nothing was committed. Implement it in `<task dir>/src`.",
-        )
-        fail(
-            f"task {task.name} reached done with no change in its src clone",
-            f"telos run {task.name}",
-            why="nothing was committed on its branch; it was moved back to ready",
-        )
-
     # only a task without its branch in src/ may be archived straight away
+    if merge and not repo.has_branch(task.name):
+        # nothing was committed (e.g. another task already did the work)
+        print(f"{task.name} has no change in its src clone: archiving it without a merge")
+        merge = False
     if not merge:
         return 0 if archive_task(telos, task) else 1
 

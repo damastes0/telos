@@ -85,8 +85,10 @@ class TestMerge(InTempDir):
         make_src()
         Telos().update()
 
-    def test_done_without_a_branch_goes_back_to_ready(self):
+    def test_done_without_a_branch_is_archived(self):
         make_task("done", "A")
+        make_task("done", "B")
+        Path("board/done/B/dependencies.md").write_text("A\n")
         repo = mock.Mock()
         repo.exists.return_value = True
         repo.is_clean.return_value = True
@@ -96,10 +98,11 @@ class TestMerge(InTempDir):
             mock.patch.object(Telos, "repo", return_value=repo),
             mock.patch.object(Telos, "base_branch", return_value="main"),
             mock.patch.object(Task, "src_land"),
-            mock.patch.object(merge, "send_back_to_ready"),
+            contextlib.redirect_stdout(io.StringIO()),
         ):
-            self.assert_error(
-                lambda: merge.cmd_merge(SimpleNamespace(task="A")),
-                "task A reached done with no change in its src clone",
-                "telos run A",
-            )
+            code = merge.cmd_merge(SimpleNamespace(task="A"))
+
+        assert code == 0
+        assert Path(BOARD_ARCHIVE_DIR, "A").is_dir()
+        assert not Path("board/ready/A").exists()
+        assert not Path("board/done/B/dependencies.md").exists()

@@ -11,8 +11,9 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - `telos apply [<slug>]` and the `board/manual/` stage: the task leaves the run flow,
   the new `telos-apply` skill implements and self-reviews it in one session (no `review.md` or
   `evidence.md` kept), the clone's diff is applied to the project and the clone is removed.
-- `telos accept <slug>`: archives a manual task once its work is committed, and is refused while
-  the project has uncommitted changes.
+- `telos accept <slug>`: archives a manual task. Uncommitted changes stay in the project and it
+  tells you to commit them yourself, so several tasks can share one commit. Without a slug and
+  without a merge in progress it shows a menu of `board/manual`.
 
 ### Changed
 - The stages of `telos run` (inprogress, review, rebase) run unattended: each is a headless agent
@@ -50,6 +51,11 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - The per-agent sandbox settings (Claude `--settings` and `--allowedTools`, Copilot `--sandbox`),
   `sandbox.allow` in `.telos.yaml` (ignored now) and `telos run -i`.
 - `telos unready` and `telos next`, with no alias. Instead of `unready`, use `telos revisit <task>` (it sends the task to propose and deletes its clone and branch); instead of `next`, run `telos run`, which prints the task it picks.
+
+### Fixed
+- `telos merge` archives a done task that has no commit in its clone, without asking. It used to
+  send the task back to `board/ready`, which looped on the next `telos run` and broke `telos tree`
+  for every done task depending on it.
 
 ## [0.5.0]
 

@@ -248,11 +248,16 @@ class TestApply(InTempDir):
         )
         assert Path("board/ready/A").is_dir()
 
-    def test_accept_refuses_uncommitted_changes(self):
+    def test_accept_archives_with_uncommitted_changes(self):
         make_src()
         make_task("manual", "A")
         Path("src/f.txt").write_text("wip\n")
-        self.assert_error(
-            lambda: accept.cmd_accept(SimpleNamespace(slug="A")), "uncommitted changes", "commit"
-        )
-        assert Path("board/manual/A").is_dir()
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            code = accept.cmd_accept(SimpleNamespace(slug="A"))
+
+        assert code == 0
+        assert not Path("board/manual/A").exists()
+        assert "src/ has uncommitted changes" in out.getvalue()
+        # the work stays in the project for the user to commit
+        assert Path("src/f.txt").read_text() == "wip\n"
