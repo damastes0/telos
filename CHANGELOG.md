@@ -53,6 +53,8 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - `telos unready` and `telos next`, with no alias. Instead of `unready`, use `telos revisit <task>` (it sends the task to propose and deletes its clone and branch); instead of `next`, run `telos run`, which prints the task it picks.
 
 ### Fixed
+- Compaction keeps writing to `spec/<project>/features` after the extra `rw` project is removed,
+  instead of starting a new `spec/features`.
 - telos commits the task clone's work before syncing it with the base branch. A conflict between
   uncommitted work and a moved base used to leave `<<<<<<<` markers in the files and skip the
   `rebase` stage; it now stops the rebase on a commit and runs that stage.
