@@ -125,6 +125,7 @@ Stuck tasks:
 ### Task workspace
 A `src` task works in `<task dir>/src`, a clone of `{{ src_dir }}/` checked out on a branch named after the task (`<slug>`).
 The branch is based on `develop` (the configured src branch), or on the one unmerged dependency branch it builds on, and is rebased when that base moves.
+telos commits the clone's work before each sync with the base, so a conflict stops the rebase on a commit and goes to the `rebase` stage instead of leaving conflict markers in the files.
 The agent does not commit, push or move the task: it writes the target board name (`inprogress`, `review`, `done`) into `<task dir>/next`, and telos moves the task after the agent stops. No `next` file means the task stays where it is.
 
 ### Done -> Archive

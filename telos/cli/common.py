@@ -314,6 +314,9 @@ def sync_src(telos: "Telos", task: Task, base: str) -> bool:
         repo.git("pull", "--ff-only")
     # no remote configured: branch off the local checkout
     task.src.clone(repo.path, base, task.name)
+    # commit first: a conflict then stops the rebase on a commit instead of
+    # leaving conflict markers in the files via the autostash re-apply
+    task.src.commit(task.name)
     # an existing clone may be behind: a dependency was reworked or merged
     return task.src.refresh(base)
 

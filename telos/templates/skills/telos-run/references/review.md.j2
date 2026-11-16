@@ -77,6 +77,8 @@ Follow these rules in every step:
    `telos run` already chose this task by priority and dependencies.
 2. Read `<description>`, `<implementation>` and `<dependencies>`.
 3. Review the changes made for the task against `<description>` and `<implementation>`.
+   telos commits the work in `<clone>`, so see it with `git diff origin/<base>...HEAD`.
+   `<base>` is the branch the clone was rebased onto: the one unmerged dependency branch the task builds on, else the configured src branch.
    Check that every step is done.
    Check that the changes do what `<description>` asks.
    Check that the changes follow `<rules>`.
