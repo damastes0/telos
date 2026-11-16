@@ -138,6 +138,22 @@ class TestPlatform(InTempDir):
 
 
 class TestInit(InTempDir):
+    def assert_init_refuses(self, content):
+        Path(CONFIG_PATH).write_text(content)
+        before = Path(CONFIG_PATH).read_bytes()
+        self.assert_error(
+            lambda: init.cmd_init(SimpleNamespace(repo="", branch="develop")),
+            "telos is already initialized here",
+            "telos update",
+        )
+        assert Path(CONFIG_PATH).read_bytes() == before
+
+    def test_init_refuses_existing_config(self):
+        self.assert_init_refuses("agent:\n  default: claude\n")
+
+    def test_init_refuses_empty_config(self):
+        self.assert_init_refuses("")
+
     def test_init_keeps_chosen_default_without_forcing_claude(self):
         args = SimpleNamespace(repo=None, branch="main")
         both = ["claude", "copilot"]

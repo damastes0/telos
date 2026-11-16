@@ -28,7 +28,7 @@ Upgrading? See [CHANGELOG.md](CHANGELOG.md) for what changed.
 ```bash
 telos                             # print help
 telos --version                   # print the installed version
-telos init [<repo> [<branch>]]    # write config, spec and skills; optionally clone <repo> into src/ (branch defaults to develop)
+telos init [<repo> [<branch>]]    # write config, spec and skills; optionally clone <repo> into src/ (branch defaults to develop); refuses when `.telos.yaml` already exists, use `telos update` instead
 telos update                      # re-render templates
 telos idea [<text>]               # capture an idea; no arg: opens $EDITOR for the text (empty text cancels), <text>: used as given
 telos propose                     # menu: work on an idea (board/ideas) or update a proposed task, 0 (default) opens $EDITOR for the new task's description (empty text cancels)
