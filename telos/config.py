@@ -6,7 +6,7 @@ import subprocess
 from ruamel.yaml import YAML
 from ruamel.yaml.comments import CommentedMap
 
-from .board import all_boards
+from .board import BOARD_PARKED_DIR, Board, all_boards
 from .vcs import Vcs
 
 CONFIG_PATH = ".telos.yaml"
@@ -133,9 +133,11 @@ class Projects(dict):
         """Raise ValueError unless `name` is a project nothing targets."""
         if name == "src" or name not in self:
             raise ValueError(f"`{name}` is not a removable project")
+        # parked is not a stage, so all_boards misses it
+        boards = all_boards(self.telos) + [Board("parked", BOARD_PARKED_DIR)]
         targeting = [
             task.name
-            for board in all_boards(self.telos)
+            for board in boards
             for task in board.tasks()
             if task.project == name
         ]

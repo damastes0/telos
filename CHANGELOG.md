@@ -53,6 +53,7 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - `telos unready` and `telos next`, with no alias. Instead of `unready`, use `telos revisit <task>` (it sends the task to propose and deletes its clone and branch); instead of `next`, run `telos run`, which prints the task it picks.
 
 ### Fixed
+- `telos project remove` is refused while a parked task targets the project.
 - The stage sandbox mounts the clone's `.git/hooks` and `.git/config` read-only, so a hook or git
   config entry written by a stage agent is never run by telos outside the sandbox.
 - `telos init` and `telos update` no longer overwrite `AGENTS.md`; they create it or append the
