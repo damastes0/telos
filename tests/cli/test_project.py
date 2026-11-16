@@ -134,6 +134,11 @@ class TestProjectFeatures(InTempDir):
     def test_src_only_keeps_features(self):
         self.assertEqual(common.features_dir(Telos(), "src"), "spec/features")
 
+    def test_split_survives_project_removal(self):
+        run("project", "add", make_remote("lib"))
+        run("project", "remove", "lib", answers=["y"])
+        self.assertEqual(common.features_dir(Telos(), "src"), "spec/src/features")
+
 
 def make_repo(name):
     """A repo `name` with a `develop` branch, next to src."""

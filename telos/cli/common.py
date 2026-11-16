@@ -137,9 +137,11 @@ def add_agents(telos: "Telos", agents: list[str]) -> None:
 
 
 def features_dir(telos: "Telos", project: str) -> str:
-    """spec/<project>/features once a second rw project exists, else spec/features."""
-    if telos.projects.has_extra_rw():
-        return os.path.join(SPEC_DIR, project, "features")
+    """spec/<project>/features once a second rw project exists or that directory
+    already exists (the split survives a project removal), else spec/features."""
+    split = os.path.join(SPEC_DIR, project, "features")
+    if telos.projects.has_extra_rw() or os.path.isdir(split):
+        return split
     return os.path.join(SPEC_DIR, "features")
 
 
