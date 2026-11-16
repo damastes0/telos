@@ -1,14 +1,6 @@
 from ..board import BOARD_PARKED_DIR, Board, Task, all_boards
 from ..telos import Telos
-from .common import (
-    confirm_revisit,
-    find_task,
-    move_tasks,
-    no_selection,
-    no_such_task,
-    plan_move,
-)
-from .menu import choose_task
+from .common import confirm_revisit, move_tasks, pick_task, plan_move
 
 
 def park_task(telos: "Telos", task: Task, board: Board) -> int:
@@ -26,18 +18,7 @@ def park_task(telos: "Telos", task: Task, board: Board) -> int:
 
 def cmd_park(args):
     telos = Telos()
-    boards = all_boards(telos)
-
-    slug = args.slug or ""
-    if not slug:
-        tasks = [task for board in boards for task in board.tasks()]
-        if (slug := choose_task(tasks=tasks, allow_none=True)) is None:
-            no_selection("telos park <slug>")
-
-    found = find_task(boards, slug)
-    if found is None:
-        no_such_task(slug)
-    board, task = found
+    board, task = pick_task(all_boards(telos), args.slug or "", "telos park <slug>")
     return park_task(telos, task, board)
 
 
