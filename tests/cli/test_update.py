@@ -329,7 +329,23 @@ class TestMigrateMain(InTempDir):
         Path("spec/main/features").mkdir(parents=True)
         self.refuses("cannot move spec/src/features/ to spec/main/features/")
         assert Path("board/ready/a/project.md").read_text() == "src\n"
-        assert Path("src/.git").is_dir() or Path("projects/src/.git").is_dir()
+        assert Path("src/.git").is_dir()
+        assert Path(LEGACY_CONFIG_PATH).is_file()
+        assert not Path("projects/src").exists() and not Path(PROJECTS_PATH).exists()
+
+    def test_refuses_when_projects_main_exists_before_moving_the_legacy_clone(self):
+        self.old_workspace()
+        make_src("projects/main")
+        self.refuses("cannot move src/ to projects/main/")
+        assert Path("src/.git").is_dir()
+        assert Path(LEGACY_CONFIG_PATH).is_file()
+        assert not Path("projects/src").exists()
+
+    def test_legacy_file_with_only_a_main_entry_updates(self):
+        Path(LEGACY_CONFIG_PATH).write_text("project:\n  main: {repo: b}\n")
+        self.update()
+        assert list(load_yaml(Path(PROJECTS_PATH).read_text())) == ["main"]
+        assert not Path(LEGACY_CONFIG_PATH).exists()
 
     def test_refuses_when_both_entries_exist(self):
         Path(PROJECTS_PATH).parent.mkdir()

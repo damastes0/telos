@@ -109,10 +109,12 @@ class Telos:
                 )
             self.config[section] = {**self.config.get(section, {}), **(values or {})}
         if self.legacy:
+            has_legacy_src = LEGACY_DEFAULT_PROJECT in self.config
             legacy_src = self.config.pop(LEGACY_DEFAULT_PROJECT, {})
             projects = self.config.setdefault("project", {})
-            # the legacy top-level `src:` is the default project
-            projects.setdefault(LEGACY_DEFAULT_PROJECT, legacy_src)
+            # the legacy top-level `src:` is the default project; without it there is no entry to rename
+            if has_legacy_src:
+                projects.setdefault(LEGACY_DEFAULT_PROJECT, legacy_src)
             projects_file, key = LEGACY_CONFIG_PATH, "project."
             # seeds .telos/projects.yml on save, so its comments carry over
             self.loaded_projects = (self.loaded or {}).get("project")
@@ -270,11 +272,12 @@ class Telos:
             self.repoint_task_clones(old_origin, os.path.abspath(target))
         ignore_projects_dir()
 
-    def migrate_main(self) -> None:
-        """Rename the default project from `src` to `main`: its config entry,
-        its clone, the `project.md` files and its features dir; refuses, changing
-        nothing, when a target already exists."""
-        old_clone = os.path.join(PROJECTS_DIR, LEGACY_DEFAULT_PROJECT)
+    def check_main_targets(self) -> None:
+        """Refuse while a target of `migrate_main` already exists; runs before
+        any migration writes, so a refusal changes nothing."""
+        # the legacy `./src` clone is moved to projects/src first, then renamed
+        has_old_clone = os.path.isdir(LEGACY_DEFAULT_PROJECT) and not os.path.islink(LEGACY_DEFAULT_PROJECT)
+        old_clone = LEGACY_DEFAULT_PROJECT if has_old_clone else os.path.join(PROJECTS_DIR, LEGACY_DEFAULT_PROJECT)
         new_clone = os.path.join(PROJECTS_DIR, DEFAULT_PROJECT)
         old_features = os.path.join(SPEC_DIR, LEGACY_DEFAULT_PROJECT, "features")
         new_features = os.path.join(SPEC_DIR, DEFAULT_PROJECT, "features")
@@ -284,6 +287,14 @@ class Telos:
                     f"cannot move {old}/ to {new}/: {new} already exists",
                     f"remove one of {old}/ or {new}/, then run telos update",
                 )
+
+    def migrate_main(self) -> None:
+        """Rename the default project from `src` to `main`: its config entry,
+        its clone, the `project.md` files and its features dir."""
+        old_clone = os.path.join(PROJECTS_DIR, LEGACY_DEFAULT_PROJECT)
+        new_clone = os.path.join(PROJECTS_DIR, DEFAULT_PROJECT)
+        old_features = os.path.join(SPEC_DIR, LEGACY_DEFAULT_PROJECT, "features")
+        new_features = os.path.join(SPEC_DIR, DEFAULT_PROJECT, "features")
         if self.entry_renamed:
             self.save()
             print(f"renamed project {LEGACY_DEFAULT_PROJECT} to {DEFAULT_PROJECT} in {PROJECTS_PATH}")
@@ -326,6 +337,7 @@ class Telos:
     def update(self) -> int:
         # before any migration writes, so a refusal changes nothing
         self.check_entry_conflict()
+        self.check_main_targets()
         self.migrate_config()
         self.migrate_projects()
         self.migrate_main()
