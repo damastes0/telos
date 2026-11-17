@@ -44,7 +44,7 @@ class TestProjectCommand(InTempDir):
     def test_add_saves_entry(self):
         remote = make_remote("lib.git")
         self.assertEqual(run("project", "add", remote)[0], 0)
-        self.assertTrue(os.path.isdir("lib/.git"))
+        self.assertTrue(os.path.isdir("projects/lib/.git"))
         entry = Telos().projects["lib"]
         self.assertEqual((entry["repo"], entry["mode"]), (remote, "rw"))
 
@@ -53,12 +53,12 @@ class TestProjectCommand(InTempDir):
         run("project", "add", remote)
         run("project", "add", remote, answers=["lib2"])
         self.assertIn("lib2", Telos().projects)
-        self.assertTrue(os.path.isdir("lib2/.git"))
+        self.assertTrue(os.path.isdir("projects/lib2/.git"))
 
     def test_name_flag_skips_prompt(self):
         remote = make_remote("src")
         self.assertEqual(run("project", "add", remote, "--name", "webcore")[0], 0)
-        self.assertTrue(os.path.isdir("webcore/.git"))
+        self.assertTrue(os.path.isdir("projects/webcore/.git"))
         self.assertIn("webcore", Telos().projects)
 
     def test_taken_name_flag_exits_1(self):
@@ -68,13 +68,13 @@ class TestProjectCommand(InTempDir):
         self.assertEqual(code, 1)
         self.assertIn("error: project name lib is taken", err)
         self.assertIn(f"fix: telos project add {other} --name <other-name>", err)
-        self.assertFalse(os.path.exists("other"))
+        self.assertFalse(os.path.exists("projects/other"))
 
     def test_ro_is_pinned_to_a_tag(self):
         remote = make_remote("lib", tag="v1")
         run("project", "add", remote, "v1", "--ro")
         self.assertEqual(Telos().projects["lib"]["mode"], "ro")
-        self.assertEqual(git("lib", "describe", "--tags").strip(), "v1")
+        self.assertEqual(git("projects/lib", "describe", "--tags").strip(), "v1")
 
     def test_list(self):
         remote = make_remote("lib")
@@ -89,7 +89,7 @@ class TestProjectCommand(InTempDir):
         self.assertEqual(code, 1)
         self.assertIn("error: lib is targeted by: t", err)
         self.assertIn("fix: telos drop t", err)
-        self.assertTrue(os.path.isdir("lib"))
+        self.assertTrue(os.path.isdir("projects/lib"))
 
     def test_remove_refused_while_a_parked_task_targets_it(self):
         run("project", "add", make_remote("lib"))
@@ -98,13 +98,31 @@ class TestProjectCommand(InTempDir):
         code, _, err = run("project", "remove", "lib", answers=["y"])
         self.assertEqual(code, 1)
         self.assertIn("error: lib is targeted by: t", err)
-        self.assertTrue(os.path.isdir("lib"))
+        self.assertTrue(os.path.isdir("projects/lib"))
 
     def test_remove(self):
         run("project", "add", make_remote("lib"))
         self.assertEqual(run("project", "remove", "lib", answers=["y"])[0], 0)
-        self.assertFalse(os.path.exists("lib"))
+        self.assertFalse(os.path.exists("projects/lib"))
         self.assertNotIn("lib", Telos().projects)
+
+    def test_add_sees_an_old_path_clone_as_taken(self):
+        os.mkdir("lib")
+        code, _, err = run("project", "add", make_remote("lib"), "--name", "lib")
+        self.assertEqual(code, 1)
+        self.assertIn("error: project name lib is taken", err)
+
+    def test_remove_deletes_an_old_path_clone(self):
+        run("project", "add", make_remote("lib"))
+        os.rename("projects/lib", "lib")
+        self.assertEqual(run("project", "remove", "lib", answers=["y"])[0], 0)
+        self.assertFalse(os.path.exists("lib"))
+
+    def test_remove_prompt_names_the_clone_path(self):
+        run("project", "add", make_remote("lib"))
+        with mock.patch("telos.cli.project.ask_yes", return_value=False) as ask:
+            run("project", "remove", "lib")
+        self.assertIn("delete projects/lib/?", ask.call_args.args[0])
 
     def test_remove_refuses_src(self):
         code, _, err = run("project", "remove", "src")
@@ -151,9 +169,10 @@ class TestProjectFeatures(InTempDir):
 
 
 def make_repo(name):
-    """A repo `name` with a `develop` branch, next to src."""
-    subprocess.run(["git", "init", "-q", "-b", "develop", name], check=True)
-    git(name, "commit", "-q", "--allow-empty", "-m", "init")
+    """A project clone `projects/<name>` with a `develop` branch, next to src."""
+    path = os.path.join("projects", name)
+    subprocess.run(["git", "init", "-q", "-b", "develop", path], check=True)
+    git(path, "commit", "-q", "--allow-empty", "-m", "init")
 
 
 class TestProjectTarget(InTelosDir):
@@ -214,14 +233,14 @@ class TestProjectTarget(InTelosDir):
         git(clone, "commit", "-q", "-m", "work")
         os.makedirs("board/done", exist_ok=True)
         os.rename("board/inprogress/a", "board/done/a")
-        src_head = git("src", "rev-parse", "HEAD")
+        src_head = git("projects/src", "rev-parse", "HEAD")
 
         with redirect_stdout(StringIO()), mock.patch.object(common, "compact_task", return_value=True):
             self.assertEqual(merge.cmd_merge(SimpleNamespace(task="a")), 0)
             self.assertEqual(accept.cmd_accept(SimpleNamespace(slug=None)), 0)
 
-        self.assertEqual(git("lib", "show", "develop:f.txt"), "x")
-        self.assertEqual(git("src", "rev-parse", "HEAD"), src_head)
+        self.assertEqual(git("projects/lib", "show", "develop:f.txt"), "x")
+        self.assertEqual(git("projects/src", "rev-parse", "HEAD"), src_head)
 
     def test_add_refuses_ro_target(self):
         self.make_task("backlog", "a", "docs")

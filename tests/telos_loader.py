@@ -80,12 +80,12 @@ def git(path, *args):
     return subprocess.run(["git", "-C", path, *args], check=True, capture_output=True, text=True).stdout
 
 
-def make_src():
-    """Create a `src` git repo with a `develop` branch for tasks to clone."""
+def make_src(path="projects/src"):
+    """Create the `src` project, a git repo with a `develop` branch for tasks to clone."""
     env = dict(GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@t", GIT_COMMITTER_NAME="t", GIT_COMMITTER_EMAIL="t@t")
     os.environ.update(env)
-    subprocess.run(["git", "init", "-q", "-b", "develop", "src"], check=True)
-    subprocess.run(["git", "-C", "src", "commit", "-q", "--allow-empty", "-m", "init"], check=True)
+    subprocess.run(["git", "init", "-q", "-b", "develop", path], check=True)
+    subprocess.run(["git", "-C", path, "commit", "-q", "--allow-empty", "-m", "init"], check=True)
 
 
 def make_task_dir(path):

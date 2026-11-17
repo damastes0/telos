@@ -55,7 +55,7 @@ class TestStatus(InTempDir):
     def test_src_merge_does_not_hide_another_projects_changes(self):
         make_src()
         run("project", "add", make_remote("lib"))
-        Path("lib/dirty.txt").write_text("x")
+        Path("projects/lib/dirty.txt").write_text("x")
         merging = mock.Mock()
         merging.name = "some_task"
         with mock.patch.object(common, "merging_task", return_value=merging):

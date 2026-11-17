@@ -16,6 +16,10 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   without a merge in progress it shows a menu of `board/manual`.
 
 ### Changed
+- Every project clone lives in `projects/<name>/` (was `./<name>/`, `src/` for the default one):
+  `telos init`, `telos project add` and `telos project remove` use it, and `projects/` is
+  gitignored. `telos update` moves the old clones (refusing on a name clash); until then every
+  command still finds a clone at the old path.
 - `.telos.yaml` is split into `.telos/config.yml` (`agent`, `env`, `skills`, `archive`) and
   `.telos/projects.yml` (a `<name>: {repo, branch, mode}` map). `.telos.yaml` is still read when
   `.telos/` is missing and is never written; `telos update` splits it into the new files and

@@ -134,19 +134,19 @@ class TestTask(InTempDir):
         t = Telos()
         t.projects["src"].update(repo=os.path.abspath("origin.git"), branch="develop")
         t.update()
-        subprocess.run(["git", "clone", "-q", "-b", "develop", "origin.git", "src"], check=True)
+        subprocess.run(["git", "clone", "-q", "-b", "develop", "origin.git", "projects/src"], check=True)
         name = "x"
         make_task("ready", name)
         task = t.board.ready.task(name)
         # as in sync_src: the task clones src/, never the remote
-        task.src.clone(SRC_DIR, t.projects["src"]["branch"], name)
+        task.src.clone("projects/src", t.projects["src"]["branch"], name)
         work_dir = task.src.path
         assert git(work_dir, "branch", "--show-current").strip() == name
 
         Path(work_dir, "feature.txt").write_text("done\n")
         shutil.move(f"board/ready/{name}", "board/done/")
         t.board.done.task(name).src_land()
-        files = git("src", "ls-tree", "--name-only", name)
+        files = git("projects/src", "ls-tree", "--name-only", name)
         assert files.split() == ["feature.txt"], files
         # landing pushes into src/ only, never to the shared remote
         assert not git("origin.git", "branch", "--list", name).strip()
@@ -156,7 +156,7 @@ class TestTask(InTempDir):
         t.save()
         assert merge.cmd_merge(SimpleNamespace(task=name)) == 0
         assert t.repo("src").rev("MERGE_HEAD")
-        staged = git("src", "diff", "--cached", "--name-only")
+        staged = git("projects/src", "diff", "--cached", "--name-only")
         assert staged.split() == ["feature.txt"], staged
         # not archived while its branch is being merged
         assert Path("board/done", name).is_dir()
@@ -183,7 +183,7 @@ class TestTask(InTempDir):
         assert merge.cmd_merge(SimpleNamespace(task=name)) == 0
         assert accept.cmd_accept(SimpleNamespace(slug=None)) == 0
         assert not t.repo("src").has_branch(name)
-        log = git("src", "log", "-1", "--format=%s")
+        log = git("projects/src", "log", "-1", "--format=%s")
         assert log.startswith("Merge branch"), log
         archived = Path(BOARD_ARCHIVE_DIR, name)
         assert archived.is_dir() and not Path(archived, "src").exists()
@@ -203,7 +203,7 @@ class TestTask(InTempDir):
         t.update()
         for name in ("unchanged", "x"):
             make_task("done", name)
-            t.board.done.task(name).src.clone("src", "develop", name)
+            t.board.done.task(name).src.clone("projects/src", "develop", name)
 
         # nothing changed in the clone: archived without a merge
         assert merge.cmd_merge(SimpleNamespace(task="unchanged")) == 0
@@ -218,7 +218,7 @@ class TestTask(InTempDir):
         git(clone, "add", ".")
         git(clone, "commit", "-q", "-m", "agent")
         assert merge.cmd_merge(SimpleNamespace(task=name)) == 0
-        staged = git("src", "diff", "--cached", "--name-only")
+        staged = git("projects/src", "diff", "--cached", "--name-only")
         assert staged.split() == ["feature.txt"], staged
 
     def test_settle_steps(self):
@@ -226,47 +226,47 @@ class TestTask(InTempDir):
         make_src()
         assert common.settle_steps(Telos()) == []
 
-        Path("src/dirty.txt").write_text("x\n")
-        assert common.settle_steps(Telos()) == ["commit or discard the uncommitted changes in src/"]
-        git("src", "checkout", "-q", "-b", "x")
-        git("src", "add", ".")
-        git("src", "commit", "-q", "-m", "x")
-        git("src", "checkout", "-q", "develop")
+        Path("projects/src/dirty.txt").write_text("x\n")
+        assert common.settle_steps(Telos()) == ["commit or discard the uncommitted changes in projects/src/"]
+        git("projects/src", "checkout", "-q", "-b", "x")
+        git("projects/src", "add", ".")
+        git("projects/src", "commit", "-q", "-m", "x")
+        git("projects/src", "checkout", "-q", "develop")
         # unmerged branch without a task
         assert common.settle_steps(Telos()) == [
-            "branch x: no task on the board, merge it or delete it in src/ (git branch -D x)"
+            "branch x: no task on the board, merge it or delete it in projects/src/ (git branch -D x)"
         ]
 
-        git("src", "merge", "-q", "x")
+        git("projects/src", "merge", "-q", "x")
         assert common.settle_steps(Telos()) == []
 
     def test_settle_steps_ignores_release_merge(self):
         make_src()
-        git("src", "branch", "main")
-        Path("src/dev.txt").write_text("x\n")
-        git("src", "add", ".")
-        git("src", "commit", "-q", "-m", "dev")
-        git("src", "checkout", "-q", "main")
-        git("src", "merge", "-q", "--no-ff", "-m", "release", "develop")
-        git("src", "checkout", "-q", "develop")
+        git("projects/src", "branch", "main")
+        Path("projects/src/dev.txt").write_text("x\n")
+        git("projects/src", "add", ".")
+        git("projects/src", "commit", "-q", "-m", "dev")
+        git("projects/src", "checkout", "-q", "main")
+        git("projects/src", "merge", "-q", "--no-ff", "-m", "release", "develop")
+        git("projects/src", "checkout", "-q", "develop")
         assert common.settle_steps(Telos()) == []
 
-        git("src", "checkout", "-q", "main")
-        Path("src/hotfix.txt").write_text("x\n")
-        git("src", "add", ".")
-        git("src", "commit", "-q", "-m", "hotfix")
-        git("src", "checkout", "-q", "develop")
+        git("projects/src", "checkout", "-q", "main")
+        Path("projects/src/hotfix.txt").write_text("x\n")
+        git("projects/src", "add", ".")
+        git("projects/src", "commit", "-q", "-m", "hotfix")
+        git("projects/src", "checkout", "-q", "develop")
         assert common.settle_steps(Telos()) == [
-            "branch main: no task on the board, merge it or delete it in src/ (git branch -D main)"
+            "branch main: no task on the board, merge it or delete it in projects/src/ (git branch -D main)"
         ]
 
     def test_settle_steps_allow_ready(self):
         make_src()
-        git("src", "checkout", "-q", "-b", "x")
-        Path("src/x.txt").write_text("x\n")
-        git("src", "add", ".")
-        git("src", "commit", "-q", "-m", "x")
-        git("src", "checkout", "-q", "develop")
+        git("projects/src", "checkout", "-q", "-b", "x")
+        Path("projects/src/x.txt").write_text("x\n")
+        git("projects/src", "add", ".")
+        git("projects/src", "commit", "-q", "-m", "x")
+        git("projects/src", "checkout", "-q", "develop")
         make_task("ready", "x")
         assert "task is still active" in common.settle_steps(Telos())[0]
         assert common.settle_steps(Telos(), allow_ready=True) == []
@@ -278,12 +278,12 @@ class TestTask(InTempDir):
     def test_task_src_refresh(self):
         make_src()
         task = Vcs("task")
-        task.clone("src", "develop", "x")
+        task.clone("projects/src", "develop", "x")
         Path("task/work.txt").write_text("wip\n")  # uncommitted work survives
 
-        Path("src/base.txt").write_text("new\n")
-        git("src", "add", ".")
-        git("src", "commit", "-q", "-m", "base moved")
+        Path("projects/src/base.txt").write_text("new\n")
+        git("projects/src", "add", ".")
+        git("projects/src", "commit", "-q", "-m", "base moved")
         assert task.refresh("develop")
         assert Path("task/base.txt").exists() and Path("task/work.txt").exists()
 
@@ -291,8 +291,8 @@ class TestTask(InTempDir):
         git("task", "add", ".")
         Path("task/base.txt").write_text("mine\n")
         git("task", "commit", "-q", "-am", "mine")
-        Path("src/base.txt").write_text("theirs\n")
-        git("src", "commit", "-q", "-am", "theirs")
+        Path("projects/src/base.txt").write_text("theirs\n")
+        git("projects/src", "commit", "-q", "-am", "theirs")
         assert not task.refresh("develop")
         assert task.rebasing()
         git("task", "rebase", "--abort")

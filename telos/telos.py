@@ -9,6 +9,7 @@ from .config import (
     CONFIG_DEFAULT,
     CONFIG_PATH,
     LEGACY_CONFIG_PATH,
+    PROJECTS_DIR,
     PROJECTS_PATH,
     TELOS_DIR,
     Config,
@@ -17,6 +18,7 @@ from .config import (
     SkillSettings,
     config_yaml,
     migrate_agent_model,
+    project_path,
     sync_mapping,
 )
 from .error import fail
@@ -134,7 +136,7 @@ class Telos:
     def export_git_identity(self) -> None:
         """Put the workspace repo's git identity in os.environ, so every git
         commit telos or its agent runs finds an author. The shell wins."""
-        workspace = self.repo(".")
+        workspace = Vcs(".")
         for key, role in (("name", "NAME"), ("email", "EMAIL")):
             value = workspace.config(f"user.{key}")
             if value:
@@ -142,8 +144,8 @@ class Telos:
                 os.environ.setdefault(f"GIT_COMMITTER_{role}", value)
 
     def repo(self, name: str) -> "Vcs":
-        """The checkout of project `name`: `src/` or `<name>/`."""
-        return Vcs(name)
+        """The checkout of project `name`: `projects/<name>/`."""
+        return Vcs(project_path(name))
 
     @property
     def settings(self) -> Config:
@@ -204,6 +206,28 @@ class Telos:
             f"moved {LEGACY_CONFIG_PATH} to {CONFIG_PATH} and {PROJECTS_PATH}, commit the move"
         )
 
+    def migrate_projects(self) -> None:
+        """Move the old `./<name>` clones into `projects/<name>` and gitignore
+        `projects/`; refuses, moving nothing, when a target already exists."""
+        moving = [
+            name
+            for name in self.projects
+            if os.path.isdir(name) and not os.path.islink(name)
+        ]
+        for name in moving:
+            target = os.path.join(PROJECTS_DIR, name)
+            if os.path.exists(target):
+                fail(
+                    f"cannot move {name}/ to {target}/: {target} already exists",
+                    f"remove one of {name}/ or {target}/, then run telos update",
+                )
+        os.makedirs(PROJECTS_DIR, exist_ok=True)
+        for name in moving:
+            target = os.path.join(PROJECTS_DIR, name)
+            shutil.move(name, target)
+            print(f"moved {name}/ to {target}/")
+        ignore_projects_dir()
+
     def remove_skills(self):
         """Delete telos-* skills; update re-renders the current ones."""
         for skill_dir in Path(SKILLS_DIR).glob("telos-*"):
@@ -212,11 +236,15 @@ class Telos:
 
     def update(self) -> int:
         self.migrate_config()
+        self.migrate_projects()
         self.migrate_ideas()
         self.migrate_ready()
         self.remove_skills()
         variables = {
-            "src_dir": SRC_DIR,
+            # the default project's clone in the workspace
+            "src_dir": os.path.join(PROJECTS_DIR, "src"),
+            # the clone inside a task dir
+            "clone_dir": SRC_DIR,
             "spec_dir": SPEC_DIR,
             "skills_dir": SKILLS_DIR,
             **{f"board_{name}_dir": path for name, path in STAGES.items()},
@@ -346,6 +374,18 @@ class Telos:
         for key, value in self.settings.env.items():
             env.setdefault(key, os.path.expanduser(str(value)))
         return env
+
+
+def ignore_projects_dir() -> None:
+    """Add `projects/` to .gitignore, creating the file when missing."""
+    path = Path(".gitignore")
+    text = path.read_text() if path.exists() else ""
+    entry = f"{PROJECTS_DIR}/"
+    if entry in text.splitlines():
+        return
+    if text and not text.endswith("\n"):
+        text += "\n"
+    path.write_text(f"{text}{entry}\n")
 
 
 def sandbox_prefix(task_dir: str, state_paths: list[str]) -> list[str]:

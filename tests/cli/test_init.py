@@ -7,7 +7,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
 
-from telos_loader import load_yaml, telos, InTempDir
+from telos_loader import load_yaml, make_src, telos, InTempDir
 from telos.cli import init, plan, ready
 from telos.cli import tree as tree_cmd
 from telos.config import CONFIG_PATH, PROJECTS_PATH
@@ -176,6 +176,23 @@ class TestInit(InTempDir):
             "telos is already initialized here",
             "telos update",
         )
+
+    def test_init_clones_into_projects_and_gitignores_it(self):
+        make_src("origin")
+        args = SimpleNamespace(repo=os.path.abspath("origin"), branch="develop")
+        with mock.patch.object(init, "detect_agents", return_value=[]), \
+                mock.patch.object(Telos, "run_skill"):
+            init.cmd_init(args)
+        assert Path("projects/src/.git").is_dir()
+        assert not Path("src").exists()
+        assert "projects/" in Path(".gitignore").read_text().splitlines()
+
+    def test_init_without_repo_still_gitignores_projects(self):
+        args = SimpleNamespace(repo="", branch="develop")
+        with mock.patch.object(init, "detect_agents", return_value=[]), \
+                mock.patch.object(Telos, "run_skill"):
+            init.cmd_init(args)
+        assert Path(".gitignore").read_text() == "projects/\n"
 
     def test_init_keeps_chosen_default_without_forcing_claude(self):
         args = SimpleNamespace(repo=None, branch="main")

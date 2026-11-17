@@ -171,7 +171,7 @@ Run one command per Bash call. Write files with Write, not shell redirects.
    7. Run `telos project` to list the workspace projects and their modes.
       Each task changes exactly one project.
       A `ro` project is read-only.
-   8. The agent that does the task can change only its clone `<task dir>/{{ src_dir }}`.
+   8. The agent that does the task can change only its clone `<task dir>/{{ clone_dir }}`.
       The top-level `{{ src_dir }}`, `{{ spec_dir }}`, `AGENTS.md` and `.claude/` are read-only to it.
       A generated file outside the clone changes through its source in `{{ src_dir }}`.
       Put any other change outside the clone under **Out of scope** as a manual step for the user.

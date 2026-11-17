@@ -28,8 +28,8 @@ Upgrading? See [CHANGELOG.md](CHANGELOG.md) for what changed.
 ```bash
 telos                             # print help
 telos --version                   # print the installed version
-telos init [<repo> [<branch>]]    # write config, spec and skills; optionally clone <repo> into src/ (branch defaults to develop); refuses when `.telos/config.yml` (or the old `.telos.yaml`) already exists, use `telos update` instead
-telos update                      # re-render templates; an existing `AGENTS.md` is kept, the telos line is appended only if missing
+telos init [<repo> [<branch>]]    # write config, spec and skills; optionally clone <repo> into projects/src/ and gitignore projects/ (branch defaults to develop); refuses when `.telos/config.yml` (or the old `.telos.yaml`) already exists, use `telos update` instead
+telos update                      # move the old ./<name>/ project clones into projects/<name>/ (refused when a target exists), gitignore projects/, re-render templates; an existing `AGENTS.md` is kept, the telos line is appended only if missing
 telos idea [<text>]               # capture an idea; no arg: opens $EDITOR for the text (empty text cancels), <text>: used as given
 telos propose                     # menu: work on an idea (board/ideas) or update a proposed task, 0 (default) opens $EDITOR for the new task's description (empty text cancels)
 telos propose <slug>              # propose an idea (moved to board/propose once it has a description.md) or revisit a proposal
@@ -42,7 +42,7 @@ telos revisit [<slug>]            # move a task (also a parked one: to board/pro
 telos tree                        # show task dependencies across done/manual/review/inprogress/ready/backlog/propose/ideas (propose tasks tagged proposed/revisited)
 telos status                      # count tasks per stage (and parked) and check every rw project
 telos project                     # list projects: name, repo, branch, mode
-telos project add <url> [<branch>] [--ro] [--name <name>]   # clone a project into ./<name>/; --ro pins the branch or tag; --name sets the name and never prompts (exits 1 if taken)
+telos project add <url> [<branch>] [--ro] [--name <name>]   # clone a project into projects/<name>/; --ro pins the branch or tag; --name sets the name and never prompts (exits 1 if taken)
 telos project remove <name>       # delete a project's clone and config entry, refused while a task targets it
 telos run [-f] [task]           # advance active tasks until all are done; -f retries blocked tasks; task runs only that task until it is done; with nothing active, hints at the next step; a task without `implementation.md` is not worked on, it goes back to propose (or stays, with a `telos revisit` hint, when that needs a confirmation)
 /telos-run <task>                 # agent chat: runs `telos run <task>` and reports the next step
