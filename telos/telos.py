@@ -197,7 +197,19 @@ class Telos:
         agent_model = settings.agent_settings(self.agent(skill)).model
         return configured or agent_model
 
+    def check_entry_conflict(self) -> None:
+        """Refuse while both a `src` and a `main` project entry exist: saving
+        would drop the `src` one."""
+        if self.entry_conflict:
+            fail(
+                f"cannot rename project {LEGACY_DEFAULT_PROJECT} to {DEFAULT_PROJECT}: "
+                f"both are in {self.settings_file}",
+                f"remove one of the {LEGACY_DEFAULT_PROJECT} or {DEFAULT_PROJECT} entries "
+                f"in {self.settings_file}, then run telos update",
+            )
+
     def save(self):
+        self.check_entry_conflict()
         config = dict(self.config)
         # agent stanzas with no fields would only add noise to the YAML
         config["agent"] = {
@@ -266,13 +278,6 @@ class Telos:
         new_clone = os.path.join(PROJECTS_DIR, DEFAULT_PROJECT)
         old_features = os.path.join(SPEC_DIR, LEGACY_DEFAULT_PROJECT, "features")
         new_features = os.path.join(SPEC_DIR, DEFAULT_PROJECT, "features")
-        if self.entry_conflict:
-            fail(
-                f"cannot rename project {LEGACY_DEFAULT_PROJECT} to {DEFAULT_PROJECT}: "
-                f"both are in {PROJECTS_PATH}",
-                f"remove one of the {LEGACY_DEFAULT_PROJECT} or {DEFAULT_PROJECT} entries "
-                f"in {PROJECTS_PATH}, then run telos update",
-            )
         for old, new in ((old_clone, new_clone), (old_features, new_features)):
             if os.path.exists(old) and os.path.exists(new):
                 fail(
@@ -319,6 +324,8 @@ class Telos:
                 shutil.rmtree(skill_dir)
 
     def update(self) -> int:
+        # before any migration writes, so a refusal changes nothing
+        self.check_entry_conflict()
         self.migrate_config()
         self.migrate_projects()
         self.migrate_main()

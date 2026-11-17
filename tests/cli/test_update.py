@@ -338,6 +338,26 @@ class TestMigrateMain(InTempDir):
         self.refuses("cannot rename project src to main")
         assert "src" in load_yaml(Path(PROJECTS_PATH).read_text())
 
+    def test_refuses_a_legacy_file_with_both_entries_and_keeps_it(self):
+        legacy = "project:\n  src: {repo: a}\n  main: {repo: b}\n"
+        Path(LEGACY_CONFIG_PATH).write_text(legacy)
+        self.refuses("cannot rename project src to main")
+        assert Path(LEGACY_CONFIG_PATH).read_text() == legacy
+        assert not Path(PROJECTS_PATH).exists()
+
+    def test_save_refuses_while_both_entries_exist(self):
+        Path(PROJECTS_PATH).parent.mkdir()
+        Path(CONFIG_PATH).write_text("env: {}\n")
+        Path(PROJECTS_PATH).write_text("src: {repo: a}\nmain: {repo: b}\n")
+        self.assert_error(Telos().save, "cannot rename project src to main", "then run telos update")
+        assert "src" in load_yaml(Path(PROJECTS_PATH).read_text())
+
+    def test_features_dir_uses_the_legacy_dir_before_update(self):
+        from telos.cli.common import features_dir
+
+        self.old_workspace()
+        assert features_dir(Telos(), "main") == "spec/src/features"
+
 
 class TestMigrateIdeas(InTempDir):
     def test_update_moves_idea_only_dirs_to_ideas(self):
