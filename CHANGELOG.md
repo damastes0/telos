@@ -16,6 +16,10 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   without a merge in progress it shows a menu of `board/manual`.
 
 ### Changed
+- `.telos.yaml` is split into `.telos/config.yml` (`agent`, `env`, `skills`, `archive`) and
+  `.telos/projects.yml` (a `<name>: {repo, branch, mode}` map). `.telos.yaml` is still read when
+  `.telos/` is missing and is never written; `telos update` splits it into the new files and
+  removes it (commit the move). `telos init` writes the new files.
 - The stages of `telos run` (inprogress, review, rebase) run unattended: each is a headless agent
   session started inside `bwrap`, for claude and copilot alike. It can write only inside the task
   directory (clone included), the temp directory and the agent's own state; reads and the network

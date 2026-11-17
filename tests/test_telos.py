@@ -7,12 +7,12 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from telos_loader import InTempDir, make_task_dir
-from telos.config import CONFIG_PATH
+from telos_loader import InTempDir, InTelosDir, make_task_dir
+from telos.config import CONFIG_PATH, PROJECTS_PATH
 from telos.telos import Telos, sandbox_prefix
 
 
-class TestRunSkillModel(InTempDir):
+class TestRunSkillModel(InTelosDir):
     def model_for(self, name):
         """The --model run_skill passes to claude for skill `name`."""
         with mock.patch.object(subprocess, "run") as run:
@@ -104,7 +104,7 @@ class TestRunSkillModel(InTempDir):
         assert self.model_for("telos-init") is None
 
 
-class TestSkillEnv(InTempDir):
+class TestSkillEnv(InTelosDir):
     def env(self, config="env:\n  WEBCORE_PATH: ~/x\n", **shell):
         if config:
             Path(CONFIG_PATH).write_text(config)
@@ -182,7 +182,7 @@ def bwrap_runs():
     return probe.returncode == 0
 
 
-class TestRunStageSandbox(InTempDir):
+class TestRunStageSandbox(InTelosDir):
     def stage_cmd(self, config=""):
         """(bwrap prefix, agent argv) that run_stage launches for task x in review."""
         if config:
@@ -300,7 +300,7 @@ class TestStageSkills:
             assert not (skills_dir / f"telos-{stage}").exists()
 
 
-class TestConfigShape(InTempDir):
+class TestConfigShape(InTelosDir):
     def load(self, text):
         Path(CONFIG_PATH).write_text(text)
         return Telos()
@@ -314,10 +314,11 @@ class TestConfigShape(InTempDir):
         assert "TypeError" not in err
 
     def test_scalar_project_names_the_project(self):
+        Path(PROJECTS_PATH).write_text("api: some-url\n")
         err = self.assert_error(
-            lambda: self.load("project:\n  api: some-url\n"),
-            "project.api must be a mapping",
-            f"edit project.api in {CONFIG_PATH}",
+            lambda: self.load(""),
+            "api must be a mapping",
+            f"edit api in {PROJECTS_PATH}",
         )
         assert "TypeError" not in err
 
@@ -330,4 +331,5 @@ class TestConfigShape(InTempDir):
         assert "TypeError" not in err
 
     def test_empty_section_and_project_still_load(self):
-        self.load("agent:\nproject:\n  api:\n")
+        Path(PROJECTS_PATH).write_text("api:\n")
+        self.load("agent:\n")

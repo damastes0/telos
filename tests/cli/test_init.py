@@ -10,7 +10,7 @@ from unittest import mock
 from telos_loader import load_yaml, telos, InTempDir
 from telos.cli import init, plan, ready
 from telos.cli import tree as tree_cmd
-from telos.config import CONFIG_PATH
+from telos.config import CONFIG_PATH, PROJECTS_PATH
 from telos.telos import Telos
 
 
@@ -50,7 +50,7 @@ class TestCli(InTempDir):
     def test_refuses_outside_project(self):
         self.assert_error(
             lambda: self.run_main("tree"),
-            f"not a telos project: no .telos.yaml in {os.getcwd()}",
+            f"not a telos project: no {CONFIG_PATH} in {os.getcwd()}",
             "telos init",
         )
         assert os.listdir(".") == []
@@ -60,11 +60,25 @@ class TestCli(InTempDir):
         self.assert_error(
             lambda: self.run_main("tree"),
             "not a telos project",
-            "touch .telos.yaml && telos update",
+            "mkdir -p .telos && touch .telos/config.yml && telos update",
         )
 
-    def test_empty_config_is_a_project(self):
+    def test_legacy_config_is_a_project(self):
+        Path(".telos.yaml").touch()
+        assert self.run_main("tree") == 0
+
+    def test_help_works_without_config(self):
+        with self.assertRaises(SystemExit) as raised, \
+                contextlib.redirect_stdout(io.StringIO()):
+            self.run_main("-h")
+        assert raised.exception.code == 0
+
+    def touch_config(self):
+        Path(CONFIG_PATH).parent.mkdir(exist_ok=True)
         Path(CONFIG_PATH).touch()
+
+    def test_empty_config_is_a_project(self):
+        self.touch_config()
         assert self.run_main("tree") == 0
 
     def test_init_runs_without_config(self):
@@ -72,7 +86,7 @@ class TestCli(InTempDir):
 
     def run_main_raising(self, error):
         """Run `telos tree` with cmd_tree raising `error`; return (exit code, stderr)."""
-        Path(CONFIG_PATH).touch()
+        self.touch_config()
         buf = io.StringIO()
         with mock.patch.object(sys, "argv", ["telos", "tree"]), \
                 mock.patch.object(tree_cmd, "cmd_tree", side_effect=error), \
@@ -96,7 +110,7 @@ class TestCli(InTempDir):
 
     def test_unexpected_exception_message(self):
         buf = io.StringIO()
-        Path(CONFIG_PATH).touch()
+        self.touch_config()
         with mock.patch.object(sys, "argv", ["telos", "tree"]), \
                 mock.patch.object(tree_cmd, "cmd_tree", side_effect=ValueError("bad")), \
                 contextlib.redirect_stderr(buf), self.assertRaises(SystemExit) as raised:
@@ -106,7 +120,7 @@ class TestCli(InTempDir):
         assert "fix: rerun with TELOS_DEBUG=1 and report the traceback" in buf.getvalue()
 
     def test_unexpected_exception_reraises_with_telos_debug(self):
-        Path(CONFIG_PATH).touch()
+        self.touch_config()
         with mock.patch.object(sys, "argv", ["telos", "tree"]), \
                 mock.patch.object(tree_cmd, "cmd_tree", side_effect=ValueError("bad")), \
                 mock.patch.dict(os.environ, {"TELOS_DEBUG": "1"}), \
@@ -139,6 +153,7 @@ class TestPlatform(InTempDir):
 
 class TestInit(InTempDir):
     def assert_init_refuses(self, content):
+        Path(CONFIG_PATH).parent.mkdir()
         Path(CONFIG_PATH).write_text(content)
         before = Path(CONFIG_PATH).read_bytes()
         self.assert_error(
@@ -154,6 +169,14 @@ class TestInit(InTempDir):
     def test_init_refuses_empty_config(self):
         self.assert_init_refuses("")
 
+    def test_init_refuses_legacy_config(self):
+        Path(".telos.yaml").write_text("")
+        self.assert_error(
+            lambda: init.cmd_init(SimpleNamespace(repo="", branch="develop")),
+            "telos is already initialized here",
+            "telos update",
+        )
+
     def test_init_keeps_chosen_default_without_forcing_claude(self):
         args = SimpleNamespace(repo=None, branch="main")
         both = ["claude", "copilot"]
@@ -164,6 +187,8 @@ class TestInit(InTempDir):
         config = Telos().config
         assert config["agent"]["default"] == "copilot"
         assert not config["skills"]
-        saved = load_yaml(Path(".telos.yaml").read_text())["agent"]
+        saved = load_yaml(Path(CONFIG_PATH).read_text())["agent"]
         assert saved["claude"]["cli"] == "claude"
         assert saved["copilot"]["cli"] == "copilot"
+        assert load_yaml(Path(PROJECTS_PATH).read_text())["src"]["branch"] == "main"
+        assert not Path(".telos.yaml").exists()

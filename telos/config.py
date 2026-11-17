@@ -9,7 +9,11 @@ from ruamel.yaml.comments import CommentedMap
 from .board import BOARD_PARKED_DIR, Board, all_boards
 from .vcs import Vcs
 
-CONFIG_PATH = ".telos.yaml"
+TELOS_DIR = ".telos"
+CONFIG_PATH = ".telos/config.yml"
+PROJECTS_PATH = ".telos/projects.yml"
+# read when .telos/ is missing, never written
+LEGACY_CONFIG_PATH = ".telos.yaml"
 PROJECT_DEFAULT = {"repo": "", "branch": "develop", "mode": "rw"}
 CONFIG_DEFAULT = {
     "agent": {},
@@ -47,7 +51,8 @@ class Project:
 
 @dataclass
 class Config:
-    """Typed view of the loaded `.telos.yaml` dict; absent keys take defaults."""
+    """Typed view of the loaded config dict (settings plus a `project` map);
+    absent keys take defaults."""
 
     archive: ArchiveSettings
     projects: dict[str, Project]
@@ -151,7 +156,7 @@ class Projects(dict):
 
 
 def config_yaml() -> YAML:
-    """Round-trip YAML: keeps the comments and key order of `.telos.yaml`."""
+    """Round-trip YAML: keeps the comments and key order of the `.telos/` files."""
     yml = YAML()
     yml.width = 4096
     return yml

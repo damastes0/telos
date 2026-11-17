@@ -1,7 +1,9 @@
+from pathlib import Path
+
 from fakes import FakeAgent
 from telos_loader import InTempDir
 from telos.agents import AGENTS
-from telos.config import CONFIG_PATH
+from telos.config import CONFIG_PATH, LEGACY_CONFIG_PATH
 from telos.telos import Telos
 
 
@@ -36,4 +38,12 @@ class TestAgentSeam(InTempDir):
             lambda: Telos(agents={}).run_skill("telos-idea"),
             "unknown agent",
             CONFIG_PATH,
+        )
+
+    def test_unknown_agent_in_a_legacy_workspace_names_the_legacy_file(self):
+        Path(LEGACY_CONFIG_PATH).write_text("")
+        self.assert_error(
+            lambda: Telos(agents={}).run_skill("telos-idea"),
+            "unknown agent",
+            LEGACY_CONFIG_PATH,
         )

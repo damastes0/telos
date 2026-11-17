@@ -7,6 +7,7 @@ from telos_loader import dump_yaml, load_yaml, InTempDir
 from telos.cli import init, update
 from telos import telos as telos_module
 from telos.board import TYPES
+from telos.config import CONFIG_PATH, LEGACY_CONFIG_PATH, PROJECTS_PATH
 from telos.telos import SKILLS_DIR, TEMPLATES, TEMPLATES_DIR, Telos
 
 
@@ -210,13 +211,61 @@ class TestUpdateAgents(InTempDir):
         with mock.patch.object(update, "detect_agents", return_value=both):
             update.cmd_update(SimpleNamespace())
             assert Telos().config["agent"]["default"] == "claude"
-            config = load_yaml(Path(".telos.yaml").read_text())
+            config = load_yaml(Path(CONFIG_PATH).read_text())
             assert config["agent"]["claude"]["cli"] == "claude"
             assert config["agent"]["copilot"]["cli"] == "copilot"
             config["agent"]["default"] = "copilot"
-            Path(".telos.yaml").write_text(dump_yaml(config))
+            Path(CONFIG_PATH).write_text(dump_yaml(config))
             update.cmd_update(SimpleNamespace())
         assert Telos().config["agent"]["default"] == "copilot"
+
+
+class TestMigrateConfig(InTempDir):
+    LEGACY = (
+        "# my config\n"
+        "env:\n  A: b  # extra env\n"
+        "project:\n  src:\n    repo: r  # the repo\n    branch: main\n    mode: rw\n"
+    )
+
+    def test_update_splits_the_legacy_file_and_a_second_update_is_a_no_op(self):
+        Path(LEGACY_CONFIG_PATH).write_text(self.LEGACY)
+        Telos().update()
+        assert not Path(LEGACY_CONFIG_PATH).exists()
+        config = Path(CONFIG_PATH).read_text()
+        projects = Path(PROJECTS_PATH).read_text()
+        assert "# my config" in config and "# extra env" in config
+        assert "project" not in config
+        assert "# the repo" in projects
+        assert load_yaml(projects)["src"]["branch"] == "main"
+        Telos().update()
+        assert Path(CONFIG_PATH).read_text() == config
+        assert Path(PROJECTS_PATH).read_text() == projects
+
+    def test_legacy_top_level_src_moves_to_projects(self):
+        Path(LEGACY_CONFIG_PATH).write_text("src: {repo: r, branch: main}\n")
+        Telos().update()
+        assert load_yaml(Path(PROJECTS_PATH).read_text())["src"]["repo"] == "r"
+        assert "src" not in load_yaml(Path(CONFIG_PATH).read_text())
+
+    def test_new_layout_wins_and_the_legacy_file_is_left_alone(self):
+        Path(LEGACY_CONFIG_PATH).write_text(self.LEGACY)
+        Path(CONFIG_PATH).parent.mkdir()
+        Path(CONFIG_PATH).write_text("env:\n  NEW: 1\n")
+        Telos().update()
+        assert Path(LEGACY_CONFIG_PATH).read_text() == self.LEGACY
+        assert Telos().config["env"] == {"NEW": 1}
+
+    def test_a_command_works_on_a_workspace_with_only_the_legacy_file(self):
+        Path(LEGACY_CONFIG_PATH).write_text("src: {repo: r, branch: main}\n")
+        assert Telos().base_branch("src") == "main"
+        assert Path(LEGACY_CONFIG_PATH).exists() and not Path(CONFIG_PATH).exists()
+
+    def test_save_never_writes_the_legacy_file(self):
+        Path(LEGACY_CONFIG_PATH).write_text(self.LEGACY)
+        Telos().save()
+        assert Path(LEGACY_CONFIG_PATH).read_text() == self.LEGACY
+        assert "# extra env" in Path(CONFIG_PATH).read_text()
+        assert "# the repo" in Path(PROJECTS_PATH).read_text()
 
 
 class TestMigrateIdeas(InTempDir):

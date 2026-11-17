@@ -10,7 +10,8 @@ Telos guides ideas generation and task management through a kanban-style board o
 | `<project>/` | one git clone per project, listed by `telos project` (`src` by default) |
 | `board/` | the task board, one subdirectory per stage |
 | `{{ skills_dir }}/` | board skills — the same flow the CLI runs, invocable in chat as `/telos-idea`, `/telos-propose` |
-| `.telos.yaml` | config: agent, src repo |
+| `.telos/config.yml` | config: agent, env, skills, archive |
+| `.telos/projects.yml` | the projects: `<name>: {repo, branch, mode}` |
 
 ## Board stages
 
@@ -160,7 +161,7 @@ has an `rw` project besides `src` (`telos project add` moves `{{ spec_dir }}/fea
 `{{ spec_dir }}/src/features/` on the first one, and it stays after that project is removed), else
 `{{ spec_dir }}/features/`. telos does not commit the feature files or that move; you do.
 
-Configured in `.telos.yaml`:
+Configured in `.telos/config.yml`:
 
 ```yaml
 archive:
