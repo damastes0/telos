@@ -1,11 +1,13 @@
-from fakes import FakeVcs
+import subprocess
+
+from telos.vcs import Vcs
 from telos_loader import InTempDir
-from telos.telos import Telos
 
 
-class TestVcsSeam(InTempDir):
-    def test_fake_vcs_runs_no_git(self):
-        telos_obj = Telos(vcs=lambda path: FakeVcs(path, stdout=" M file\n"))
-        repo = telos_obj.repo("src")
+class TestVcs(InTempDir):
+    def test_is_clean_sees_untracked_file_in_real_repo(self):
+        subprocess.run(["git", "init", "-q", "src"], check=True)
+        repo = Vcs("src")
+        assert repo.is_clean()
+        open("src/file", "w").close()
         assert not repo.is_clean()
-        assert repo.commands == [("status", "--porcelain")]
