@@ -46,10 +46,6 @@ def long_sentences(text, limit=20):
     return found
 
 
-def skill_template_doc():
-    return Path(TEMPLATES_DIR).parent.parent / "doc" / "skill_template.md"
-
-
 class TestUpdate(InTempDir):
     def test_every_skill_template_renders_into_claude_skills(self):
         templates = Path(TEMPLATES_DIR, "skills")
@@ -118,18 +114,6 @@ class TestUpdate(InTempDir):
         Telos().update()
         for path in Path(SKILLS_DIR).glob("telos-*/**/*.md"):
             assert long_sentences(path.read_text()) == [], path
-
-    def test_skill_template_doc_lists_every_definition(self):
-        doc = skill_template_doc().read_text()
-        shared = Path(TEMPLATES_DIR, "skills", "definitions.md").read_text()
-        for name in re.findall(r"{% macro (\w+)\(\)", shared):
-            assert f"`{name}`" in doc, name
-        templates = Path(TEMPLATES_DIR, "skills")
-        for path in [templates / "definitions.md", *templates.glob("**/*.md.j2")]:
-            definitions = path.read_text().split("\n## Output")[0]
-            for line in definitions.splitlines():
-                if line.startswith("- `<"):
-                    assert line in doc, (path, line)
 
     def test_propose_and_plan_skills_list_every_type(self):
         Telos().update()

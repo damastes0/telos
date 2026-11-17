@@ -64,7 +64,7 @@
 {%- endmacro %}
 
 {% macro clone() -%}
-- `<clone>` - `<task dir>/{{ src_dir }}`, a clone of the task's project on branch `<slug>`
+- `<clone>` - `<task dir>/{{ clone_dir }}`, a clone of the task's project on branch `<slug>`
 {%- endmacro %}
 
 {% macro next_file() -%}

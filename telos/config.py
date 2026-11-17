@@ -14,7 +14,18 @@ CONFIG_PATH = ".telos/config.yml"
 PROJECTS_PATH = ".telos/projects.yml"
 # read when .telos/ is missing, never written
 LEGACY_CONFIG_PATH = ".telos.yaml"
+PROJECTS_DIR = "projects"
 PROJECT_DEFAULT = {"repo": "", "branch": "develop", "mode": "rw"}
+
+
+def project_path(name: str) -> str:
+    """The clone dir of project `name`: `projects/<name>`, or the old `./<name>`
+    when only that one is a directory."""
+    path = os.path.join(PROJECTS_DIR, name)
+    # shortcut: old layout before telos update, drop with the .telos.yaml read
+    if not os.path.isdir(path) and os.path.isdir(name):
+        return name
+    return path
 CONFIG_DEFAULT = {
     "agent": {},
     "env": {},
@@ -115,17 +126,24 @@ class Projects(dict):
         return os.path.basename(url.rstrip("/")).removesuffix(".git")
 
     def taken(self, name: str) -> bool:
-        return not name or name in self or os.path.exists(name)
+        return (
+            not name
+            or name in self
+            or os.path.exists(os.path.join(PROJECTS_DIR, name))
+            or os.path.exists(name)
+        )
 
     def add(self, name: str, url: str, branch: str | None, ro: bool = False) -> None:
         if self.taken(name):
             raise ValueError(f"Project name `{name}` is taken")
         # an ro project without a branch keeps the remote HEAD
         branch = branch or (None if ro else PROJECT_DEFAULT["branch"])
-        clone = ["git", "clone", *(["-b", branch] if branch else []), url, name]
+        path = os.path.join(PROJECTS_DIR, name)
+        os.makedirs(PROJECTS_DIR, exist_ok=True)
+        clone = ["git", "clone", *(["-b", branch] if branch else []), url, path]
         subprocess.run(clone, check=True)
         if branch is None:
-            branch = Vcs(name).git("rev-parse", "--abbrev-ref", "HEAD").stdout.strip()
+            branch = Vcs(path).git("rev-parse", "--abbrev-ref", "HEAD").stdout.strip()
         self[name] = {"repo": url, "branch": branch, "mode": "ro" if ro else "rw"}
 
     def has_extra_rw(self) -> bool:
@@ -152,7 +170,7 @@ class Projects(dict):
     def remove(self, name: str) -> None:
         self.check_removable(name)
         del self[name]
-        shutil.rmtree(name, ignore_errors=True)
+        shutil.rmtree(project_path(name), ignore_errors=True)
 
 
 def config_yaml() -> YAML:

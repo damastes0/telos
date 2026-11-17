@@ -1,9 +1,9 @@
+import os
 import subprocess
 from pathlib import Path
-from ..board import SRC_DIR
-from ..config import CONFIG_PATH, LEGACY_CONFIG_PATH
+from ..config import CONFIG_PATH, LEGACY_CONFIG_PATH, PROJECTS_DIR
 from ..error import fail
-from ..telos import Telos
+from ..telos import Telos, ignore_projects_dir
 from .common import add_agents, choose_agents, detect_agents
 
 
@@ -14,9 +14,10 @@ def cmd_init(args):
     telos = Telos()
     telos.projects["src"].update(repo=args.repo, branch=args.branch)
     if args.repo:
-        subprocess.run(
-            ["git", "clone", "-b", args.branch, args.repo, SRC_DIR], check=True
-        )
+        clone = os.path.join(PROJECTS_DIR, "src")
+        os.makedirs(PROJECTS_DIR, exist_ok=True)
+        subprocess.run(["git", "clone", "-b", args.branch, args.repo, clone], check=True)
+    ignore_projects_dir()
     chosen, default = choose_agents(detect_agents())
     if default:
         telos.config["agent"]["default"] = default
@@ -33,7 +34,7 @@ def add_parser(sub):
         "repo",
         nargs="?",
         default="",
-        help="repo to clone into src_dir",
+        help="repo to clone into projects/src",
     )
     parser.add_argument(
         "branch",

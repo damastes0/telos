@@ -1,3 +1,5 @@
+import contextlib
+import io
 import os
 import shutil
 import subprocess
@@ -7,7 +9,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from telos_loader import InTempDir, InTelosDir, make_task_dir
+from telos_loader import InTempDir, InTelosDir, make_src, make_task, make_task_dir
 from telos.config import CONFIG_PATH, PROJECTS_PATH
 from telos.telos import Telos, sandbox_prefix
 
@@ -333,3 +335,79 @@ class TestConfigShape(InTelosDir):
     def test_empty_section_and_project_still_load(self):
         Path(PROJECTS_PATH).write_text("api:\n")
         self.load("agent:\n")
+
+
+class TestProjectsDir(InTelosDir):
+    def update(self):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            Telos().update()
+        return out.getvalue()
+
+    def test_repo_resolves_to_projects_dir(self):
+        make_src()
+        assert Telos().repo("src").path == "projects/src"
+
+    def test_repo_falls_back_to_the_old_path(self):
+        make_src("src")
+        telos = Telos()
+        assert telos.repo("src").path == "src"
+        assert telos.repo("src").rev("develop")
+
+    def test_repo_prefers_projects_dir_when_both_exist(self):
+        make_src("src")
+        make_src()
+        assert Telos().repo("src").path == "projects/src"
+
+    def test_task_clone_works_from_the_old_path(self):
+        make_src("src")
+        make_task("ready", "a")
+        telos = Telos()
+        task = telos.board.ready.task("a")
+        task.src.clone(telos.repo("src").path, "develop", "a")
+        assert task.src.rev("a")
+
+    def test_update_moves_every_clone_and_gitignores_projects(self):
+        Path(PROJECTS_PATH).write_text("lib:\n")
+        make_src("src")
+        make_src("lib")
+        out = self.update()
+        assert Path("projects/src/.git").is_dir() and Path("projects/lib/.git").is_dir()
+        assert not Path("src").exists() and not Path("lib").exists()
+        assert "moved src/ to projects/src/" in out and "moved lib/ to projects/lib/" in out
+        assert Path(".gitignore").read_text() == "projects/\n"
+
+    def test_update_repoints_existing_task_clones(self):
+        make_src("src")
+        make_task("ready", "a")
+        telos = Telos()
+        task = telos.board.ready.task("a")
+        task.src.clone(telos.repo("src").path, "develop", "a")
+        out = self.update()
+        assert "pointed" in out
+        assert task.src.refresh("develop")
+
+    def test_second_update_moves_nothing(self):
+        make_src("src")
+        self.update()
+        assert "moved" not in self.update()
+        assert Path(".gitignore").read_text() == "projects/\n"
+
+    def test_update_appends_to_an_existing_gitignore(self):
+        Path(".gitignore").write_text("build")
+        make_src("src")
+        self.update()
+        assert Path(".gitignore").read_text() == "build\nprojects/\n"
+
+    def test_update_refuses_when_both_paths_exist_and_moves_nothing(self):
+        Path(PROJECTS_PATH).write_text("lib:\n")
+        make_src("src")
+        make_src("lib")
+        make_src("projects/lib")
+        self.assert_error(
+            self.update,
+            "cannot move lib/ to projects/lib/: projects/lib already exists",
+            "remove one of lib/ or projects/lib/, then run telos update",
+        )
+        assert Path("src/.git").is_dir() and Path("lib/.git").is_dir()
+        assert not Path("projects/src").exists()

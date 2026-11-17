@@ -1,5 +1,6 @@
 import os
 import shutil
+from ..config import project_path
 from ..error import fail
 from ..telos import SPEC_DIR, Telos
 from .menu import ask_yes
@@ -28,7 +29,7 @@ def cmd_project(args):
             if targeting:
                 fail(message, f"telos drop {targeting.split(', ')[0]}")
             fail(message, "list the projects with telos project")
-        if not ask_yes(f"Remove project {args.name} and delete ./{args.name}/? [y/N] "):
+        if not ask_yes(f"Remove project {args.name} and delete {project_path(args.name)}/? [y/N] "):
             print("nothing removed")
             return 1
         telos.projects.remove(args.name)

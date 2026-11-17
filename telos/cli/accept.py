@@ -10,12 +10,13 @@ def accept_manual(telos: Telos, name: str) -> int:
     there is nothing to merge, and committing stays with the user."""
     task = get_task(telos.board.manual, name)
     project = task.project
-    uncommitted = not telos.repo(project).is_clean()
+    repo = telos.repo(project)
+    uncommitted = not repo.is_clean()
     if not archive_task(telos, task):
         return 1
     if uncommitted:
         print(
-            f"{project}/ has uncommitted changes: commit them yourself "
+            f"{repo.path}/ has uncommitted changes: commit them yourself "
             "(several tasks can share one commit)"
         )
     return 0

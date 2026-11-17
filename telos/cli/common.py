@@ -173,7 +173,7 @@ def plan_move(
     if merging and merging.name in names:
         fail(
             f"cannot {verb} {task.name}: {merging.name} is being merged in "
-            f"{merging.project}/",
+            f"{telos.repo(merging.project).path}/",
             'run telos reject "<reason>" first',
         )
 
@@ -470,7 +470,7 @@ def revisit_origin(telos: "Telos", task: Task) -> int:
     if merging and merging.name in [t.name for _, t in found]:
         fail(
             f"cannot revisit {task.name}: {merging.name} is being merged in "
-            f"{merging.project}/",
+            f"{telos.repo(merging.project).path}/",
             'run telos reject "<reason>" first',
         )
 

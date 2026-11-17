@@ -25,15 +25,15 @@ def land_clone_work(telos: Telos, task) -> bool:
     base = telos.base_branch(task.project)
     task.src.commit(task.name)
     diff = task.src.git("diff", "--binary", f"origin/{base}...HEAD").stdout
+    repo = telos.repo(task.project)
     if diff:
-        repo = telos.repo(task.project)
         # check first: a failed apply must leave the user's working tree untouched
         if repo.git("apply", "--check", input=diff).returncode:
-            print(f"{task.name}: the work does not apply to {task.project}/, clone kept")
+            print(f"{task.name}: the work does not apply to {repo.path}/, clone kept")
             return False
         repo.git("apply", input=diff, check=True)
     task.src.remove()
-    print(f"{task.name}: work applied to {task.project}/")
+    print(f"{task.name}: work applied to {repo.path}/")
     return True
 
 

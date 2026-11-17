@@ -89,7 +89,7 @@ class TestRun(InTempDir):
     def test_two_unmerged_dependency_branches_say_merge_first(self):
         for name in ("A", "B"):
             Path("board/done", name).mkdir(parents=True)
-            git("src", "branch", name)
+            git("projects/src", "branch", name)
         Path("board/ready/example/dependencies.md").write_text("A\nB\n")
 
         text = self.run_captured(lambda board, task: None)
@@ -368,13 +368,13 @@ class TestDoneConflict(InTempDir):
     def commit_file(self, branch, name, text, start=None):
         """Commit `name` on `branch` (created from `start` if given)."""
         if start:
-            git("src", "checkout", "-q", "-b", branch, start)
+            git("projects/src", "checkout", "-q", "-b", branch, start)
         else:
-            git("src", "checkout", "-q", branch)
-        Path("src", name).write_text(text)
-        git("src", "add", name)
-        git("src", "commit", "-q", "-m", branch + " " + name)
-        git("src", "checkout", "-q", "develop")
+            git("projects/src", "checkout", "-q", branch)
+        Path("projects/src", name).write_text(text)
+        git("projects/src", "add", name)
+        git("projects/src", "commit", "-q", "-m", branch + " " + name)
+        git("projects/src", "checkout", "-q", "develop")
 
     def add_done_task(self, name, edited_file):
         self.commit_file(name, edited_file, name + "\n", start="develop")
@@ -444,7 +444,7 @@ class TestDoneConflict(InTempDir):
         assert not any(markers_seen)
 
     def test_no_conflict_goes_to_done(self):
-        git("src", "branch", "-D", "other")
+        git("projects/src", "branch", "-D", "other")
         self.add_done_task("other", "g.txt")
 
         self.run_with_agent(self.edit_f_and_finish)
@@ -453,7 +453,7 @@ class TestDoneConflict(InTempDir):
         assert not Path("board/done/example/dependencies.md").exists()
 
     def test_merged_done_branch_is_ignored(self):
-        git("src", "merge", "-q", "other")
+        git("projects/src", "merge", "-q", "other")
 
         self.run_with_agent(self.edit_f_and_finish)
 
