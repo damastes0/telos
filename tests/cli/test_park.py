@@ -35,7 +35,7 @@ class TestPark(InTempDir):
 
     def test_clone_and_branch_deleted(self):
         make_src()
-        subprocess.run(["git", "-C", "projects/src", "branch", "A"], check=True)
+        subprocess.run(["git", "-C", "projects/main", "branch", "A"], check=True)
         make_task("inprogress", "A")
         Path("board/inprogress/A/src").mkdir()
         code, out, ask = self.park("A")
@@ -45,7 +45,7 @@ class TestPark(InTempDir):
         assert Path("board/parked/A").is_dir()
         assert not Path("board/parked/A/src").exists()
         branches = subprocess.run(
-            ["git", "-C", "projects/src", "branch", "--list", "A"],
+            ["git", "-C", "projects/main", "branch", "--list", "A"],
             capture_output=True, text=True, check=True,
         ).stdout
         assert branches.strip() == ""

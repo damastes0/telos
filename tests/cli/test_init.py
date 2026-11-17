@@ -183,7 +183,7 @@ class TestInit(InTempDir):
         with mock.patch.object(init, "detect_agents", return_value=[]), \
                 mock.patch.object(Telos, "run_skill"):
             init.cmd_init(args)
-        assert Path("projects/src/.git").is_dir()
+        assert Path("projects/main/.git").is_dir()
         assert not Path("src").exists()
         assert "projects/" in Path(".gitignore").read_text().splitlines()
 
@@ -207,5 +207,5 @@ class TestInit(InTempDir):
         saved = load_yaml(Path(CONFIG_PATH).read_text())["agent"]
         assert saved["claude"]["cli"] == "claude"
         assert saved["copilot"]["cli"] == "copilot"
-        assert load_yaml(Path(PROJECTS_PATH).read_text())["src"]["branch"] == "main"
+        assert load_yaml(Path(PROJECTS_PATH).read_text())["main"]["branch"] == "main"
         assert not Path(".telos.yaml").exists()

@@ -106,7 +106,7 @@ class TestCompactErrors(InTempDir):
         with mock.patch.object(compact, "run_compaction", return_value=False):
             code, err = self.stderr_of(lambda: compact.cmd_compact(SimpleNamespace()))
         assert code == 1
-        assert "error: compaction of src failed (A)" in err
+        assert "error: compaction of main failed (A)" in err
         assert "fix: telos compact" in err
 
 

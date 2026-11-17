@@ -124,10 +124,10 @@ class TestProjectCommand(InTempDir):
             run("project", "remove", "lib")
         self.assertIn("delete projects/lib/?", ask.call_args.args[0])
 
-    def test_remove_refuses_src(self):
-        code, _, err = run("project", "remove", "src")
+    def test_remove_refuses_main(self):
+        code, _, err = run("project", "remove", "main")
         self.assertEqual(code, 1)
-        self.assertIn("error: `src` is not a removable project", err)
+        self.assertIn("error: `main` is not a removable project", err)
         self.assertIn("fix:", err)
 
     def test_empty_name_answer_is_asked_again(self):
@@ -148,24 +148,24 @@ class TestProjectFeatures(InTempDir):
     def test_first_rw_add_moves_features(self):
         run("project", "add", make_remote("lib"))
         self.assertFalse(Path("spec/features").exists())
-        self.assertTrue(Path("spec/src/features/a.md").is_file())
+        self.assertTrue(Path("spec/main/features/a.md").is_file())
 
     def test_ro_add_and_second_rw_add_do_not_move(self):
         run("project", "add", "--ro", make_remote("docs"))
         self.assertTrue(Path("spec/features/a.md").is_file())
         run("project", "add", make_remote("lib"))
-        Path("spec/src/features/b.md").write_text("# b\n")
+        Path("spec/main/features/b.md").write_text("# b\n")
         run("project", "add", make_remote("other"))
-        self.assertEqual(sorted(os.listdir("spec/src/features")), ["a.md", "b.md"])
+        self.assertEqual(sorted(os.listdir("spec/main/features")), ["a.md", "b.md"])
         self.assertFalse(Path("spec/features").exists())
 
-    def test_src_only_keeps_features(self):
-        self.assertEqual(common.features_dir(Telos(), "src"), "spec/features")
+    def test_main_only_keeps_features(self):
+        self.assertEqual(common.features_dir(Telos(), "main"), "spec/features")
 
     def test_split_survives_project_removal(self):
         run("project", "add", make_remote("lib"))
         run("project", "remove", "lib", answers=["y"])
-        self.assertEqual(common.features_dir(Telos(), "src"), "spec/src/features")
+        self.assertEqual(common.features_dir(Telos(), "main"), "spec/main/features")
 
 
 def make_repo(name):
@@ -200,8 +200,11 @@ class TestProjectTarget(InTelosDir):
         with redirect_stdout(StringIO()), mock.patch.object(Telos, "run_skill"):
             return run_cmd.run_task(t, board, board.task(task.name))
 
-    def test_missing_project_is_src(self):
-        self.assertEqual(self.make_task("ready", "a").project, "src")
+    def test_missing_project_is_main(self):
+        self.assertEqual(self.make_task("ready", "a").project, "main")
+
+    def test_legacy_src_project_file_reads_as_main(self):
+        self.assertEqual(self.make_task("ready", "a", "src").project, "main")
 
     def test_project_file_names_the_project(self):
         self.assertEqual(self.make_task("ready", "a", "lib").project, "lib")
@@ -233,14 +236,14 @@ class TestProjectTarget(InTelosDir):
         git(clone, "commit", "-q", "-m", "work")
         os.makedirs("board/done", exist_ok=True)
         os.rename("board/inprogress/a", "board/done/a")
-        src_head = git("projects/src", "rev-parse", "HEAD")
+        main_head = git("projects/main", "rev-parse", "HEAD")
 
         with redirect_stdout(StringIO()), mock.patch.object(common, "compact_task", return_value=True):
             self.assertEqual(merge.cmd_merge(SimpleNamespace(task="a")), 0)
             self.assertEqual(accept.cmd_accept(SimpleNamespace(slug=None)), 0)
 
         self.assertEqual(git("projects/lib", "show", "develop:f.txt"), "x")
-        self.assertEqual(git("projects/src", "rev-parse", "HEAD"), src_head)
+        self.assertEqual(git("projects/main", "rev-parse", "HEAD"), main_head)
 
     def test_add_refuses_ro_target(self):
         self.make_task("backlog", "a", "docs")

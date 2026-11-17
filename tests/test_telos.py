@@ -102,7 +102,7 @@ class TestRunSkillModel(InTelosDir):
         Path(CONFIG_PATH).write_text("env:\n  A: b\n")
         telos = Telos()
         assert telos.config["env"] == {"A": "b"}
-        assert telos.projects["src"]["branch"] == "develop"
+        assert telos.projects["main"]["branch"] == "develop"
         assert self.model_for("telos-init") is None
 
 
@@ -346,25 +346,29 @@ class TestProjectsDir(InTelosDir):
 
     def test_repo_resolves_to_projects_dir(self):
         make_src()
-        assert Telos().repo("src").path == "projects/src"
+        assert Telos().repo("main").path == "projects/main"
 
     def test_repo_falls_back_to_the_old_path(self):
         make_src("src")
         telos = Telos()
-        assert telos.repo("src").path == "src"
-        assert telos.repo("src").rev("develop")
+        assert telos.repo("main").path == "src"
+        assert telos.repo("main").rev("develop")
+
+    def test_repo_falls_back_to_projects_src(self):
+        make_src("projects/src")
+        assert Telos().repo("main").path == "projects/src"
 
     def test_repo_prefers_projects_dir_when_both_exist(self):
         make_src("src")
         make_src()
-        assert Telos().repo("src").path == "projects/src"
+        assert Telos().repo("main").path == "projects/main"
 
     def test_task_clone_works_from_the_old_path(self):
         make_src("src")
         make_task("ready", "a")
         telos = Telos()
         task = telos.board.ready.task("a")
-        task.src.clone(telos.repo("src").path, "develop", "a")
+        task.src.clone(telos.repo("main").path, "develop", "a")
         assert task.src.rev("a")
 
     def test_update_moves_every_clone_and_gitignores_projects(self):
@@ -372,9 +376,11 @@ class TestProjectsDir(InTelosDir):
         make_src("src")
         make_src("lib")
         out = self.update()
-        assert Path("projects/src/.git").is_dir() and Path("projects/lib/.git").is_dir()
+        assert Path("projects/main/.git").is_dir() and Path("projects/lib/.git").is_dir()
         assert not Path("src").exists() and not Path("lib").exists()
+        assert not Path("projects/src").exists()
         assert "moved src/ to projects/src/" in out and "moved lib/ to projects/lib/" in out
+        assert "moved projects/src/ to projects/main/" in out
         assert Path(".gitignore").read_text() == "projects/\n"
 
     def test_update_repoints_existing_task_clones(self):
@@ -382,7 +388,7 @@ class TestProjectsDir(InTelosDir):
         make_task("ready", "a")
         telos = Telos()
         task = telos.board.ready.task("a")
-        task.src.clone(telos.repo("src").path, "develop", "a")
+        task.src.clone(telos.repo("main").path, "develop", "a")
         out = self.update()
         assert "pointed" in out
         assert task.src.refresh("develop")

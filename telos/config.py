@@ -6,7 +6,13 @@ import subprocess
 from ruamel.yaml import YAML
 from ruamel.yaml.comments import CommentedMap
 
-from .board import BOARD_PARKED_DIR, Board, all_boards
+from .board import (
+    BOARD_PARKED_DIR,
+    DEFAULT_PROJECT,
+    LEGACY_DEFAULT_PROJECT,
+    Board,
+    all_boards,
+)
 from .vcs import Vcs
 
 TELOS_DIR = ".telos"
@@ -23,9 +29,13 @@ def project_path(name: str) -> str:
     when only that one is a directory."""
     path = os.path.join(PROJECTS_DIR, name)
     # shortcut: old layout before telos update, drop with the .telos.yaml read
-    if not os.path.isdir(path) and os.path.isdir(name):
-        return name
-    return path
+    if os.path.isdir(path):
+        return path
+    names = [name]
+    if name == DEFAULT_PROJECT:
+        names.append(LEGACY_DEFAULT_PROJECT)
+    candidates = [os.path.join(PROJECTS_DIR, old) for old in names] + names
+    return next((c for c in candidates if os.path.isdir(c)), path)
 CONFIG_DEFAULT = {
     "agent": {},
     "env": {},
@@ -147,14 +157,16 @@ class Projects(dict):
         self[name] = {"repo": url, "branch": branch, "mode": "ro" if ro else "rw"}
 
     def has_extra_rw(self) -> bool:
-        """True when a writable project besides `src` exists."""
+        """True when a writable project besides `main` exists."""
         return any(
-            project["mode"] == "rw" for name, project in self.items() if name != "src"
+            project["mode"] == "rw"
+            for name, project in self.items()
+            if name != DEFAULT_PROJECT
         )
 
     def check_removable(self, name: str) -> None:
         """Raise ValueError unless `name` is a project nothing targets."""
-        if name == "src" or name not in self:
+        if name == DEFAULT_PROJECT or name not in self:
             raise ValueError(f"`{name}` is not a removable project")
         # parked is not a stage, so all_boards misses it
         boards = all_boards(self.telos) + [Board("parked", BOARD_PARKED_DIR)]

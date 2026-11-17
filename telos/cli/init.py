@@ -1,6 +1,7 @@
 import os
 import subprocess
 from pathlib import Path
+from ..board import DEFAULT_PROJECT
 from ..config import CONFIG_PATH, LEGACY_CONFIG_PATH, PROJECTS_DIR
 from ..error import fail
 from ..telos import Telos, ignore_projects_dir
@@ -12,9 +13,9 @@ def cmd_init(args):
     if Path(CONFIG_PATH).exists() or Path(LEGACY_CONFIG_PATH).exists():
         fail("telos is already initialized here", "run `telos update` to refresh it")
     telos = Telos()
-    telos.projects["src"].update(repo=args.repo, branch=args.branch)
+    telos.projects[DEFAULT_PROJECT].update(repo=args.repo, branch=args.branch)
     if args.repo:
-        clone = os.path.join(PROJECTS_DIR, "src")
+        clone = os.path.join(PROJECTS_DIR, DEFAULT_PROJECT)
         os.makedirs(PROJECTS_DIR, exist_ok=True)
         subprocess.run(["git", "clone", "-b", args.branch, args.repo, clone], check=True)
     ignore_projects_dir()
@@ -34,7 +35,7 @@ def add_parser(sub):
         "repo",
         nargs="?",
         default="",
-        help="repo to clone into projects/src",
+        help="repo to clone into projects/main",
     )
     parser.add_argument(
         "branch",

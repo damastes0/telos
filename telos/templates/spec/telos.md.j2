@@ -7,7 +7,7 @@ Telos guides ideas generation and task management through a kanban-style board o
 | Path | Purpose |
 |---|---|
 | `{{ spec_dir }}/` | project spec docs (this file, north_star.md, architecture.md, rules.md) |
-| `projects/<project>/` | one git clone per project, listed by `telos project` (`projects/src/` by default); gitignored |
+| `projects/<project>/` | one git clone per project, listed by `telos project` (`projects/main/` by default); gitignored |
 | `board/` | the task board, one subdirectory per stage |
 | `{{ skills_dir }}/` | board skills — the same flow the CLI runs, invocable in chat as `/telos-idea`, `/telos-propose` |
 | `.telos/config.yml` | config: agent, env, skills, archive |
@@ -45,7 +45,7 @@ A task in `{{ board_ideas_dir }}` is a raw idea; `telos plan` accepts only tasks
 
 ### Projects
 Each project is a git repo cloned into `projects/<name>/` (`telos update` moves clones from the old `./<name>/` there and gitignores `projects/`; until then every command still finds them at the old path); `telos project` lists them with their modes. `ro` projects are read-only reference clones.
-Every task changes exactly one project (named in its `project.md`, default `src`), so `telos plan` splits a proposal that spans projects into one task per project, with dependencies between them.
+Every task changes exactly one project (named in its `project.md`, default `main`), so `telos plan` splits a proposal that spans projects into one task per project, with dependencies between them.
 
 ### Backlog
 Create an execution plan for the task. Split into subtasks, determine dependencies, and tasks are prioritized. Each subtask also gets its `implementation.md` (steps and notes), so it can be applied or run as is.
@@ -75,7 +75,7 @@ Each directory contains the following files:
   file (see **Task Directory Structure**).
 - `dependencies.md` — lists the task's dependencies, one per line. Present
   only when the task has dependencies; omitted otherwise.
-- `project.md` — the one project the task changes. Missing means `src`.
+- `project.md` — the one project the task changes. Missing means `main`.
   Only `rw` projects can be targeted: a task targeting an `ro` project is
   never planned or run. The task's clone, branch, rebase, `telos merge`,
   `telos accept` and `telos reject` all use that project's repository.
@@ -116,7 +116,7 @@ If task is from:
 
 Stuck tasks:
 - `telos blocked` lists the tasks in ready, inprogress and review that have a `blocked.md`, with their "To unblock" line.
-- `telos project` lists the projects in the config's `project:` map (`<name>: {repo, branch, mode}`, `mode` `rw` by default or `ro`; a legacy top-level `src:` is read as `project.src`). `telos project add <url> [<branch>] [--ro] [--name <name>]` clones into `projects/<name>/` (name from the URL, asked again on a clash; `--name <name>` sets it and never prompts, a taken name exits 1), records it; an `ro` project is checked out once at its branch or tag and never pulled. `telos project remove <name>` is refused while a non-archived task targets the project, otherwise asks `y/N`, then deletes the entry and the clone. `telos status` reports every `rw` project.
+- `telos project` lists the projects in the config's `project:` map (`<name>: {repo, branch, mode}`, `mode` `rw` by default or `ro`; a legacy top-level `src:` or `src` entry is read as `main`, and `telos update` renames it). `telos project add <url> [<branch>] [--ro] [--name <name>]` clones into `projects/<name>/` (name from the URL, asked again on a clash; `--name <name>` sets it and never prompts, a taken name exits 1), records it; an `ro` project is checked out once at its branch or tag and never pulled. `telos project remove <name>` is refused while a non-archived task targets the project, otherwise asks `y/N`, then deletes the entry and the clone. `telos status` reports every `rw` project.
 - `telos unblock [task]` runs an interactive agent session on that one blocked task so you can step in, picked from a menu of the blocked tasks when omitted (it must be in ready, inprogress or review, and have a `blocked.md`). The agent finds the cause, fixes it and runs the checks; on success `blocked.md` is renamed to `blocked_<n>.md`, otherwise it is overwritten with what was found. The task never changes stage: the next `telos run` continues from there.
 
 `implementation.md` is never modified once the task is in ready. Agent notes live in separate files in the task directory:
@@ -124,8 +124,8 @@ Stuck tasks:
 - `restarted.md` - written when a rebase is given up and the branch is rebuilt from the base. It means every step must be redone, and is renamed to the next free `restarted_<n>.md` when the work is done. A restart is not a block.
 
 ### Task workspace
-A `src` task works in `<task dir>/src`, a clone of `{{ src_dir }}/` checked out on a branch named after the task (`<slug>`).
-The branch is based on `develop` (the configured src branch), or on the one unmerged dependency branch it builds on, and is rebased when that base moves.
+A `main` task works in `<task dir>/src`, a clone of `{{ src_dir }}/` checked out on a branch named after the task (`<slug>`).
+The branch is based on `develop` (the configured branch of the project), or on the one unmerged dependency branch it builds on, and is rebased when that base moves.
 telos commits the clone's work before each sync with the base, so a conflict stops the rebase on a commit and goes to the `rebase` stage instead of leaving conflict markers in the files.
 The agent does not commit, push or move the task: it writes the target board name (`inprogress`, `review`, `done`) into `<task dir>/next`, and telos moves the task after the agent stops. No `next` file means the task stays where it is.
 
@@ -134,8 +134,8 @@ The agent does not commit, push or move the task: it writes the target board nam
 in `{{ src_dir }}/` is archived right away: it is compacted (below), its `src` clone
 is removed, it moves to `{{ board_dir }}/archive/<task>/`, and it is removed
 from every other task's `dependencies.md`. A task whose clone holds no commit has no
-branch, so it is archived the same way, without a question. A `src` task is never archived while its branch exists. Instead
-`telos merge` starts a controlled merge of the branch into the configured src branch
+branch, so it is archived the same way, without a question. A `main` task is never archived while its branch exists. Instead
+`telos merge` starts a controlled merge of the branch into the configured branch of the project
 in `{{ src_dir }}/` (`git merge --no-commit --no-ff`) and waits for your review:
 
 - `telos accept` commits the merge, deletes the branch and archives the task.
@@ -157,8 +157,8 @@ component: a summary, `## Requirements` (one checkable behavior per bullet) and
 `description.md`, `implementation.md` and the current `{{ src_dir }}/`: it adds new
 requirements, rewrites changed ones and drops those `{{ src_dir }}/` no longer satisfies.
 The features directory is `{{ spec_dir }}/<project>/features/` once it exists or a workspace
-has an `rw` project besides `src` (`telos project add` moves `{{ spec_dir }}/features/` to
-`{{ spec_dir }}/src/features/` on the first one, and it stays after that project is removed), else
+has an `rw` project besides `main` (`telos project add` moves `{{ spec_dir }}/features/` to
+`{{ spec_dir }}/main/features/` on the first one, and it stays after that project is removed), else
 `{{ spec_dir }}/features/`. telos does not commit the feature files or that move; you do.
 
 Configured in `.telos/config.yml`:
@@ -213,7 +213,7 @@ with a trailing newline:
 {%- endfor %}
 - `priority.md` (from backlog on): {% for p in priorities %}`{{ p }}`{% if not loop.last %}, {% endif %}{% endfor %} — 0 is highest.
 - `dependencies.md`: plain slugs, one per line.
-- `project.md`: the one project the task changes; missing means `src`.
+- `project.md`: the one project the task changes; missing means `main`.
 - `origin/<origin_slug>/`: a copy of the proposal's `description.md`, `type.md`
   and `idea.md` (if it had one) a task was planned from, written by `telos
   plan` into every subtask only for a plan with two or more subtasks (a

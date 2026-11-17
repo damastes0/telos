@@ -16,7 +16,7 @@ def failing_git(repo, *args, **kwargs):
 
 class TestAccept(InTempDir):
     def test_accept_prints_git_error_on_commit_failure(self):
-        with mock.patch.object(accept, "merging_task", return_value=SimpleNamespace(project="src")):
+        with mock.patch.object(accept, "merging_task", return_value=SimpleNamespace(project="main")):
             with mock.patch.object(Vcs, "git", autospec=True, side_effect=failing_git):
                 err = self.assert_error(
                     lambda: accept.cmd_accept(SimpleNamespace(slug=None)),
@@ -53,7 +53,7 @@ class TestAccept(InTempDir):
 
     def test_merge_in_progress_wins_over_manual_tasks(self):
         make_task("manual", "A")
-        merging = SimpleNamespace(project="src")
+        merging = SimpleNamespace(project="main")
         with (
             mock.patch.object(accept, "merging_task", return_value=merging),
             mock.patch.object(accept, "choose_task") as menu,

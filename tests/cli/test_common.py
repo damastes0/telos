@@ -47,14 +47,14 @@ def make(done, branches, deps, projects=None):
 
     def dep(slug):
         if slug in done:
-            return SimpleNamespace(project=projects.get(slug, "src"))
+            return SimpleNamespace(project=projects.get(slug, "main"))
 
     fake_telos = SimpleNamespace(
         board=SimpleNamespace(done=SimpleNamespace(task=lambda slug: dep(slug))),
         repo=lambda name: SimpleNamespace(has_branch=lambda b: b in branches),
         base_branch=lambda project: "develop",
     )
-    task = SimpleNamespace(dependencies=deps, project="src")
+    task = SimpleNamespace(dependencies=deps, project="main")
     return fake_telos, task
 
 
@@ -152,7 +152,7 @@ class TestRebaseTask(InTempDir):
 
         self.telos = Telos()
         repo = os.path.abspath("origin.git")
-        self.telos.projects["src"].update(repo=repo, branch="develop")
+        self.telos.projects["main"].update(repo=repo, branch="develop")
         self.telos.update()
         make_task_dir(Path("board/inprogress", NAME))
         self.task = self.telos.board.inprogress.task(NAME)
