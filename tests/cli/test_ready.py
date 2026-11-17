@@ -133,11 +133,11 @@ class TestAdd(InTelosDir):
 
     def test_dirty_second_rw_project_refuses_ready(self):
         Path(PROJECTS_PATH).write_text(
-            "src:\n  branch: develop\n  mode: rw\n  repo: ''\n"
+            "main:\n  branch: develop\n  mode: rw\n  repo: ''\n"
             "other:\n  branch: develop\n  mode: rw\n  repo: other\n"
         )
 
-        def settle(telos, name="src", **kwargs):
+        def settle(telos, name="main", **kwargs):
             return ["commit the changes in other/"] if name == "other" else []
 
         with mock.patch.object(ready, "settle_steps", side_effect=settle):

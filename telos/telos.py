@@ -1,10 +1,25 @@
+import contextlib
 import jinja2
 import os
 import shutil
 import subprocess
 import tempfile
 from .agents import AGENTS
-from .board import BOARD_DIR, Board, PRIORITIES, SRC_DIR, STAGES, TYPES, Task
+from .board import (
+    BOARD_ARCHIVE_DIR,
+    BOARD_DIR,
+    BOARD_DROPPED_DIR,
+    BOARD_PARKED_DIR,
+    DEFAULT_PROJECT,
+    LEGACY_DEFAULT_PROJECT,
+    PRIORITIES,
+    PROJECT_FILE,
+    SRC_DIR,
+    STAGES,
+    TYPES,
+    Board,
+    Task,
+)
 from .config import (
     CONFIG_DEFAULT,
     CONFIG_PATH,
@@ -94,19 +109,30 @@ class Telos:
                 )
             self.config[section] = {**self.config.get(section, {}), **(values or {})}
         if self.legacy:
-            legacy_src = self.config.pop("src", {})
+            legacy_src = self.config.pop(LEGACY_DEFAULT_PROJECT, {})
             projects = self.config.setdefault("project", {})
-            # the legacy top-level `src:` is the `src` project
-            projects.setdefault("src", legacy_src)
+            # the legacy top-level `src:` is the default project
+            projects.setdefault(LEGACY_DEFAULT_PROJECT, legacy_src)
             projects_file, key = LEGACY_CONFIG_PATH, "project."
             # seeds .telos/projects.yml on save, so its comments carry over
             self.loaded_projects = (self.loaded or {}).get("project")
         else:
             self.loaded_projects = self.load_yaml(PROJECTS_PATH)
             projects = self.config["project"] = dict(self.loaded_projects or {})
-            # `src` always exists, as in the legacy layout
-            projects.setdefault("src", {})
             projects_file, key = PROJECTS_PATH, ""
+        # shortcut: old layout before telos update, a `src` entry loads as `main`
+        self.entry_conflict = LEGACY_DEFAULT_PROJECT in projects and DEFAULT_PROJECT in projects
+        self.entry_renamed = LEGACY_DEFAULT_PROJECT in projects
+        if self.entry_renamed:
+            legacy_entry = projects.pop(LEGACY_DEFAULT_PROJECT)
+            projects.setdefault(DEFAULT_PROJECT, legacy_entry)
+            raw = self.loaded_projects
+            if isinstance(raw, CommentedMap) and LEGACY_DEFAULT_PROJECT in raw and DEFAULT_PROJECT not in raw:
+                # renaming the key in place keeps the entry's comments and position
+                position = list(raw).index(LEGACY_DEFAULT_PROJECT)
+                raw.insert(position, DEFAULT_PROJECT, raw.pop(LEGACY_DEFAULT_PROJECT))
+        # the default project always exists
+        projects.setdefault(DEFAULT_PROJECT, {})
         # the legacy `agent.model` is the claude model
         migrate_agent_model(self.config)
         for name, values in projects.items():
@@ -209,9 +235,11 @@ class Telos:
     def migrate_projects(self) -> None:
         """Move the old `./<name>` clones into `projects/<name>` and gitignore
         `projects/`; refuses, moving nothing, when a target already exists."""
+        # the legacy default clone `./src` goes to projects/src, migrate_main renames it
+        names = [*self.projects, LEGACY_DEFAULT_PROJECT]
         moving = [
             name
-            for name in self.projects
+            for name in dict.fromkeys(names)
             if os.path.isdir(name) and not os.path.islink(name)
         ]
         for name in moving:
@@ -229,6 +257,50 @@ class Telos:
             print(f"moved {name}/ to {target}/")
             self.repoint_task_clones(old_origin, os.path.abspath(target))
         ignore_projects_dir()
+
+    def migrate_main(self) -> None:
+        """Rename the default project from `src` to `main`: its config entry,
+        its clone, the `project.md` files and its features dir; refuses, changing
+        nothing, when a target already exists."""
+        old_clone = os.path.join(PROJECTS_DIR, LEGACY_DEFAULT_PROJECT)
+        new_clone = os.path.join(PROJECTS_DIR, DEFAULT_PROJECT)
+        old_features = os.path.join(SPEC_DIR, LEGACY_DEFAULT_PROJECT, "features")
+        new_features = os.path.join(SPEC_DIR, DEFAULT_PROJECT, "features")
+        if self.entry_conflict:
+            fail(
+                f"cannot rename project {LEGACY_DEFAULT_PROJECT} to {DEFAULT_PROJECT}: "
+                f"both are in {PROJECTS_PATH}",
+                f"remove one of the {LEGACY_DEFAULT_PROJECT} or {DEFAULT_PROJECT} entries "
+                f"in {PROJECTS_PATH}, then run telos update",
+            )
+        for old, new in ((old_clone, new_clone), (old_features, new_features)):
+            if os.path.exists(old) and os.path.exists(new):
+                fail(
+                    f"cannot move {old}/ to {new}/: {new} already exists",
+                    f"remove one of {old}/ or {new}/, then run telos update",
+                )
+        if self.entry_renamed:
+            self.save()
+            print(f"renamed project {LEGACY_DEFAULT_PROJECT} to {DEFAULT_PROJECT} in {PROJECTS_PATH}")
+        if os.path.isdir(old_clone):
+            shutil.move(old_clone, new_clone)
+            print(f"moved {old_clone}/ to {new_clone}/")
+            self.repoint_task_clones(os.path.abspath(old_clone), os.path.abspath(new_clone))
+        board_dirs = [task_board.path for task_board in vars(self.board).values()]
+        board_dirs += [BOARD_PARKED_DIR, BOARD_DROPPED_DIR, BOARD_ARCHIVE_DIR]
+        for board_dir in board_dirs:
+            for task in Board(os.path.basename(board_dir), board_dir).tasks():
+                project_file = Path(task.path, PROJECT_FILE)
+                if project_file.is_file() and project_file.read_text().strip() == LEGACY_DEFAULT_PROJECT:
+                    project_file.write_text(f"{DEFAULT_PROJECT}\n")
+                    print(f"set project of {task.path} to {DEFAULT_PROJECT}")
+        if os.path.isdir(old_features):
+            os.makedirs(os.path.dirname(new_features), exist_ok=True)
+            shutil.move(old_features, new_features)
+            # an empty spec/src would only be left behind
+            with contextlib.suppress(OSError):
+                os.rmdir(os.path.dirname(old_features))
+            print(f"moved {old_features}/ to {new_features}/, commit the move")
 
     def repoint_task_clones(self, old_origin: str, new_origin: str) -> None:
         """Task clones were cloned from the old path: point their origin at the new one."""
@@ -249,12 +321,13 @@ class Telos:
     def update(self) -> int:
         self.migrate_config()
         self.migrate_projects()
+        self.migrate_main()
         self.migrate_ideas()
         self.migrate_ready()
         self.remove_skills()
         variables = {
             # the default project's clone in the workspace
-            "src_dir": os.path.join(PROJECTS_DIR, "src"),
+            "src_dir": os.path.join(PROJECTS_DIR, DEFAULT_PROJECT),
             # the clone inside a task dir
             "clone_dir": SRC_DIR,
             "spec_dir": SPEC_DIR,

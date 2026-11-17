@@ -13,7 +13,7 @@ class TestStatus(InTempDir):
         run("project", "add", make_remote("lib"))
         run("project", "add", make_remote("pinned"), "--ro")
         out = run("status")[1]
-        self.assertIn("src          clean", out)
+        self.assertIn("main         clean", out)
         self.assertIn("lib          clean", out)
         self.assertNotIn("pinned", out)
 
@@ -71,6 +71,6 @@ class TestStatus(InTempDir):
         merging.name = "some_task"
         with mock.patch.object(common, "merging_task", return_value=merging):
             lib_steps = common.settle_steps(Telos(), "lib")
-            src_steps = common.settle_steps(Telos(), "src")
+            main_steps = common.settle_steps(Telos(), "main")
         self.assertIn("some_task is being merged in", lib_steps[0])
-        self.assertEqual(src_steps, [])
+        self.assertEqual(main_steps, [])

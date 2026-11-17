@@ -16,6 +16,11 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   without a merge in progress it shows a menu of `board/manual`.
 
 ### Changed
+- The default project is `main`, not `src`: `projects/main/`, `spec/main/features/`, and a task without
+  `project.md` targets `main`. `telos update` renames the `src` config entry (also the legacy
+  top-level `src:`), moves `projects/src/` and `spec/src/features/`, and rewrites every `project.md`
+  that reads `src` on all boards, `parked`, `dropped` and `archive` (refusing when a target exists).
+  Until then every command reads `src` as `main`.
 - Every project clone lives in `projects/<name>/` (was `./<name>/`, `src/` for the default one):
   `telos init`, `telos project add` and `telos project remove` use it, and `projects/` is
   gitignored. `telos update` moves the old clones (refusing on a name clash) and repoints the

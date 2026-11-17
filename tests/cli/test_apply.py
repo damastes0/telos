@@ -46,7 +46,7 @@ class TestApply(InTempDir):
 
     def test_refused_with_unmerged_dependency(self):
         make_src()
-        git("projects/src", "branch", "U")
+        git("projects/main", "branch", "U")
         make_task("done", "U")
         make_task("ready", "A", dependencies=["U"])
         self.assert_error(lambda: self.apply("A"), "U is not merged yet", "telos merge U")
@@ -64,22 +64,22 @@ class TestApply(InTempDir):
         make_src()
         make_task("inprogress", "A")
         task = Telos().board.inprogress.task("A")
-        task.src.clone("projects/src", "develop", "A")
+        task.src.clone("projects/main", "develop", "A")
         Path(task.src.path, "f.txt").write_text("hi\n")
         code, _ = self.apply("A")
         assert code == 0
-        assert Path("projects/src/f.txt").read_text() == "hi\n"
+        assert Path("projects/main/f.txt").read_text() == "hi\n"
         assert not Path("board/manual/A/src").exists()
 
     def test_inprogress_clone_binary_file_lands_in_src(self):
         make_src()
         make_task("inprogress", "A")
         task = Telos().board.inprogress.task("A")
-        task.src.clone("projects/src", "develop", "A")
+        task.src.clone("projects/main", "develop", "A")
         Path(task.src.path, "f.bin").write_bytes(bytes(range(256)))
         code, _ = self.apply("A")
         assert code == 0
-        assert Path("projects/src/f.bin").read_bytes() == bytes(range(256))
+        assert Path("projects/main/f.bin").read_bytes() == bytes(range(256))
 
     def test_accept_archives_manual_task(self):
         make_src()
@@ -89,19 +89,19 @@ class TestApply(InTempDir):
 
     def test_clone_work_conflicting_with_local_edits_leaves_src_untouched(self):
         make_src()
-        Path("projects/src/f.txt").write_text("base\n")
-        git("projects/src", "add", "f.txt")
-        git("projects/src", "commit", "-q", "-m", "f")
+        Path("projects/main/f.txt").write_text("base\n")
+        git("projects/main", "add", "f.txt")
+        git("projects/main", "commit", "-q", "-m", "f")
         make_task("inprogress", "A")
         task = Telos().board.inprogress.task("A")
-        task.src.clone("projects/src", "develop", "A")
+        task.src.clone("projects/main", "develop", "A")
         Path(task.src.path, "f.txt").write_text("clone\n")
-        Path("projects/src/f.txt").write_text("uncommitted\n")
+        Path("projects/main/f.txt").write_text("uncommitted\n")
         code, out = self.apply("A")
         assert code == 1
         assert "does not apply" in out
-        assert Path("projects/src/f.txt").read_text() == "uncommitted\n"
-        assert git("projects/src", "status", "--porcelain").strip() == "M f.txt"
+        assert Path("projects/main/f.txt").read_text() == "uncommitted\n"
+        assert git("projects/main", "status", "--porcelain").strip() == "M f.txt"
         assert Path("board/manual/A/src").is_dir()
 
     def test_skill_works_directly_in_src(self):
@@ -109,14 +109,14 @@ class TestApply(InTempDir):
         make_task("ready", "A")
 
         def implement(slug):
-            Path("projects/src/new.txt").write_text("done\n")
+            Path("projects/main/new.txt").write_text("done\n")
             Path(f"board/manual/{slug}/next").write_text("review\n")
 
         self.agent = implement
         code, _ = self.apply("A")
         assert code == 0
         assert self.skills == [("telos-apply", ("A",))]
-        assert Path("projects/src/new.txt").read_text() == "done\n"
+        assert Path("projects/main/new.txt").read_text() == "done\n"
         assert not Path("board/manual/A/src").exists()
         assert not Path("board/manual/A/next").exists()
         assert Path("board/manual/A").is_dir()
@@ -126,14 +126,14 @@ class TestApply(InTempDir):
         make_task("ready", "A")
 
         def implement(slug):
-            Path("projects/src/new.txt").write_text("done\n")
+            Path("projects/main/new.txt").write_text("done\n")
             Path(f"board/manual/{slug}/next").write_text("archive\n")
 
         self.agent = implement
         code, _ = self.apply("A")
         assert code == 0
         assert not Path("board/manual/A").exists()
-        assert "?? new.txt" in git("projects/src", "status", "--porcelain")
+        assert "?? new.txt" in git("projects/main", "status", "--porcelain")
 
     def test_blocked_task_is_not_archived(self):
         make_src()
@@ -188,20 +188,20 @@ class TestApply(InTempDir):
 
     def test_rebase_conflict_goes_to_the_rebase_skill(self):
         make_src()
-        Path("projects/src/f.txt").write_text("base\n")
-        git("projects/src", "add", "f.txt")
-        git("projects/src", "commit", "-q", "-m", "f")
+        Path("projects/main/f.txt").write_text("base\n")
+        git("projects/main", "add", "f.txt")
+        git("projects/main", "commit", "-q", "-m", "f")
         make_task("inprogress", "A")
         task = Telos().board.inprogress.task("A")
-        task.src.clone("projects/src", "develop", "A")
+        task.src.clone("projects/main", "develop", "A")
         Path(task.src.path, "f.txt").write_text("clone\n")
         task.src.commit("A")
-        Path("projects/src/f.txt").write_text("local\n")
-        git("projects/src", "commit", "-q", "-am", "local")
+        Path("projects/main/f.txt").write_text("local\n")
+        git("projects/main", "commit", "-q", "-am", "local")
         self.apply("A")
         assert ("telos-run", ("rebase", "A", "develop")) in self.skills
         # the mock resolved nothing: the task restarted from the base
-        assert Path("projects/src/f.txt").read_text() == "local\n"
+        assert Path("projects/main/f.txt").read_text() == "local\n"
 
     def test_unknown_slug(self):
         self.assert_error(lambda: self.apply("no_such_task"), "does not exist", "telos tree")
@@ -259,13 +259,13 @@ class TestApply(InTempDir):
     def test_accept_archives_with_uncommitted_changes(self):
         make_src()
         make_task("manual", "A")
-        Path("projects/src/f.txt").write_text("wip\n")
+        Path("projects/main/f.txt").write_text("wip\n")
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
             code = accept.cmd_accept(SimpleNamespace(slug="A"))
 
         assert code == 0
         assert not Path("board/manual/A").exists()
-        assert "projects/src/ has uncommitted changes" in out.getvalue()
+        assert "projects/main/ has uncommitted changes" in out.getvalue()
         # the work stays in the project for the user to commit
-        assert Path("projects/src/f.txt").read_text() == "wip\n"
+        assert Path("projects/main/f.txt").read_text() == "wip\n"

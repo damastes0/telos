@@ -28,8 +28,8 @@ Upgrading? See [CHANGELOG.md](CHANGELOG.md) for what changed.
 ```bash
 telos                             # print help
 telos --version                   # print the installed version
-telos init [<repo> [<branch>]]    # write config, spec and skills; optionally clone <repo> into projects/src/ and gitignore projects/ (branch defaults to develop); refuses when `.telos/config.yml` (or the old `.telos.yaml`) already exists, use `telos update` instead
-telos update                      # move the old ./<name>/ project clones into projects/<name>/ (refused when a target exists), gitignore projects/, re-render templates; an existing `AGENTS.md` is kept, the telos line is appended only if missing
+telos init [<repo> [<branch>]]    # write config, spec and skills; optionally clone <repo> into projects/main/ and gitignore projects/ (branch defaults to develop); refuses when `.telos/config.yml` (or the old `.telos.yaml`) already exists, use `telos update` instead
+telos update                      # move the old ./<name>/ project clones into projects/<name>/ and rename the default project from `src` to `main` (its config entry, `projects/src/`, every `project.md` that reads `src`, `spec/src/features/`; refused when a target exists), gitignore projects/, re-render templates; an existing `AGENTS.md` is kept, the telos line is appended only if missing
 telos idea [<text>]               # capture an idea; no arg: opens $EDITOR for the text (empty text cancels), <text>: used as given
 telos propose                     # menu: work on an idea (board/ideas) or update a proposed task, 0 (default) opens $EDITOR for the new task's description (empty text cancels)
 telos propose <slug>              # propose an idea (moved to board/propose once it has a description.md) or revisit a proposal
@@ -48,7 +48,7 @@ telos run [-f] [task]           # advance active tasks until all are done; -f re
 /telos-run <task>                 # agent chat: runs `telos run <task>` and reports the next step
 telos blocked                     # list active tasks with a blocked.md and how to unblock them
 telos unblock [task]              # run an agent session on one blocked task (picked from a list if omitted) to diagnose and fix it, so you can step in; the stage stays
-telos merge [<task>]              # start merging a done task's branch into src (archive it if it has none; a task with no commit has none)
+telos merge [<task>]              # start merging a done task's branch into its project (archive it if it has none; a task with no commit has none)
 telos apply [<slug>]              # take a backlog/ready/inprogress/review task and run it now in board/manual: the agent implements it, the result is applied to the project (dependencies must be done and merged: an unmerged dependency branch is refused, run `telos merge <dependency>` first; a task without `implementation.md` is moved back to propose, run `telos plan` first); changes made during the session are written back into `description.md`; at the end the agent asks "adjustments, or archive?" and archiving is done for you (changes stay uncommitted); or run `telos accept <slug>` later
 telos accept [<slug>]             # commit the merge started by `telos merge` and archive the task (by default it is archived with a `compact_pending` marker, to be folded into `spec/features/` by `telos compact`; see `archive` in `.telos/config.yml`; with `archive.compact_on_accept: true` its requirements are compacted immediately); with a slug, or without one when no merge is in progress (it shows a menu of `board/manual`), it archives a manual task: uncommitted changes stay in the project and it tells you to commit them yourself, so several tasks can share one commit
 telos compact                     # fold the archived tasks pending (the default, `archive.compact_on_accept: false`) into `spec/features/`, one skill run per project

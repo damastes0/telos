@@ -1,9 +1,11 @@
+import contextlib
+import io
 import re
 from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
 
-from telos_loader import dump_yaml, load_yaml, InTempDir
+from telos_loader import dump_yaml, load_yaml, make_src, InTempDir
 from telos.cli import init, update
 from telos import telos as telos_module
 from telos.board import TYPES
@@ -220,7 +222,8 @@ class TestMigrateConfig(InTempDir):
         assert "# my config" in config and "# extra env" in config
         assert "project" not in config
         assert "# the repo" in projects
-        assert load_yaml(projects)["src"]["branch"] == "main"
+        assert load_yaml(projects)["main"]["branch"] == "main"
+        assert "src" not in load_yaml(projects)
         Telos().update()
         assert Path(CONFIG_PATH).read_text() == config
         assert Path(PROJECTS_PATH).read_text() == projects
@@ -228,7 +231,7 @@ class TestMigrateConfig(InTempDir):
     def test_legacy_top_level_src_moves_to_projects(self):
         Path(LEGACY_CONFIG_PATH).write_text("src: {repo: r, branch: main}\n")
         Telos().update()
-        assert load_yaml(Path(PROJECTS_PATH).read_text())["src"]["repo"] == "r"
+        assert load_yaml(Path(PROJECTS_PATH).read_text())["main"]["repo"] == "r"
         assert "src" not in load_yaml(Path(CONFIG_PATH).read_text())
 
     def test_new_layout_wins_and_the_legacy_file_is_left_alone(self):
@@ -241,8 +244,18 @@ class TestMigrateConfig(InTempDir):
 
     def test_a_command_works_on_a_workspace_with_only_the_legacy_file(self):
         Path(LEGACY_CONFIG_PATH).write_text("src: {repo: r, branch: main}\n")
-        assert Telos().base_branch("src") == "main"
+        assert Telos().base_branch("main") == "main"
         assert Path(LEGACY_CONFIG_PATH).exists() and not Path(CONFIG_PATH).exists()
+
+    def test_a_task_with_a_legacy_project_file_works_before_update(self):
+        make_src("src")
+        Path(LEGACY_CONFIG_PATH).write_text("src: {repo: r, branch: develop}\n")
+        Path("board/ready/a").mkdir(parents=True)
+        Path("board/ready/a/project.md").write_text("src\n")
+        telos = Telos()
+        assert telos.board.ready.task("a").project == "main"
+        assert telos.repo("main").path == "src"
+        assert telos.repo("main").rev("develop")
 
     def test_save_never_writes_the_legacy_file(self):
         Path(LEGACY_CONFIG_PATH).write_text(self.LEGACY)
@@ -250,6 +263,80 @@ class TestMigrateConfig(InTempDir):
         assert Path(LEGACY_CONFIG_PATH).read_text() == self.LEGACY
         assert "# extra env" in Path(CONFIG_PATH).read_text()
         assert "# the repo" in Path(PROJECTS_PATH).read_text()
+
+
+class TestMigrateMain(InTempDir):
+    def old_workspace(self, clone="src"):
+        """A workspace from before the rename: `src` is the default project."""
+        Path(LEGACY_CONFIG_PATH).write_text("src: {repo: r, branch: develop}\n")
+        make_src(clone)
+        for board in ("archive", "parked", "ready"):
+            Path("board", board, "a").mkdir(parents=True)
+            Path("board", board, "a", "project.md").write_text("src\n")
+        Path("board/ready/lib_task").mkdir()
+        Path("board/ready/lib_task/project.md").write_text("lib\n")
+        Path("spec/src/features").mkdir(parents=True)
+        Path("spec/src/features/a.md").write_text("# a\n")
+
+    def update(self):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            Telos().update()
+        return out.getvalue()
+
+    def test_update_renames_src_to_main_everywhere(self):
+        self.old_workspace()
+        self.update()
+        assert Path("projects/main/.git").is_dir()
+        assert not Path("src").exists() and not Path("projects/src").exists()
+        assert list(load_yaml(Path(PROJECTS_PATH).read_text())) == ["main"]
+        for board in ("archive", "parked", "ready"):
+            assert Path("board", board, "a", "project.md").read_text().strip() == "main"
+        assert Path("board/ready/lib_task/project.md").read_text() == "lib\n"
+        assert Path("spec/main/features/a.md").is_file()
+        assert not Path("spec/src").exists()
+
+    def test_a_second_update_changes_nothing(self):
+        self.old_workspace()
+        self.update()
+        out = self.update()
+        assert "moved" not in out and "renamed" not in out and "set project" not in out
+
+    def test_update_renames_the_entry_in_the_projects_file(self):
+        Path(PROJECTS_PATH).parent.mkdir()
+        Path(CONFIG_PATH).write_text("env: {}\n")
+        Path(PROJECTS_PATH).write_text("src:\n  repo: r  # the repo\n  branch: main\n")
+        make_src("projects/src")
+        self.update()
+        projects = Path(PROJECTS_PATH).read_text()
+        assert load_yaml(projects)["main"]["branch"] == "main"
+        assert "src" not in load_yaml(projects)
+        assert "# the repo" in projects
+        assert Path("projects/main/.git").is_dir()
+
+    def refuses(self, what):
+        self.assert_error(self.update, what, "then run telos update")
+
+    def test_refuses_when_projects_main_exists(self):
+        self.old_workspace("projects/src")
+        make_src("projects/main")
+        self.refuses("cannot move projects/src/ to projects/main/")
+        assert Path("board/ready/a/project.md").read_text() == "src\n"
+        assert Path("spec/src/features/a.md").is_file()
+
+    def test_refuses_when_spec_main_features_exists(self):
+        self.old_workspace()
+        Path("spec/main/features").mkdir(parents=True)
+        self.refuses("cannot move spec/src/features/ to spec/main/features/")
+        assert Path("board/ready/a/project.md").read_text() == "src\n"
+        assert Path("src/.git").is_dir() or Path("projects/src/.git").is_dir()
+
+    def test_refuses_when_both_entries_exist(self):
+        Path(PROJECTS_PATH).parent.mkdir()
+        Path(CONFIG_PATH).write_text("env: {}\n")
+        Path(PROJECTS_PATH).write_text("src: {repo: a}\nmain: {repo: b}\n")
+        self.refuses("cannot rename project src to main")
+        assert "src" in load_yaml(Path(PROJECTS_PATH).read_text())
 
 
 class TestMigrateIdeas(InTempDir):

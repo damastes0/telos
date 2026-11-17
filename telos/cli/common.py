@@ -6,6 +6,7 @@ from ..board import (
     ARCHIVED_FILE,
     BOARD_ARCHIVE_DIR,
     BOARD_PARKED_DIR,
+    DEFAULT_PROJECT,
     Board,
     ORIGIN_DIR,
     REJECT_FILE,
@@ -228,7 +229,7 @@ def check_target(telos: "Telos", task: Task, verb: str) -> tuple[str, str] | Non
 
 
 def settle_steps(
-    telos: "Telos", project: str = "src", allow_ready: bool = False
+    telos: "Telos", project: str = DEFAULT_PROJECT, allow_ready: bool = False
 ) -> list[str]:
     """What the user has to do before a project's clone is settled, one hint
     per issue."""

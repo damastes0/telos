@@ -65,7 +65,7 @@ def cmd_merge(args):
 def add_parser(sub):
     parser = sub.add_parser(
         "merge",
-        help="start merging a done task's branch into src, or archive it when it has none",
+        help="start merging a done task's branch into its project, or archive it when it has none",
     )
     parser.add_argument(
         "task",

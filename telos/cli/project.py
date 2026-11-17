@@ -1,5 +1,6 @@
 import os
 import shutil
+from ..board import DEFAULT_PROJECT
 from ..config import project_path
 from ..error import fail
 from ..telos import SPEC_DIR, Telos
@@ -41,9 +42,9 @@ def cmd_project(args):
 
 
 def split_features(telos: "Telos") -> None:
-    """Move spec/features to spec/src/features when the first extra rw project is added."""
+    """Move spec/features to spec/main/features when the first extra rw project is added."""
     old = os.path.join(SPEC_DIR, "features")
-    new = os.path.join(SPEC_DIR, "src", "features")
+    new = os.path.join(SPEC_DIR, DEFAULT_PROJECT, "features")
     if not os.path.isdir(old) or os.path.exists(new):
         return
     os.makedirs(os.path.dirname(new), exist_ok=True)

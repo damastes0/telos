@@ -62,9 +62,9 @@ edge cases, things to avoid>
 1. Make every step concrete enough to execute without deriving the plan again.
    Name the files, functions or commands involved where they are known.
 2. The steps may touch only the project of the task.
-   `<task dir>/project.md` names that project, and it is `src` when the file is missing.
+   `<task dir>/project.md` names that project, and it is `main` when the file is missing.
    Files of other projects are read-only context.
-3. For a `src` task, every file a step touches must be inside `<clone>`.
+3. For a `main` task, every file a step touches must be inside `<clone>`.
    The top-level `{{ src_dir }}`, `{{ spec_dir }}`, `AGENTS.md` and `.claude/` are read-only to the agent.
    A step that changes one of them blocks the task.
 4. Change a file generated from `{{ src_dir }}`, for example by `telos update`, only through its source in `<clone>`.
@@ -170,7 +170,7 @@ Ask for a single approval at the end.
 3. After all subagents finish, check every passing plan in this session.
    Read its `implementation.md`, `description.md`, `project.md` and `dependencies.md`.
    - Files: the task has `description.md` and `implementation.md`.
-     `project.md` names a project that `.telos/projects.yml` lists as `rw`, or is missing for `src`.
+     `project.md` names a project that `.telos/projects.yml` lists as `rw`, or is missing for `main`.
    - Slugs: every task directory name is a valid `<slug>`.
      No slug exists twice across the boards and the archive.
    - Dependencies: every slug in `dependencies.md` names an existing task.

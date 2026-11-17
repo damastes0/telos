@@ -31,11 +31,11 @@ The spec then holds the current requirements of each component.
   It is a task slug and never contains a `/`.
 - `<batch mode>` - the mode when telos passes only `<features dir>` and no `<task>`.
 - `<project>` - the project of `<features dir>`.
-  It is `src` when `<features dir>` is `{{ spec_dir }}/features`.
+  It is `main` when `<features dir>` is `{{ spec_dir }}/features`.
   It is `<name>` when `<features dir>` is `{{ spec_dir }}/<name>/features`.
 - `<pending tasks>` - every `{{ board_dir }}/archive/<slug>/` that holds a `compact_pending` file and belongs to `<project>`.
   A task belongs to `<project>` when its `project.md` names `<project>`.
-  A task without `project.md` belongs to `src`.
+  A task without `project.md` belongs to `main`.
 - `<tasks>` - `<task>` outside `<batch mode>`.
   In `<batch mode>` it is `<pending tasks>`.
 {{ d.task_dir() }}

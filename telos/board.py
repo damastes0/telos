@@ -22,6 +22,10 @@ STAGES = {name: os.path.join(BOARD_DIR, name) for name in STAGE_NAMES}
 
 SRC_DIR = "src"
 
+DEFAULT_PROJECT = "main"
+# read as DEFAULT_PROJECT until telos update renames it
+LEGACY_DEFAULT_PROJECT = "src"
+
 IDEA_FILE = "idea.md"
 DESCRIPTION_FILE = "description.md"
 DEPENDENCIES_FILE = "dependencies.md"
@@ -64,8 +68,10 @@ class Task:
 
     @cached_property
     def project(self) -> str:
-        """The project this task changes; `src` when project.md is missing."""
-        return self._read(PROJECT_FILE).strip() or "src"
+        """The project this task changes; `main` when project.md is missing."""
+        value = self._read(PROJECT_FILE).strip() or DEFAULT_PROJECT
+        # shortcut: old layout before telos update, drop with the legacy `src` read
+        return DEFAULT_PROJECT if value == LEGACY_DEFAULT_PROJECT else value
 
     def exists(self) -> bool:
         return os.path.isdir(self.path)
