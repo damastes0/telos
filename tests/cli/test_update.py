@@ -249,6 +249,7 @@ class TestMigrateConfig(InTempDir):
 
     def test_new_layout_wins_and_the_legacy_file_is_left_alone(self):
         Path(LEGACY_CONFIG_PATH).write_text(self.LEGACY)
+        Path(CONFIG_PATH).parent.mkdir()
         Path(CONFIG_PATH).write_text("env:\n  NEW: 1\n")
         Telos().update()
         assert Path(LEGACY_CONFIG_PATH).read_text() == self.LEGACY

@@ -3,12 +3,12 @@ import io
 from pathlib import Path
 from unittest import mock
 
-from telos_loader import load_yaml, InTempDir
+from telos_loader import load_yaml, InTempDir, InTelosDir
 from telos.config import CONFIG_PATH, PROJECTS_PATH
 from telos.telos import Telos
 
 
-class TestConfig(InTempDir):
+class TestConfig(InTelosDir):
     def test_skill_model_without_agent_section_loads(self):
         Path(CONFIG_PATH).write_text("skills:\n  ready:\n    model: haiku\n")
         assert Telos().settings.skills["ready"].model == "haiku"
@@ -26,7 +26,7 @@ class TestConfig(InTempDir):
         assert load_yaml(saved)["env"] == {"A": "b"}
 
 
-class TestConfigDuplicateKeys(InTempDir):
+class TestConfigDuplicateKeys(InTelosDir):
     def load_config(self, text):
         Path(CONFIG_PATH).write_text(text)
         return Telos()
@@ -71,7 +71,7 @@ class TestConfigDuplicateKeys(InTempDir):
         assert loaded.config["env"] == {"WEBCORE_PATH": "~/x"}
 
 
-class TestConfigSavePreserves(InTempDir):
+class TestConfigSavePreserves(InTelosDir):
     def test_save_keeps_comments_and_key_order(self):
         text = "# my config\nenv:\n  A: b  # extra env\nagent:\n  default: claude\n"
         Path(CONFIG_PATH).write_text(text)
@@ -96,12 +96,18 @@ class TestProjectConfig(InTempDir):
 
     def test_save_writes_the_projects_file_only(self):
         Path(".telos.yaml").write_text("src: {repo: a, branch: main}\n")
-        Telos().save()
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            Telos().save()
         self.assertNotIn("src", load_yaml(Path(CONFIG_PATH).read_text()))
         saved = load_yaml(Path(PROJECTS_PATH).read_text())
         self.assertEqual(saved["src"]["branch"], "main")
+        # the stale old file stays, and the user is told to remove it
+        self.assertTrue(Path(".telos.yaml").exists())
+        self.assertIn(".telos.yaml is no longer read, remove it: git rm .telos.yaml", out.getvalue())
 
     def test_projects_file_is_the_project_map(self):
+        Path(".telos").mkdir()
         Path(CONFIG_PATH).write_text("env: {}\n")
         Path(PROJECTS_PATH).write_text("src: {repo: a, branch: main}\nlib: {repo: b}\n")
         t = Telos()
@@ -109,6 +115,7 @@ class TestProjectConfig(InTempDir):
         self.assertEqual(t.projects["src"]["branch"], "main")
 
     def test_bad_mode_exits(self):
+        Path(".telos").mkdir()
         Path(CONFIG_PATH).write_text("")
         Path(PROJECTS_PATH).write_text("src: {mode: rx}\n")
         self.assert_error(Telos, "project src: mode 'rx'", f"src.mode to rw or ro in {PROJECTS_PATH}")

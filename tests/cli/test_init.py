@@ -53,7 +53,7 @@ class TestCli(InTempDir):
             f"not a telos project: no {CONFIG_PATH} in {os.getcwd()}",
             "telos init",
         )
-        assert os.listdir(".") == [".telos"]
+        assert os.listdir(".") == []
 
     def test_old_project_hint(self):
         Path("board").mkdir()
@@ -73,8 +73,12 @@ class TestCli(InTempDir):
             self.run_main("-h")
         assert raised.exception.code == 0
 
-    def test_empty_config_is_a_project(self):
+    def touch_config(self):
+        Path(CONFIG_PATH).parent.mkdir(exist_ok=True)
         Path(CONFIG_PATH).touch()
+
+    def test_empty_config_is_a_project(self):
+        self.touch_config()
         assert self.run_main("tree") == 0
 
     def test_init_runs_without_config(self):
@@ -82,7 +86,7 @@ class TestCli(InTempDir):
 
     def run_main_raising(self, error):
         """Run `telos tree` with cmd_tree raising `error`; return (exit code, stderr)."""
-        Path(CONFIG_PATH).touch()
+        self.touch_config()
         buf = io.StringIO()
         with mock.patch.object(sys, "argv", ["telos", "tree"]), \
                 mock.patch.object(tree_cmd, "cmd_tree", side_effect=error), \
@@ -106,7 +110,7 @@ class TestCli(InTempDir):
 
     def test_unexpected_exception_message(self):
         buf = io.StringIO()
-        Path(CONFIG_PATH).touch()
+        self.touch_config()
         with mock.patch.object(sys, "argv", ["telos", "tree"]), \
                 mock.patch.object(tree_cmd, "cmd_tree", side_effect=ValueError("bad")), \
                 contextlib.redirect_stderr(buf), self.assertRaises(SystemExit) as raised:
@@ -116,7 +120,7 @@ class TestCli(InTempDir):
         assert "fix: rerun with TELOS_DEBUG=1 and report the traceback" in buf.getvalue()
 
     def test_unexpected_exception_reraises_with_telos_debug(self):
-        Path(CONFIG_PATH).touch()
+        self.touch_config()
         with mock.patch.object(sys, "argv", ["telos", "tree"]), \
                 mock.patch.object(tree_cmd, "cmd_tree", side_effect=ValueError("bad")), \
                 mock.patch.dict(os.environ, {"TELOS_DEBUG": "1"}), \
@@ -149,6 +153,7 @@ class TestPlatform(InTempDir):
 
 class TestInit(InTempDir):
     def assert_init_refuses(self, content):
+        Path(CONFIG_PATH).parent.mkdir()
         Path(CONFIG_PATH).write_text(content)
         before = Path(CONFIG_PATH).read_bytes()
         self.assert_error(

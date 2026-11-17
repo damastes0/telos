@@ -4,13 +4,13 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
 
-from telos_loader import InTempDir, make_task_dir
+from telos_loader import InTelosDir, make_task_dir
 from telos.cli import ready
 from telos.config import PROJECTS_PATH
 from telos.telos import Telos
 
 
-class TestAdd(InTempDir):
+class TestAdd(InTelosDir):
     def setUp(self):
         super().setUp()
         Telos().update()

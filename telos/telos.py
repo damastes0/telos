@@ -79,7 +79,8 @@ class Telos:
         self.agents = AGENTS if agents is None else agents
         # the new layout wins over a legacy .telos.yaml, which is then left alone
         self.legacy = not Path(CONFIG_PATH).exists() and Path(LEGACY_CONFIG_PATH).exists()
-        settings_file = LEGACY_CONFIG_PATH if self.legacy else CONFIG_PATH
+        self.settings_file = LEGACY_CONFIG_PATH if self.legacy else CONFIG_PATH
+        settings_file = self.settings_file
         self.loaded = self.load_yaml(settings_file)
         # a hand-written config may leave out sections or keys: defaults fill them in
         self.config = deepcopy(CONFIG_DEFAULT)
@@ -185,16 +186,20 @@ class Telos:
         for path, content in ((CONFIG_PATH, document), (PROJECTS_PATH, self.loaded_projects)):
             with open(path, "w") as file:
                 config_yaml().dump(content, file)
+        if self.legacy:
+            # the new files win from now on, so edits to the old one are ignored
+            print(f"{LEGACY_CONFIG_PATH} is no longer read, remove it: git rm {LEGACY_CONFIG_PATH}")
 
     def migrate_config(self) -> None:
         """Split a legacy .telos.yaml into .telos/config.yml and
         .telos/projects.yml; does nothing when the new layout exists."""
         if not self.legacy:
             return
+        # the old file is removed below, so save() has nothing stale to warn about
+        self.legacy = False
         self.save()
         # only after both new files are written, so a failed write loses nothing
         Path(LEGACY_CONFIG_PATH).unlink()
-        self.legacy = False
         print(
             f"moved {LEGACY_CONFIG_PATH} to {CONFIG_PATH} and {PROJECTS_PATH}, commit the move"
         )
@@ -307,7 +312,7 @@ class Telos:
         if agent_name not in self.agents:
             fail(
                 f"unknown agent {agent_name} for {name}",
-                f"set the agent to one of {', '.join(self.agents)} in {LEGACY_CONFIG_PATH if self.legacy else CONFIG_PATH}",
+                f"set the agent to one of {', '.join(self.agents)} in {self.settings_file}",
             )
         agent = self.agents[agent_name]
         headless = task_dir is not None

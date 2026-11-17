@@ -8,7 +8,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
 
-from telos_loader import dump_yaml, telos, InTempDir, git, make_src, make_task
+from telos_loader import dump_yaml, telos, InTempDir, InTelosDir, git, make_src, make_task
 from telos.board import PROJECT_FILE, Task
 from telos.cli import accept, common, merge, plan, ready
 from telos.cli import run as run_cmd
@@ -156,7 +156,7 @@ def make_repo(name):
     git(name, "commit", "-q", "--allow-empty", "-m", "init")
 
 
-class TestProjectTarget(InTempDir):
+class TestProjectTarget(InTelosDir):
     def setUp(self):
         super().setUp()
         make_src()
@@ -255,7 +255,7 @@ class TestProjectTarget(InTempDir):
         self.assertIn("fix: edit board/backlog/a/project.md", err.getvalue())
 
 
-class TestProjectsRendered(InTempDir):
+class TestProjectsRendered(InTelosDir):
     def render(self, config):
         make_src()
         Path(PROJECTS_PATH).write_text(dump_yaml(config.get("project", {})))

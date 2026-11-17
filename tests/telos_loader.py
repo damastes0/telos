@@ -32,7 +32,6 @@ class InTempDir(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.addCleanup(os.chdir, os.getcwd())
         os.chdir(tmp.name)
-        os.mkdir(".telos")
 
     def assert_error(self, call, what, fix):
         """`call()` exits 1 with an `error:` line holding `what` and a `fix:`
@@ -47,7 +46,15 @@ class InTempDir(unittest.TestCase):
         return err.getvalue()
 
 
-PLANNED_BOARDS = ("backlog", "ready", "inprogress", "review", "manual")
+class InTelosDir(InTempDir):
+    """InTempDir with a `.telos/` dir, for tests that write its files by hand."""
+
+    def setUp(self):
+        super().setUp()
+        os.mkdir(".telos")
+
+
+PLANNED_BOARDS =("backlog", "ready", "inprogress", "review", "manual")
 
 
 def make_task(board, slug, type=None, priority=None, dependencies=(), implementation=True):

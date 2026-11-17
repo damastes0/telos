@@ -7,12 +7,12 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from telos_loader import InTempDir, make_task_dir
+from telos_loader import InTempDir, InTelosDir, make_task_dir
 from telos.config import CONFIG_PATH, PROJECTS_PATH
 from telos.telos import Telos, sandbox_prefix
 
 
-class TestRunSkillModel(InTempDir):
+class TestRunSkillModel(InTelosDir):
     def model_for(self, name):
         """The --model run_skill passes to claude for skill `name`."""
         with mock.patch.object(subprocess, "run") as run:
@@ -104,7 +104,7 @@ class TestRunSkillModel(InTempDir):
         assert self.model_for("telos-init") is None
 
 
-class TestSkillEnv(InTempDir):
+class TestSkillEnv(InTelosDir):
     def env(self, config="env:\n  WEBCORE_PATH: ~/x\n", **shell):
         if config:
             Path(CONFIG_PATH).write_text(config)
@@ -182,7 +182,7 @@ def bwrap_runs():
     return probe.returncode == 0
 
 
-class TestRunStageSandbox(InTempDir):
+class TestRunStageSandbox(InTelosDir):
     def stage_cmd(self, config=""):
         """(bwrap prefix, agent argv) that run_stage launches for task x in review."""
         if config:
@@ -300,7 +300,7 @@ class TestStageSkills:
             assert not (skills_dir / f"telos-{stage}").exists()
 
 
-class TestConfigShape(InTempDir):
+class TestConfigShape(InTelosDir):
     def load(self, text):
         Path(CONFIG_PATH).write_text(text)
         return Telos()
