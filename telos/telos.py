@@ -224,9 +224,21 @@ class Telos:
         os.makedirs(PROJECTS_DIR, exist_ok=True)
         for name in moving:
             target = os.path.join(PROJECTS_DIR, name)
+            old_origin = os.path.abspath(name)
             shutil.move(name, target)
             print(f"moved {name}/ to {target}/")
+            self.repoint_task_clones(old_origin, os.path.abspath(target))
         ignore_projects_dir()
+
+    def repoint_task_clones(self, old_origin: str, new_origin: str) -> None:
+        """Task clones were cloned from the old path: point their origin at the new one."""
+        for clone_dir in Path(BOARD_DIR).glob(f"*/*/{SRC_DIR}"):
+            clone = Vcs(str(clone_dir))
+            if not clone.exists():
+                continue
+            if clone.git("remote", "get-url", "origin").stdout.strip() == old_origin:
+                clone.git("remote", "set-url", "origin", new_origin, check=True)
+                print(f"pointed {clone_dir} at {new_origin}")
 
     def remove_skills(self):
         """Delete telos-* skills; update re-renders the current ones."""

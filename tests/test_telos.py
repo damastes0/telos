@@ -377,6 +377,16 @@ class TestProjectsDir(InTelosDir):
         assert "moved src/ to projects/src/" in out and "moved lib/ to projects/lib/" in out
         assert Path(".gitignore").read_text() == "projects/\n"
 
+    def test_update_repoints_existing_task_clones(self):
+        make_src("src")
+        make_task("ready", "a")
+        telos = Telos()
+        task = telos.board.ready.task("a")
+        task.src.clone(telos.repo("src").path, "develop", "a")
+        out = self.update()
+        assert "pointed" in out
+        assert task.src.refresh("develop")
+
     def test_second_update_moves_nothing(self):
         make_src("src")
         self.update()
