@@ -60,7 +60,7 @@ Follow these rules in every step:
   telos moves the task after you stop.
   Without `<next file>`, the task stays where it is.
 - Never start a command with an environment-variable assignment, for example `VAR=x cmd` or `env VAR=x cmd`.
-  The `env:` entries from `.telos.yaml` are already set, so run the command bare.
+  The `env:` entries from `.telos/config.yml` are already set, so run the command bare.
 - You can write only inside `<task dir>` and the temp directory.
   A write anywhere else fails with a read-only error.
   Do not work around it.

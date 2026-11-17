@@ -10,7 +10,7 @@ from unittest import mock
 from telos_loader import load_yaml, telos, InTempDir
 from telos.cli import init, plan, ready
 from telos.cli import tree as tree_cmd
-from telos.config import CONFIG_PATH
+from telos.config import CONFIG_PATH, PROJECTS_PATH
 from telos.telos import Telos
 
 
@@ -50,18 +50,28 @@ class TestCli(InTempDir):
     def test_refuses_outside_project(self):
         self.assert_error(
             lambda: self.run_main("tree"),
-            f"not a telos project: no .telos.yaml in {os.getcwd()}",
+            f"not a telos project: no {CONFIG_PATH} in {os.getcwd()}",
             "telos init",
         )
-        assert os.listdir(".") == []
+        assert os.listdir(".") == [".telos"]
 
     def test_old_project_hint(self):
         Path("board").mkdir()
         self.assert_error(
             lambda: self.run_main("tree"),
             "not a telos project",
-            "touch .telos.yaml && telos update",
+            "mkdir -p .telos && touch .telos/config.yml && telos update",
         )
+
+    def test_legacy_config_is_a_project(self):
+        Path(".telos.yaml").touch()
+        assert self.run_main("tree") == 0
+
+    def test_help_works_without_config(self):
+        with self.assertRaises(SystemExit) as raised, \
+                contextlib.redirect_stdout(io.StringIO()):
+            self.run_main("-h")
+        assert raised.exception.code == 0
 
     def test_empty_config_is_a_project(self):
         Path(CONFIG_PATH).touch()
@@ -154,6 +164,14 @@ class TestInit(InTempDir):
     def test_init_refuses_empty_config(self):
         self.assert_init_refuses("")
 
+    def test_init_refuses_legacy_config(self):
+        Path(".telos.yaml").write_text("")
+        self.assert_error(
+            lambda: init.cmd_init(SimpleNamespace(repo="", branch="develop")),
+            "telos is already initialized here",
+            "telos update",
+        )
+
     def test_init_keeps_chosen_default_without_forcing_claude(self):
         args = SimpleNamespace(repo=None, branch="main")
         both = ["claude", "copilot"]
@@ -164,6 +182,8 @@ class TestInit(InTempDir):
         config = Telos().config
         assert config["agent"]["default"] == "copilot"
         assert not config["skills"]
-        saved = load_yaml(Path(".telos.yaml").read_text())["agent"]
+        saved = load_yaml(Path(CONFIG_PATH).read_text())["agent"]
         assert saved["claude"]["cli"] == "claude"
         assert saved["copilot"]["cli"] == "copilot"
+        assert load_yaml(Path(PROJECTS_PATH).read_text())["src"]["branch"] == "main"
+        assert not Path(".telos.yaml").exists()

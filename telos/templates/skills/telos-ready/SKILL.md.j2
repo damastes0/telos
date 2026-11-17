@@ -4,6 +4,7 @@ description: Check the plan of a backlog task, its dependencies and the task ord
 allowed-tools: >-
    Read({{ board_dir }}/**)
    Read({{ spec_dir }}/**)
+   Read(.telos/**)
    Read(.telos.yaml)
    Read({{ src_dir }}/**)
    Glob({{ src_dir }}/**)
@@ -169,7 +170,7 @@ Ask for a single approval at the end.
 3. After all subagents finish, check every passing plan in this session.
    Read its `implementation.md`, `description.md`, `project.md` and `dependencies.md`.
    - Files: the task has `description.md` and `implementation.md`.
-     `project.md` names a project that `.telos.yaml` lists as `rw`, or is missing for `src`.
+     `project.md` names a project that `.telos/projects.yml` lists as `rw`, or is missing for `src`.
    - Slugs: every task directory name is a valid `<slug>`.
      No slug exists twice across the boards and the archive.
    - Dependencies: every slug in `dependencies.md` names an existing task.

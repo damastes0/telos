@@ -32,6 +32,7 @@ class InTempDir(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.addCleanup(os.chdir, os.getcwd())
         os.chdir(tmp.name)
+        os.mkdir(".telos")
 
     def assert_error(self, call, what, fix):
         """`call()` exits 1 with an `error:` line holding `what` and a `fix:`

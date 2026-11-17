@@ -8,6 +8,9 @@ from .board import BOARD_DIR, Board, PRIORITIES, SRC_DIR, STAGES, TYPES, Task
 from .config import (
     CONFIG_DEFAULT,
     CONFIG_PATH,
+    LEGACY_CONFIG_PATH,
+    PROJECTS_PATH,
+    TELOS_DIR,
     Config,
     PROJECT_DEFAULT,
     Projects,
@@ -38,57 +41,76 @@ SKILLS_DIR = os.path.join(".claude", "skills")
 
 
 class Telos:
+    @staticmethod
+    def load_yaml(file: str):
+        """The round-trip document of YAML file `file`: None when it is
+        missing or empty; fails unless the top level is a mapping."""
+        path = Path(file)
+        if not path.exists():
+            return None
+        try:
+            loaded = config_yaml().load(path.read_text())
+        except DuplicateKeyError as error:
+            fail(
+                f"{file}: {error.problem} at line {error.problem_mark.line + 1}",
+                f"merge the duplicate entries in {file} into one",
+            )
+        except YAMLError as error:
+            fail(
+                f"{file} is not valid YAML",
+                f"fix the syntax in {file}",
+                why=str(error),
+            )
+        except OSError as error:
+            fail(
+                f"cannot read {file}",
+                f"check that {file} exists and is readable: chmod u+r {file}",
+                why=str(error),
+            )
+        if loaded is not None and not isinstance(loaded, dict):
+            fail(
+                f"{file}: top level must be a mapping, got {loaded!r}",
+                f"edit the top level of {file}",
+            )
+        return loaded
+
     def __init__(self, agents: dict | None = None):
         """`agents` (name -> Agent) is the seam tests replace with fakes."""
         self.agents = AGENTS if agents is None else agents
-        path = Path(CONFIG_PATH)
-        loaded = None
-        if path.exists():
-            try:
-                loaded = config_yaml().load(path.read_text())
-            except DuplicateKeyError as error:
-                fail(
-                    f"{CONFIG_PATH}: {error.problem} at line {error.problem_mark.line + 1}",
-                    f"merge the duplicate entries in {CONFIG_PATH} into one",
-                )
-            except YAMLError as error:
-                fail(
-                    f"{CONFIG_PATH} is not valid YAML",
-                    f"fix the syntax in {CONFIG_PATH}",
-                    why=str(error),
-                )
-            except OSError as error:
-                fail(
-                    f"cannot read {CONFIG_PATH}",
-                    f"check that {CONFIG_PATH} exists and is readable: chmod u+r {CONFIG_PATH}",
-                    why=str(error),
-                )
-        self.loaded = loaded
-        if loaded is not None and not isinstance(loaded, dict):
-            fail(
-                f"{CONFIG_PATH}: top level must be a mapping, got {loaded!r}",
-                f"edit the top level of {CONFIG_PATH}",
-            )
+        # the new layout wins over a legacy .telos.yaml, which is then left alone
+        self.legacy = not Path(CONFIG_PATH).exists() and Path(LEGACY_CONFIG_PATH).exists()
+        settings_file = LEGACY_CONFIG_PATH if self.legacy else CONFIG_PATH
+        self.loaded = self.load_yaml(settings_file)
         # a hand-written config may leave out sections or keys: defaults fill them in
         self.config = deepcopy(CONFIG_DEFAULT)
-        for section, values in (loaded or {}).items():
+        for section, values in (self.loaded or {}).items():
             if values is not None and not isinstance(values, dict):
                 fail(
-                    f"{CONFIG_PATH}: {section} must be a mapping, got {values!r}",
-                    f"edit {section} in {CONFIG_PATH}",
+                    f"{settings_file}: {section} must be a mapping, got {values!r}",
+                    f"edit {section} in {settings_file}",
                 )
             self.config[section] = {**self.config.get(section, {}), **(values or {})}
-        # the legacy top-level `src:` is the `src` project
-        legacy = self.config.pop("src", {})
-        projects = self.config.setdefault("project", {})
-        projects.setdefault("src", legacy)
+        if self.legacy:
+            legacy_src = self.config.pop("src", {})
+            projects = self.config.setdefault("project", {})
+            # the legacy top-level `src:` is the `src` project
+            projects.setdefault("src", legacy_src)
+            projects_file, key = LEGACY_CONFIG_PATH, "project."
+            # seeds .telos/projects.yml on save, so its comments carry over
+            self.loaded_projects = (self.loaded or {}).get("project")
+        else:
+            self.loaded_projects = self.load_yaml(PROJECTS_PATH)
+            projects = self.config["project"] = dict(self.loaded_projects or {})
+            # `src` always exists, as in the legacy layout
+            projects.setdefault("src", {})
+            projects_file, key = PROJECTS_PATH, ""
         # the legacy `agent.model` is the claude model
         migrate_agent_model(self.config)
         for name, values in projects.items():
             if values is not None and not isinstance(values, dict):
                 fail(
-                    f"{CONFIG_PATH}: project.{name} must be a mapping, got {values!r}",
-                    f"edit project.{name} in {CONFIG_PATH}",
+                    f"{projects_file}: {key}{name} must be a mapping, got {values!r}",
+                    f"edit {key}{name} in {projects_file}",
                 )
         self.projects = Projects(
             self,
@@ -101,7 +123,7 @@ class Telos:
             if project["mode"] not in ("rw", "ro"):
                 fail(
                     f"project {name}: mode {project['mode']!r} is not valid",
-                    f"set project.{name}.mode to rw or ro in {CONFIG_PATH}",
+                    f"set {key}{name}.mode to rw or ro in {projects_file}",
                 )
         self.board = SimpleNamespace(
             **{name: Board(name, path) for name, path in STAGES.items()}
@@ -152,11 +174,30 @@ class Telos:
         config["agent"] = {
             key: value for key, value in config["agent"].items() if value != {}
         }
-        config["project"] = dict(self.projects)
+        # the projects live in their own file; this also drops a legacy `project`/`src`
+        config.pop("project", None)
         document = self.loaded if self.loaded is not None else CommentedMap()
         sync_mapping(document, config)
-        with open(CONFIG_PATH, "w") as file:
-            config_yaml().dump(document, file)
+        if not isinstance(self.loaded_projects, CommentedMap):
+            self.loaded_projects = CommentedMap()
+        sync_mapping(self.loaded_projects, dict(self.projects))
+        Path(TELOS_DIR).mkdir(exist_ok=True)
+        for path, content in ((CONFIG_PATH, document), (PROJECTS_PATH, self.loaded_projects)):
+            with open(path, "w") as file:
+                config_yaml().dump(content, file)
+
+    def migrate_config(self) -> None:
+        """Split a legacy .telos.yaml into .telos/config.yml and
+        .telos/projects.yml; does nothing when the new layout exists."""
+        if not self.legacy:
+            return
+        self.save()
+        # only after both new files are written, so a failed write loses nothing
+        Path(LEGACY_CONFIG_PATH).unlink()
+        self.legacy = False
+        print(
+            f"moved {LEGACY_CONFIG_PATH} to {CONFIG_PATH} and {PROJECTS_PATH}, commit the move"
+        )
 
     def remove_skills(self):
         """Delete telos-* skills; update re-renders the current ones."""
@@ -165,6 +206,7 @@ class Telos:
                 shutil.rmtree(skill_dir)
 
     def update(self) -> int:
+        self.migrate_config()
         self.migrate_ideas()
         self.migrate_ready()
         self.remove_skills()
@@ -265,7 +307,7 @@ class Telos:
         if agent_name not in self.agents:
             fail(
                 f"unknown agent {agent_name} for {name}",
-                f"set the agent to one of {', '.join(self.agents)} in {CONFIG_PATH}",
+                f"set the agent to one of {', '.join(self.agents)} in {LEGACY_CONFIG_PATH if self.legacy else CONFIG_PATH}",
             )
         agent = self.agents[agent_name]
         headless = task_dir is not None

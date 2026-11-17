@@ -4,7 +4,7 @@ from pathlib import Path
 from unittest import mock
 
 from telos_loader import load_yaml, InTempDir
-from telos.config import CONFIG_PATH
+from telos.config import CONFIG_PATH, PROJECTS_PATH
 from telos.telos import Telos
 
 
@@ -94,13 +94,21 @@ class TestProjectConfig(InTempDir):
         self.assertEqual(t.projects["lib"], {"repo": "b", "branch": "develop", "mode": "rw"})
         self.assertEqual(t.projects["src"]["branch"], "main")
 
-    def test_save_writes_project_only(self):
+    def test_save_writes_the_projects_file_only(self):
         Path(".telos.yaml").write_text("src: {repo: a, branch: main}\n")
         Telos().save()
-        saved = load_yaml(Path(".telos.yaml").read_text())
-        self.assertNotIn("src", saved)
-        self.assertEqual(saved["project"]["src"]["branch"], "main")
+        self.assertNotIn("src", load_yaml(Path(CONFIG_PATH).read_text()))
+        saved = load_yaml(Path(PROJECTS_PATH).read_text())
+        self.assertEqual(saved["src"]["branch"], "main")
+
+    def test_projects_file_is_the_project_map(self):
+        Path(CONFIG_PATH).write_text("env: {}\n")
+        Path(PROJECTS_PATH).write_text("src: {repo: a, branch: main}\nlib: {repo: b}\n")
+        t = Telos()
+        self.assertEqual(t.projects["lib"], {"repo": "b", "branch": "develop", "mode": "rw"})
+        self.assertEqual(t.projects["src"]["branch"], "main")
 
     def test_bad_mode_exits(self):
-        Path(".telos.yaml").write_text("project:\n  src: {mode: rx}\n")
-        self.assert_error(Telos, "project src: mode 'rx'", "project.src.mode")
+        Path(CONFIG_PATH).write_text("")
+        Path(PROJECTS_PATH).write_text("src: {mode: rx}\n")
+        self.assert_error(Telos, "project src: mode 'rx'", f"src.mode to rw or ro in {PROJECTS_PATH}")

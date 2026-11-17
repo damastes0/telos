@@ -6,6 +6,7 @@ from unittest import mock
 
 from telos_loader import InTempDir, make_task_dir
 from telos.cli import ready
+from telos.config import PROJECTS_PATH
 from telos.telos import Telos
 
 
@@ -131,10 +132,9 @@ class TestAdd(InTempDir):
         assert calls == []
 
     def test_dirty_second_rw_project_refuses_ready(self):
-        Path(".telos.yaml").write_text(
-            "project:\n"
-            "  src:\n    branch: develop\n    mode: rw\n    repo: ''\n"
-            "  other:\n    branch: develop\n    mode: rw\n    repo: other\n"
+        Path(PROJECTS_PATH).write_text(
+            "src:\n  branch: develop\n  mode: rw\n  repo: ''\n"
+            "other:\n  branch: develop\n  mode: rw\n  repo: other\n"
         )
 
         def settle(telos, name="src", **kwargs):

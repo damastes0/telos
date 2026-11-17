@@ -76,7 +76,7 @@ Follow these rules in every step:
 - Never change `<implementation>`.
 - Never start a command with an environment-variable assignment, for example `VAR=x cmd` or `env VAR=x cmd`.
   Such a command needs approval.
-  The `env:` entries from `.telos.yaml` are already set, so run the command bare.
+  The `env:` entries from `.telos/config.yml` are already set, so run the command bare.
 - Keep going while any way forward is left.
   The code of the task can always be rebuilt from `<description>` and `<implementation>`.
 - When you must stop before the task is finished, overwrite `<blocked file>` in the Output format.

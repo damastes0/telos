@@ -8,7 +8,7 @@ from pathlib import Path
 from unittest import mock
 
 from telos_loader import InTempDir, make_task_dir
-from telos.config import CONFIG_PATH
+from telos.config import CONFIG_PATH, PROJECTS_PATH
 from telos.telos import Telos, sandbox_prefix
 
 
@@ -314,10 +314,11 @@ class TestConfigShape(InTempDir):
         assert "TypeError" not in err
 
     def test_scalar_project_names_the_project(self):
+        Path(PROJECTS_PATH).write_text("api: some-url\n")
         err = self.assert_error(
-            lambda: self.load("project:\n  api: some-url\n"),
-            "project.api must be a mapping",
-            f"edit project.api in {CONFIG_PATH}",
+            lambda: self.load(""),
+            "api must be a mapping",
+            f"edit api in {PROJECTS_PATH}",
         )
         assert "TypeError" not in err
 
@@ -330,4 +331,5 @@ class TestConfigShape(InTempDir):
         assert "TypeError" not in err
 
     def test_empty_section_and_project_still_load(self):
-        self.load("agent:\nproject:\n  api:\n")
+        Path(PROJECTS_PATH).write_text("api:\n")
+        self.load("agent:\n")

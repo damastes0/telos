@@ -28,7 +28,7 @@ Upgrading? See [CHANGELOG.md](CHANGELOG.md) for what changed.
 ```bash
 telos                             # print help
 telos --version                   # print the installed version
-telos init [<repo> [<branch>]]    # write config, spec and skills; optionally clone <repo> into src/ (branch defaults to develop); refuses when `.telos.yaml` already exists, use `telos update` instead
+telos init [<repo> [<branch>]]    # write config, spec and skills; optionally clone <repo> into src/ (branch defaults to develop); refuses when `.telos/config.yml` (or the old `.telos.yaml`) already exists, use `telos update` instead
 telos update                      # re-render templates; an existing `AGENTS.md` is kept, the telos line is appended only if missing
 telos idea [<text>]               # capture an idea; no arg: opens $EDITOR for the text (empty text cancels), <text>: used as given
 telos propose                     # menu: work on an idea (board/ideas) or update a proposed task, 0 (default) opens $EDITOR for the new task's description (empty text cancels)
@@ -50,12 +50,14 @@ telos blocked                     # list active tasks with a blocked.md and how 
 telos unblock [task]              # run an agent session on one blocked task (picked from a list if omitted) to diagnose and fix it, so you can step in; the stage stays
 telos merge [<task>]              # start merging a done task's branch into src (archive it if it has none; a task with no commit has none)
 telos apply [<slug>]              # take a backlog/ready/inprogress/review task and run it now in board/manual: the agent implements it, the result is applied to the project (dependencies must be done and merged: an unmerged dependency branch is refused, run `telos merge <dependency>` first; a task without `implementation.md` is moved back to propose, run `telos plan` first); changes made during the session are written back into `description.md`; at the end the agent asks "adjustments, or archive?" and archiving is done for you (changes stay uncommitted); or run `telos accept <slug>` later
-telos accept [<slug>]             # commit the merge started by `telos merge` and archive the task (by default it is archived with a `compact_pending` marker, to be folded into `spec/features/` by `telos compact`; see `archive` in `.telos.yaml`; with `archive.compact_on_accept: true` its requirements are compacted immediately); with a slug, or without one when no merge is in progress (it shows a menu of `board/manual`), it archives a manual task: uncommitted changes stay in the project and it tells you to commit them yourself, so several tasks can share one commit
+telos accept [<slug>]             # commit the merge started by `telos merge` and archive the task (by default it is archived with a `compact_pending` marker, to be folded into `spec/features/` by `telos compact`; see `archive` in `.telos/config.yml`; with `archive.compact_on_accept: true` its requirements are compacted immediately); with a slug, or without one when no merge is in progress (it shows a menu of `board/manual`), it archives a manual task: uncommitted changes stay in the project and it tells you to commit them yourself, so several tasks can share one commit
 telos compact                     # fold the archived tasks pending (the default, `archive.compact_on_accept: false`) into `spec/features/`, one skill run per project
 telos reject [<reason>]           # abort that merge and send the task back to ready; no reason opens $EDITOR
 ```
 
-Every command except `init` needs a `.telos.yaml` in the current directory (an empty one is fine) and exits 1 without it; `-h` always works.
+Every command except `init` needs a `.telos/config.yml` in the current directory (an empty one is fine) and exits 1 without it; `-h` always works.
+Settings (`agent`, `env`, `skills`, `archive`) live in `.telos/config.yml`, the projects in `.telos/projects.yml`.
+An old workspace with only `.telos.yaml` still works; `telos update` splits it into the two new files and removes it (commit the move).
 
 `telos init` writes `spec/telos.md`, which explains the workflow in full.
 
@@ -96,14 +98,14 @@ the agent opens and you end it.
 
 A task's tests that need an environment variable can get it two ways:
 export it in the shell (or `VAR=... telos run x`), or put it under `env:` in
-`.telos.yaml`:
+`.telos/config.yml`:
 
 ```yaml
 env:
   WEBCORE_PATH: ~/src/site-template/src/webcore
 ```
 
-The shell wins over the config value. `.telos.yaml` is committed, so prefer
+The shell wins over the config value. `.telos/config.yml` is committed, so prefer
 `~/` paths over absolute home paths.
 
 ## Errors

@@ -5,7 +5,7 @@ import os
 import subprocess
 import sys
 from pathlib import Path
-from ..config import CONFIG_PATH
+from ..config import CONFIG_PATH, LEGACY_CONFIG_PATH, TELOS_DIR
 from ..error import fail
 
 COMMAND_SECTIONS = {
@@ -79,10 +79,12 @@ def main():
         print("fix: run telos <command>, one of the commands above", file=sys.stderr)
         return 1
     args = parser.parse_args()
-    if args.command != "init" and not Path(CONFIG_PATH).exists():
+    if args.command != "init" and not (
+        Path(CONFIG_PATH).exists() or Path(LEGACY_CONFIG_PATH).exists()
+    ):
         # board/ or spec/telos.md: made before the config existed, so `init` would redo the interview
         if Path("board").exists() or Path("spec/telos.md").exists():
-            hint = f"touch {CONFIG_PATH} && telos update"
+            hint = f"mkdir -p {TELOS_DIR} && touch {CONFIG_PATH} && telos update"
         else:
             hint = "telos init"
         fail(f"not a telos project: no {CONFIG_PATH} in {os.getcwd()}", hint)
