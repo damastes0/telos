@@ -3,7 +3,7 @@ import io
 from unittest import mock
 
 from telos_loader import InTempDir, make_task
-from telos.board import Task
+from telos.task import Task
 from telos.cli import menu
 from telos.cli.menu import menu_label, menu_order, multi_select_menu, pick_rows, say, sectioned_menu, select_menu
 

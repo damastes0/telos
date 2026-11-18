@@ -3,15 +3,17 @@ import os
 import shutil
 import subprocess
 import tempfile
-from .agents import AGENTS
+from .agents import Agents
 from .board import (
     BOARD_DIR,
+    STAGES,
+    Board,
+)
+from .task import (
     DEFAULT_PROJECT,
     PRIORITIES,
     SRC_DIR,
-    STAGES,
     TYPES,
-    Board,
     Task,
 )
 from .config import (
@@ -28,18 +30,14 @@ from .config import (
     PROJECT_DEFAULT,
     Projects,
     SkillSettings,
-    config_yaml,
     migrate_agent_model,
     project_path,
-    sync_mapping,
 )
 from .error import fail
+from .tools.yml import Yml
 from .vcs import Vcs
 from copy import deepcopy
 from pathlib import Path
-from ruamel.yaml.comments import CommentedMap
-from ruamel.yaml.constructor import DuplicateKeyError
-from ruamel.yaml.error import YAMLError
 from types import SimpleNamespace
 
 
@@ -56,39 +54,6 @@ SKILLS_DIR = os.path.join(".claude", "skills")
 
 class Telos:
     @staticmethod
-    def load_yaml(file: str):
-        """The round-trip document of YAML file `file`: None when it is
-        missing or empty; fails unless the top level is a mapping."""
-        path = Path(file).expanduser()
-        if not path.exists():
-            return None
-        try:
-            loaded = config_yaml().load(path.read_text())
-        except DuplicateKeyError as error:
-            fail(
-                f"{file}: {error.problem} at line {error.problem_mark.line + 1}",
-                f"merge the duplicate entries in {file} into one",
-            )
-        except YAMLError as error:
-            fail(
-                f"{file} is not valid YAML",
-                f"fix the syntax in {file}",
-                why=str(error),
-            )
-        except OSError as error:
-            fail(
-                f"cannot read {file}",
-                f"check that {file} exists and is readable: chmod u+r {file}",
-                why=str(error),
-            )
-        if loaded is not None and not isinstance(loaded, dict):
-            fail(
-                f"{file}: top level must be a mapping, got {loaded!r}",
-                f"edit the top level of {file}",
-            )
-        return loaded
-
-    @staticmethod
     def config_sections(file: str, loaded) -> dict:
         """The sections of config document `loaded` from `file`, an empty
         section as {}; fails unless each section is a mapping."""
@@ -102,12 +67,11 @@ class Telos:
             sections[section] = values or {}
         return sections
 
-    def __init__(self, agents: dict | None = None):
-        """`agents` (name -> Agent) is the seam tests replace with fakes."""
-        self.agents = AGENTS if agents is None else agents
-        self.loaded = self.load_yaml(CONFIG_PATH)
+    def __init__(self, agents: Agents | None = None):
+        self.agents = Agents() if agents is None else agents
+        self.loaded = Yml.load(CONFIG_PATH)
         local = self.config_sections(CONFIG_PATH, self.loaded)
-        user = self.config_sections(GLOBAL_CONFIG_PATH, self.load_yaml(GLOBAL_CONFIG_PATH))
+        user = self.config_sections(GLOBAL_CONFIG_PATH, Yml.load(GLOBAL_CONFIG_PATH))
         if "project" in user:
             fail(
                 f"{GLOBAL_CONFIG_PATH}: project is not allowed, projects are per workspace",
@@ -124,7 +88,7 @@ class Telos:
         # what save() writes back: the local file, defaults filled in, no global values
         self.local_config = deep_merge(CONFIG_DEFAULT, local)
         self.initial_config = deepcopy(self.config)
-        self.loaded_projects = self.load_yaml(PROJECTS_PATH)
+        self.loaded_projects = Yml.load(PROJECTS_PATH)
         projects = self.config["project"] = dict(self.loaded_projects or {})
         # the default project always exists
         projects.setdefault(DEFAULT_PROJECT, {})
@@ -201,15 +165,9 @@ class Telos:
         }
         # the projects live in their own file
         config.pop("project", None)
-        document = self.loaded if self.loaded is not None else CommentedMap()
-        sync_mapping(document, config)
-        if not isinstance(self.loaded_projects, CommentedMap):
-            self.loaded_projects = CommentedMap()
-        sync_mapping(self.loaded_projects, dict(self.projects))
         Path(TELOS_DIR).mkdir(exist_ok=True)
-        for path, content in ((CONFIG_PATH, document), (PROJECTS_PATH, self.loaded_projects)):
-            with open(path, "w") as file:
-                config_yaml().dump(content, file)
+        self.loaded = Yml.save(CONFIG_PATH, self.loaded, config)
+        self.loaded_projects = Yml.save(PROJECTS_PATH, self.loaded_projects, dict(self.projects))
 
     def remove_skills(self):
         """Delete telos-* skills; update re-renders the current ones."""

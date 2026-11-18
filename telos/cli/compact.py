@@ -2,7 +2,8 @@ import glob
 import os
 import shutil
 from pathlib import Path
-from ..board import BOARD_ARCHIVE_DIR, Task
+from ..board import BOARD_ARCHIVE_DIR
+from ..task import Task
 from ..error import report
 from ..telos import Telos
 from .common import COMPACT_PENDING_MARKER, features_dir, run_compaction

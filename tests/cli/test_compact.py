@@ -6,9 +6,9 @@ from types import SimpleNamespace
 from unittest import mock
 
 from telos_loader import InTempDir, make_src, make_task
-from telos.board import BOARD_ARCHIVE_DIR, PROJECT_FILE
+from telos.board import BOARD_ARCHIVE_DIR
+from telos.task import PROJECT_FILE, Task
 from telos.cli import common, compact
-from telos.board import Task
 from telos.cli.common import COMPACT_PENDING_MARKER
 from telos.telos import Telos
 from cli.test_merge import write_feature

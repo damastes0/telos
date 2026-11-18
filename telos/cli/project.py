@@ -1,6 +1,6 @@
 import os
 import shutil
-from ..board import DEFAULT_PROJECT
+from ..task import DEFAULT_PROJECT
 from ..config import project_path
 from ..error import fail
 from ..telos import SPEC_DIR, Telos

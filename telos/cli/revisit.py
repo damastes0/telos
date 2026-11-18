@@ -1,5 +1,6 @@
 import os
-from ..board import BOARD_ARCHIVE_DIR, BOARD_PARKED_DIR, Board, Task, dependents
+from ..board import BOARD_ARCHIVE_DIR, BOARD_PARKED_DIR, Board, dependents
+from ..task import Task
 from ..error import fail
 from ..telos import Telos
 from .menu import menu_label, menu_order, select_menu

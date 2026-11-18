@@ -1,7 +1,6 @@
 import contextlib
 import io
 import os
-import shutil
 import subprocess
 import unittest
 from pathlib import Path
@@ -26,11 +25,6 @@ class TestAgents(unittest.TestCase):
             assert common.choose_agents(both) == (both, "copilot")
         with mock.patch("builtins.input", side_effect=["", "bogus"]):
             assert common.choose_agents(both) == (both, "claude")
-
-    def test_detect_agents_uses_registry_and_path(self):
-        found = lambda cli: "/bin/copilot" if cli == "copilot" else None
-        with mock.patch.object(shutil, "which", found):
-            assert common.detect_agents() == ["copilot"]
 
 
 class TestNextHint(unittest.TestCase):

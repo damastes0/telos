@@ -9,20 +9,17 @@ import unittest
 import unittest.mock
 from pathlib import Path
 
-from ruamel.yaml import YAML
-
 from telos import cli as telos
-from telos.board import DEPENDENCIES_FILE, PRIORITY_FILE, TYPE_FILE
+from telos.task import DEPENDENCIES_FILE, PRIORITY_FILE, TYPE_FILE
+from telos.tools.yml import Yml
 
 
 def load_yaml(text):
-    return YAML(typ="safe").load(text)
+    return Yml.loads(text)
 
 
 def dump_yaml(data):
-    stream = io.StringIO()
-    YAML(typ="safe").dump(data, stream)
-    return stream.getvalue()
+    return Yml.dumps(data)
 
 
 class InTempDir(unittest.TestCase):

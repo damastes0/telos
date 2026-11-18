@@ -1,4 +1,4 @@
-from ..board import BLOCKED_FILE
+from ..task import BLOCKED_FILE
 from ..error import fail
 from ..telos import Telos
 from .menu import choose_task

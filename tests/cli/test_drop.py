@@ -5,7 +5,7 @@ from types import SimpleNamespace
 from unittest import mock
 
 from telos_loader import InTempDir, make_task
-from telos.board import DEPENDENCIES_FILE, Task
+from telos.task import DEPENDENCIES_FILE, Task
 from telos.cli import common, drop
 from telos.telos import Telos
 

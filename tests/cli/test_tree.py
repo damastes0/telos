@@ -2,7 +2,7 @@ import contextlib
 import io
 
 from telos_loader import InTempDir, make_task
-from telos.board import BLOCKED_FILE, DESCRIPTION_FILE
+from telos.task import BLOCKED_FILE, DESCRIPTION_FILE
 from telos.cli import tree
 
 

@@ -1,11 +1,12 @@
 import os
 import subprocess
 from pathlib import Path
-from ..board import DEFAULT_PROJECT
+from ..agents import Agents
+from ..task import DEFAULT_PROJECT
 from ..config import CONFIG_PATH, PROJECTS_DIR
 from ..error import fail
 from ..telos import Telos, ignore_projects_dir
-from .common import add_agents, choose_agents, detect_agents
+from .common import add_agents, choose_agents
 
 
 def cmd_init(args):
@@ -19,7 +20,7 @@ def cmd_init(args):
         os.makedirs(PROJECTS_DIR, exist_ok=True)
         subprocess.run(["git", "clone", "-b", args.branch, args.repo, clone], check=True)
     ignore_projects_dir()
-    chosen, default = choose_agents(detect_agents())
+    chosen, default = choose_agents(Agents().detect())
     if default:
         telos.config["agent"]["default"] = default
         add_agents(telos, chosen)

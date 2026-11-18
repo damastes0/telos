@@ -1,7 +1,7 @@
-class Agent:
-    """Seam for an agent CLI: builds its argv. Launching stays in `run_skill`."""
+import shutil
 
-    # the agent's own files: they stay writable when a stage is sandboxed
+
+class Agent:
     state_paths: list[str] = []
 
     def argv(self, prompt, model, root, headless=False) -> list[str]:
@@ -14,7 +14,6 @@ class ClaudeAgent(Agent):
     def argv(self, prompt, model, root, headless=False) -> list[str]:
         cmd = ["claude", prompt]
         if headless:
-            # nobody answers a prompt: the sandbox is the limit, not approvals
             cmd = ["claude", "-p", prompt, "--dangerously-skip-permissions"]
         if model:
             cmd += ["--model", model]
@@ -34,6 +33,20 @@ class CopilotAgent(Agent):
         return cmd
 
 
-# agent name -> Agent; adding an agent is one entry here, init detects the CLIs
-# from these keys
-AGENTS = {"claude": ClaudeAgent(), "copilot": CopilotAgent()}
+class Agents:
+    def __init__(self, agents: dict[str, Agent] | None = None):
+        if agents is None:
+            agents = {"claude": ClaudeAgent(), "copilot": CopilotAgent()}
+        self.agents = agents
+
+    def __contains__(self, name) -> bool:
+        return name in self.agents
+
+    def __getitem__(self, name) -> Agent:
+        return self.agents[name]
+
+    def __iter__(self):
+        return iter(self.agents)
+
+    def detect(self) -> list[str]:
+        return [name for name in self.agents if shutil.which(name)]

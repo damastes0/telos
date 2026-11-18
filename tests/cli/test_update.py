@@ -4,9 +4,10 @@ from types import SimpleNamespace
 from unittest import mock
 
 from telos_loader import dump_yaml, load_yaml, InTempDir
+from telos.agents import Agents
 from telos.cli import update
 from telos import telos as telos_module
-from telos.board import TYPES
+from telos.task import TYPES
 from telos.config import CONFIG_PATH
 from telos.telos import SKILLS_DIR, TEMPLATES, TEMPLATES_DIR, Telos
 
@@ -171,7 +172,7 @@ class TestUpdateRendersNoTelosSpecOrAgentsMd(InTempDir):
 class TestUpdateAgents(InTempDir):
     def test_update_adds_detected_agents_and_keeps_default(self):
         both = ["claude", "copilot"]
-        with mock.patch.object(update, "detect_agents", return_value=both):
+        with mock.patch.object(Agents, "detect", return_value=both):
             update.cmd_update(SimpleNamespace())
             assert Telos().config["agent"]["default"] == "claude"
             config = load_yaml(Path(CONFIG_PATH).read_text())

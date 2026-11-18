@@ -4,15 +4,12 @@ from dataclasses import dataclass, field
 import shutil
 import subprocess
 
-from ruamel.yaml import YAML
-from ruamel.yaml.comments import CommentedMap
-
 from .board import (
     BOARD_PARKED_DIR,
-    DEFAULT_PROJECT,
     Board,
     all_boards,
 )
+from .task import DEFAULT_PROJECT
 from .vcs import Vcs
 
 TELOS_DIR = ".telos"
@@ -213,20 +210,3 @@ class Projects(dict):
         del self[name]
         shutil.rmtree(project_path(name), ignore_errors=True)
 
-
-def config_yaml() -> YAML:
-    """Round-trip YAML: keeps the comments and key order of the `.telos/` files."""
-    yml = YAML()
-    yml.width = 4096
-    return yml
-
-
-def sync_mapping(target, source):
-    """Make `target` hold `source`, editing in place so comments and order stay."""
-    for key in [key for key in target if key not in source]:
-        del target[key]
-    for key, value in source.items():
-        if isinstance(value, dict) and isinstance(target.get(key), CommentedMap):
-            sync_mapping(target[key], value)
-        elif key not in target or target[key] != value:
-            target[key] = value

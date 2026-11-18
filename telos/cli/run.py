@@ -5,13 +5,13 @@ from collections import Counter
 from pathlib import Path
 from ..board import (
     Board,
-    Task,
     all_boards,
     build_plan,
     dependencies_met,
     dependency_met,
     dependents,
 )
+from ..task import Task
 from ..error import fail, report
 from ..telos import Telos
 from .menu import say

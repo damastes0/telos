@@ -8,6 +8,7 @@ from types import SimpleNamespace
 from unittest import mock
 
 from telos_loader import load_yaml, make_src, telos, InTempDir
+from telos.agents import Agents
 from telos.cli import init, plan, ready
 from telos.cli import tree as tree_cmd
 from telos.config import CONFIG_PATH, PROJECTS_PATH
@@ -183,7 +184,7 @@ class TestInit(InTempDir):
     def test_init_clones_into_projects_and_gitignores_it(self):
         make_src("origin")
         args = SimpleNamespace(repo=os.path.abspath("origin"), branch="develop")
-        with mock.patch.object(init, "detect_agents", return_value=[]), \
+        with mock.patch.object(Agents, "detect", return_value=[]), \
                 mock.patch.object(Telos, "run_skill"):
             init.cmd_init(args)
         assert Path("projects/main/.git").is_dir()
@@ -192,7 +193,7 @@ class TestInit(InTempDir):
 
     def test_init_without_repo_still_gitignores_projects(self):
         args = SimpleNamespace(repo="", branch="develop")
-        with mock.patch.object(init, "detect_agents", return_value=[]), \
+        with mock.patch.object(Agents, "detect", return_value=[]), \
                 mock.patch.object(Telos, "run_skill"):
             init.cmd_init(args)
         assert Path(".gitignore").read_text() == "projects/\n"
@@ -200,7 +201,7 @@ class TestInit(InTempDir):
     def test_init_appends_projects_to_an_existing_gitignore(self):
         Path(".gitignore").write_text("build")
         args = SimpleNamespace(repo="", branch="develop")
-        with mock.patch.object(init, "detect_agents", return_value=[]), \
+        with mock.patch.object(Agents, "detect", return_value=[]), \
                 mock.patch.object(Telos, "run_skill"):
             init.cmd_init(args)
         assert Path(".gitignore").read_text() == "build\nprojects/\n"
@@ -208,7 +209,7 @@ class TestInit(InTempDir):
     def test_init_keeps_chosen_default_without_forcing_claude(self):
         args = SimpleNamespace(repo=None, branch="main")
         both = ["claude", "copilot"]
-        with mock.patch.object(init, "detect_agents", return_value=both), \
+        with mock.patch.object(Agents, "detect", return_value=both), \
                 mock.patch("builtins.input", side_effect=["", "copilot"]), \
                 mock.patch.object(Telos, "run_skill"):
             init.cmd_init(args)

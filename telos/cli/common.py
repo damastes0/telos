@@ -1,20 +1,21 @@
 import os
 import shutil
 import subprocess
-from ..agents import AGENTS
 from ..board import (
-    ARCHIVED_FILE,
     BOARD_ARCHIVE_DIR,
     BOARD_PARKED_DIR,
-    DEFAULT_PROJECT,
     Board,
-    ORIGIN_DIR,
-    REJECT_FILE,
     STAGES,
-    Task,
     all_boards,
     dependencies_met,
     dependents,
+)
+from ..task import (
+    ARCHIVED_FILE,
+    DEFAULT_PROJECT,
+    ORIGIN_DIR,
+    REJECT_FILE,
+    Task,
 )
 from ..error import fail, report
 from ..telos import SPEC_DIR, Telos
@@ -109,11 +110,6 @@ def print_dependency_tree(
         top_level = [name for name in board_tasks if name not in depended_on]
         for task_name in sorted_slugs(top_level):
             print_tree(board_name, task_name, board_name, "    ")
-
-
-def detect_agents() -> list[str]:
-    """Registered agent CLIs found on PATH."""
-    return [agent for agent in AGENTS if shutil.which(agent)]
 
 
 def choose_agents(detected: list[str]) -> tuple[list[str], str | None]:

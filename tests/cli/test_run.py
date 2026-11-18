@@ -10,6 +10,7 @@ from unittest import mock
 
 from fakes import FakeAgent
 from telos_loader import InTempDir, git, make_src, make_task, make_task_dir, telos
+from telos.agents import Agents
 from telos.cli import run
 from telos.telos import Telos
 from telos.vcs import Vcs
@@ -481,7 +482,7 @@ class TestRunEndToEnd(InTempDir):
         real_telos = Telos
 
         def telos_with_fake_agent():
-            return real_telos(agents={"claude": agent, "copilot": agent})
+            return real_telos(agents=Agents({"claude": agent, "copilot": agent}))
 
         # no real bwrap in the tests: the fake agent runs unwrapped
         no_sandbox = mock.patch("telos.telos.sandbox_prefix", return_value=[])

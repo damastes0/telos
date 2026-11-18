@@ -8,7 +8,8 @@ import termios
 import tty
 from collections.abc import Callable
 from pathlib import Path
-from ..board import Board, Task, rank
+from ..board import Board, rank
+from ..task import Task
 
 
 # ANSI codes for telos run's own status lines, by kind

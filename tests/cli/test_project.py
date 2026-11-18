@@ -9,7 +9,7 @@ from types import SimpleNamespace
 from unittest import mock
 
 from telos_loader import dump_yaml, telos, InTempDir, InTelosDir, git, make_src, make_task
-from telos.board import PROJECT_FILE, Task
+from telos.task import PROJECT_FILE, Task
 from telos.cli import accept, common, merge, plan, ready
 from telos.cli import run as run_cmd
 from telos.config import PROJECTS_PATH

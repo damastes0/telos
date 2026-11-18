@@ -1,4 +1,5 @@
-from ..board import BOARD_PARKED_DIR, Board, Task, all_boards
+from ..board import BOARD_PARKED_DIR, Board, all_boards
+from ..task import Task
 from ..telos import Telos
 from .common import confirm_revisit, move_tasks, pick_task, plan_move
 
