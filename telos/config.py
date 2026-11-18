@@ -9,7 +9,6 @@ from ruamel.yaml.comments import CommentedMap
 from .board import (
     BOARD_PARKED_DIR,
     DEFAULT_PROJECT,
-    LEGACY_DEFAULT_PROJECT,
     Board,
     all_boards,
 )
@@ -18,24 +17,15 @@ from .vcs import Vcs
 TELOS_DIR = ".telos"
 CONFIG_PATH = ".telos/config.yml"
 PROJECTS_PATH = ".telos/projects.yml"
-# read when .telos/ is missing, never written
-LEGACY_CONFIG_PATH = ".telos.yaml"
 PROJECTS_DIR = "projects"
 PROJECT_DEFAULT = {"repo": "", "branch": "develop", "mode": "rw"}
 
 
 def project_path(name: str) -> str:
-    """The clone dir of project `name`: `projects/<name>`, or the old `./<name>`
-    when only that one is a directory."""
-    path = os.path.join(PROJECTS_DIR, name)
-    # shortcut: old layout before telos update, drop with the .telos.yaml read
-    if os.path.isdir(path):
-        return path
-    names = [name]
-    if name == DEFAULT_PROJECT:
-        names.append(LEGACY_DEFAULT_PROJECT)
-    candidates = [os.path.join(PROJECTS_DIR, old) for old in names] + names
-    return next((c for c in candidates if os.path.isdir(c)), path)
+    """The clone dir of project `name`: `projects/<name>`."""
+    return os.path.join(PROJECTS_DIR, name)
+
+
 CONFIG_DEFAULT = {
     "agent": {},
     "env": {},

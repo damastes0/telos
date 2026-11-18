@@ -112,12 +112,6 @@ class TestProjectCommand(InTempDir):
         self.assertEqual(code, 1)
         self.assertIn("error: project name lib is taken", err)
 
-    def test_remove_deletes_an_old_path_clone(self):
-        run("project", "add", make_remote("lib"))
-        os.rename("projects/lib", "lib")
-        self.assertEqual(run("project", "remove", "lib", answers=["y"])[0], 0)
-        self.assertFalse(os.path.exists("lib"))
-
     def test_remove_prompt_names_the_clone_path(self):
         run("project", "add", make_remote("lib"))
         with mock.patch("telos.cli.project.ask_yes", return_value=False) as ask:
@@ -203,9 +197,6 @@ class TestProjectTarget(InTelosDir):
     def test_missing_project_is_main(self):
         self.assertEqual(self.make_task("ready", "a").project, "main")
 
-    def test_legacy_src_project_file_reads_as_main(self):
-        self.assertEqual(self.make_task("ready", "a", "src").project, "main")
-
     def test_project_file_names_the_project(self):
         self.assertEqual(self.make_task("ready", "a", "lib").project, "lib")
 
@@ -282,20 +273,13 @@ class TestProjectsRendered(InTelosDir):
         make_src()
         Path(PROJECTS_PATH).write_text(dump_yaml(config.get("project", {})))
         Telos().update()
-        return [
-            Path("spec/telos.md").read_text(),
-            Path(".claude/skills/telos-plan/SKILL.md").read_text(),
-        ]
+        return Path(".claude/skills/telos-plan/SKILL.md").read_text()
 
-    def test_skills_and_spec_stay_generic(self):
+    def test_skills_stay_generic(self):
         rw = dict(repo="", branch="develop", mode="rw")
         ro = dict(repo="", branch="develop", mode="ro")
-        for text in self.render(dict(project=dict(mylib=rw, refdocs=ro))):
-            self.assertIn("telos project", text)
-            self.assertIn("read-only", text)
-            self.assertNotIn("mylib", text)
-            self.assertNotIn("refdocs", text)
-
-    def test_layout_table_is_unbroken(self):
-        spec = self.render({})[0]
-        self.assertNotIn("|\n\n|", spec)
+        text = self.render(dict(project=dict(mylib=rw, refdocs=ro)))
+        self.assertIn("telos project", text)
+        self.assertIn("read-only", text)
+        self.assertNotIn("mylib", text)
+        self.assertNotIn("refdocs", text)

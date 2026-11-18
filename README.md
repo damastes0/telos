@@ -28,8 +28,8 @@ Upgrading? See [CHANGELOG.md](CHANGELOG.md) for what changed.
 ```bash
 telos                             # print help
 telos --version                   # print the installed version
-telos init [<repo> [<branch>]]    # write config, spec and skills; optionally clone <repo> into projects/main/ and gitignore projects/ (branch defaults to develop); refuses when `.telos/config.yml` (or the old `.telos.yaml`) already exists, use `telos update` instead
-telos update                      # move the old ./<name>/ project clones into projects/<name>/ and rename the default project from `src` to `main` (its config entry, `projects/src/`, every `project.md` that reads `src`, `spec/src/features/`; refused when a target exists), gitignore projects/, re-render templates; an existing `AGENTS.md` is kept, the telos line is appended only if missing
+telos init [<repo> [<branch>]]    # write config, spec and skills; optionally clone <repo> into projects/main/ and gitignore projects/ (branch defaults to develop); refuses when `.telos/config.yml` already exists, use `telos update` instead
+telos update                      # re-render templates
 telos idea [<text>]               # capture an idea; no arg: opens $EDITOR for the text (empty text cancels), <text>: used as given
 telos propose                     # menu: work on an idea (board/ideas) or update a proposed task, 0 (default) opens $EDITOR for the new task's description (empty text cancels)
 telos propose <slug>              # propose an idea (moved to board/propose once it has a description.md) or revisit a proposal
@@ -57,9 +57,41 @@ telos reject [<reason>]           # abort that merge and send the task back to r
 
 Every command except `init` needs a `.telos/config.yml` in the current directory (an empty one is fine) and exits 1 without it; `-h` always works.
 Settings (`agent`, `env`, `skills`, `archive`) live in `.telos/config.yml`, the projects in `.telos/projects.yml`.
-An old workspace with only `.telos.yaml` still works; `telos update` splits it into the two new files and removes it (commit the move).
 
-`telos init` writes `spec/telos.md`, which explains the workflow in full.
+## Task files
+
+A task is a directory `board/<stage>/<slug>`: lowercase, words separated by `_`,
+unique across all boards and the archive (`all` is reserved). The name never
+changes while the task moves. Next to `description.md` it holds, one value per
+file with a trailing newline:
+
+- `type.md` (from propose on): one of `security`, `bug`, `performance`, `test`,
+  `refactor`, `feature`, `docs`.
+- `priority.md` (from backlog on): `0`, `1`, `2` or `3`; 0 is highest.
+- `dependencies.md`: plain slugs of the tasks it depends on, one per line.
+- `project.md`: the one project the task changes; missing means `main`.
+- `origin/<origin_slug>/`: a copy of the proposal's `description.md`, `type.md`
+  and `idea.md` (if it had one), written by `telos plan` into every subtask of a
+  plan with two or more subtasks; a re-plan overwrites it.
+
+The archive, agent and per-skill settings in `.telos/config.yml`:
+
+```yaml
+archive:
+  compact: true   # false: archive without compacting (never writes compact_pending)
+  compact_on_accept: false  # true: `telos accept`/`merge` run the compaction agent at once; false: archive and let `telos compact` fold the pending tasks in later
+  keep: true      # false: delete the task directory instead of moving it to board/archive
+agent:
+  default: claude        # agent for skills without an override; claude when omitted
+  claude: {model: opus}
+  copilot: {model: sonnet, cli: copilot}   # cli: executable, defaults to the agent name
+skills:
+  compact: {model: sonnet}
+  ready: {agent: copilot}
+```
+
+A skill's agent is `skills.<name>.agent`, else `agent.default`, else claude. Its
+model is `skills.<name>.model`, else `agent.<agent>.model`, else the agent's own default.
 
 ## Agent sessions
 
@@ -67,6 +99,12 @@ An old workspace with only `.telos.yaml` still works; `telos update` splits it i
 headless agent session (`claude -p`, `copilot -p`) that asks nothing and ends
 by itself, then telos moves the task. The rebase that `telos apply` starts
 for a task with a clone runs the same way.
+
+Before a task is left in done, telos test-merges its branch (`git merge-tree`, no
+working tree change) against every other done task not yet merged into the base.
+On a conflict it adds those tasks to the task's `dependencies.md`, appends a note
+naming them and the conflicting files to `reject.md`, and moves the task to ready
+instead, where it waits for them to be merged.
 
 A stage session can write only inside its task directory (`board/<stage>/<task>`,
 with the task's `src` clone in it), the temp directory and the state of the

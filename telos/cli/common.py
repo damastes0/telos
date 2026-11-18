@@ -7,7 +7,6 @@ from ..board import (
     BOARD_ARCHIVE_DIR,
     BOARD_PARKED_DIR,
     DEFAULT_PROJECT,
-    LEGACY_DEFAULT_PROJECT,
     Board,
     ORIGIN_DIR,
     REJECT_FILE,
@@ -142,10 +141,6 @@ def features_dir(telos: "Telos", project: str) -> str:
     """spec/<project>/features once a second rw project exists or that directory
     already exists (the split survives a project removal), else spec/features."""
     split = os.path.join(SPEC_DIR, project, "features")
-    legacy = os.path.join(SPEC_DIR, LEGACY_DEFAULT_PROJECT, "features")
-    # shortcut: old layout before telos update, drop with the legacy `src` read
-    if project == DEFAULT_PROJECT and not os.path.isdir(split) and os.path.isdir(legacy):
-        return legacy
     if telos.projects.has_extra_rw() or os.path.isdir(split):
         return split
     return os.path.join(SPEC_DIR, "features")

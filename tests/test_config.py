@@ -83,46 +83,13 @@ class TestConfigSavePreserves(InTelosDir):
 
 
 class TestProjectConfig(InTempDir):
-    def test_legacy_src_is_the_main_project(self):
-        Path(".telos.yaml").write_text("src: {repo: git@x:a.git, branch: main}\n")
-        projects = Telos().projects
-        self.assertEqual(projects["main"], {"repo": "git@x:a.git", "branch": "main", "mode": "rw"})
-        self.assertNotIn("src", projects)
-
-    def test_project_map_defaults_to_rw(self):
-        Path(".telos.yaml").write_text("project:\n  src: {repo: a, branch: main}\n  lib: {repo: b}\n")
-        t = Telos()
-        self.assertEqual(t.projects["lib"], {"repo": "b", "branch": "develop", "mode": "rw"})
-        self.assertEqual(t.projects["main"]["branch"], "main")
-
-    def test_save_writes_the_projects_file_only(self):
-        Path(".telos.yaml").write_text("src: {repo: a, branch: main}\n")
-        out = io.StringIO()
-        with contextlib.redirect_stdout(out):
-            Telos().save()
-        self.assertNotIn("src", load_yaml(Path(CONFIG_PATH).read_text()))
-        saved = load_yaml(Path(PROJECTS_PATH).read_text())
-        self.assertEqual(saved["main"]["branch"], "main")
-        self.assertNotIn("src", saved)
-        # the stale old file stays, and the user is told to remove it
-        self.assertTrue(Path(".telos.yaml").exists())
-        self.assertIn(".telos.yaml is no longer read, remove it: git rm .telos.yaml", out.getvalue())
-
     def test_projects_file_is_the_project_map(self):
         Path(".telos").mkdir()
         Path(CONFIG_PATH).write_text("env: {}\n")
-        Path(PROJECTS_PATH).write_text("src: {repo: a, branch: main}\nlib: {repo: b}\n")
+        Path(PROJECTS_PATH).write_text("main: {repo: a, branch: main}\nlib: {repo: b}\n")
         t = Telos()
         self.assertEqual(t.projects["lib"], {"repo": "b", "branch": "develop", "mode": "rw"})
         self.assertEqual(t.projects["main"]["branch"], "main")
-
-    def test_main_entry_wins_over_a_src_entry(self):
-        Path(".telos").mkdir()
-        Path(CONFIG_PATH).write_text("env: {}\n")
-        Path(PROJECTS_PATH).write_text("src: {repo: a, branch: old}\nmain: {repo: b, branch: new}\n")
-        t = Telos()
-        self.assertEqual(t.projects["main"]["branch"], "new")
-        self.assertNotIn("src", t.projects)
 
     def test_bad_mode_exits(self):
         Path(".telos").mkdir()

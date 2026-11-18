@@ -17,19 +17,12 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 - The default project is `main`, not `src`: `projects/main/`, `spec/main/features/`, and a task without
-  `project.md` targets `main`. `telos update` renames the `src` config entry (also the legacy
-  top-level `src:`), moves `projects/src/` and `spec/src/features/`, and rewrites every `project.md`
-  that reads `src` on all boards, `parked`, `dropped` and `archive` (refusing when a target exists).
-  Until then every command reads `src` as `main`.
+  `project.md` targets `main`.
 - Every project clone lives in `projects/<name>/` (was `./<name>/`, `src/` for the default one):
   `telos init`, `telos project add` and `telos project remove` use it, and `projects/` is
-  gitignored. `telos update` moves the old clones (refusing on a name clash) and repoints the
-  `origin` of existing task clones to the new path; until then every
-  command still finds a clone at the old path.
+  gitignored.
 - `.telos.yaml` is split into `.telos/config.yml` (`agent`, `env`, `skills`, `archive`) and
-  `.telos/projects.yml` (a `<name>: {repo, branch, mode}` map). `.telos.yaml` is still read when
-  `.telos/` is missing and is never written; `telos update` splits it into the new files and
-  removes it (commit the move). `telos init` writes the new files.
+  `.telos/projects.yml` (a `<name>: {repo, branch, mode}` map). `telos init` writes the new files.
 - The stages of `telos run` (inprogress, review, rebase) run unattended: each is a headless agent
   session started inside `bwrap`, for claude and copilot alike. It can write only inside the task
   directory (clone included), the temp directory and the agent's own state; reads and the network
@@ -64,14 +57,17 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - `spec/steps/<step>.md` hooks are no longer supported; migrate their instructions into `spec/rules.md` or a project skill.
 - The per-agent sandbox settings (Claude `--settings` and `--allowedTools`, Copilot `--sandbox`),
   `sandbox.allow` in `.telos.yaml` (ignored now) and `telos run -i`.
+- Upgrading a 0.5.0 workspace (`.telos.yaml`, `./<name>/` clones, `src` project) is manual; telos
+  stops with an error that lists the steps.
 - `telos unready` and `telos next`, with no alias. Instead of `unready`, use `telos revisit <task>` (it sends the task to propose and deletes its clone and branch); instead of `next`, run `telos run`, which prints the task it picks.
+- `spec/telos.md` and `AGENTS.md` are no longer rendered by `telos init` or `telos update`; the
+  skills and the README carry what they held. Existing installs keep theirs: delete `spec/telos.md`
+  and the "read `spec/telos.md`" line in `AGENTS.md` by hand.
 
 ### Fixed
 - `telos project remove` is refused while a parked task targets the project.
 - The stage sandbox mounts the clone's `.git/hooks` and `.git/config` read-only, so a hook or git
   config entry written by a stage agent is never run by telos outside the sandbox.
-- `telos init` and `telos update` no longer overwrite `AGENTS.md`; they create it or append the
-  telos line.
 - A git identity set only in the workspace repo's config is now used for every commit telos makes
   (`telos run`, `rebase --continue`), not only for the agent: it is exported once at start, and a
   `GIT_AUTHOR_*` / `GIT_COMMITTER_*` set in the shell still wins.

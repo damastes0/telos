@@ -2,7 +2,7 @@ import os
 import subprocess
 from pathlib import Path
 from ..board import DEFAULT_PROJECT
-from ..config import CONFIG_PATH, LEGACY_CONFIG_PATH, PROJECTS_DIR
+from ..config import CONFIG_PATH, PROJECTS_DIR
 from ..error import fail
 from ..telos import Telos, ignore_projects_dir
 from .common import add_agents, choose_agents, detect_agents
@@ -10,7 +10,7 @@ from .common import add_agents, choose_agents, detect_agents
 
 def cmd_init(args):
     # The file existing is the signal, so an empty config refuses too.
-    if Path(CONFIG_PATH).exists() or Path(LEGACY_CONFIG_PATH).exists():
+    if Path(CONFIG_PATH).exists():
         fail("telos is already initialized here", "run `telos update` to refresh it")
     telos = Telos()
     telos.projects[DEFAULT_PROJECT].update(repo=args.repo, branch=args.branch)

@@ -63,8 +63,19 @@ class TestCli(InTempDir):
             "mkdir -p .telos && touch .telos/config.yml && telos update",
         )
 
-    def test_legacy_config_is_a_project(self):
+    def test_old_layout_is_refused_by_every_command(self):
         Path(".telos.yaml").touch()
+        for command in ("status", "init"):
+            with self.subTest(command=command):
+                self.assert_error(
+                    lambda: self.run_main(command),
+                    f"{os.getcwd()}/.telos.yaml is the telos 0.5.0 layout, no longer supported",
+                    "move clones to projects/<name>/, then run telos update",
+                )
+
+    def test_new_config_wins_over_old_layout(self):
+        Path(".telos.yaml").touch()
+        self.touch_config()
         assert self.run_main("tree") == 0
 
     def test_help_works_without_config(self):
@@ -169,14 +180,6 @@ class TestInit(InTempDir):
     def test_init_refuses_empty_config(self):
         self.assert_init_refuses("")
 
-    def test_init_refuses_legacy_config(self):
-        Path(".telos.yaml").write_text("")
-        self.assert_error(
-            lambda: init.cmd_init(SimpleNamespace(repo="", branch="develop")),
-            "telos is already initialized here",
-            "telos update",
-        )
-
     def test_init_clones_into_projects_and_gitignores_it(self):
         make_src("origin")
         args = SimpleNamespace(repo=os.path.abspath("origin"), branch="develop")
@@ -194,6 +197,14 @@ class TestInit(InTempDir):
             init.cmd_init(args)
         assert Path(".gitignore").read_text() == "projects/\n"
 
+    def test_init_appends_projects_to_an_existing_gitignore(self):
+        Path(".gitignore").write_text("build")
+        args = SimpleNamespace(repo="", branch="develop")
+        with mock.patch.object(init, "detect_agents", return_value=[]), \
+                mock.patch.object(Telos, "run_skill"):
+            init.cmd_init(args)
+        assert Path(".gitignore").read_text() == "build\nprojects/\n"
+
     def test_init_keeps_chosen_default_without_forcing_claude(self):
         args = SimpleNamespace(repo=None, branch="main")
         both = ["claude", "copilot"]
@@ -208,4 +219,3 @@ class TestInit(InTempDir):
         assert saved["claude"]["cli"] == "claude"
         assert saved["copilot"]["cli"] == "copilot"
         assert load_yaml(Path(PROJECTS_PATH).read_text())["main"]["branch"] == "main"
-        assert not Path(".telos.yaml").exists()

@@ -5,7 +5,7 @@ import os
 import subprocess
 import sys
 from pathlib import Path
-from ..config import CONFIG_PATH, LEGACY_CONFIG_PATH, TELOS_DIR
+from ..config import CONFIG_PATH, PROJECTS_PATH, TELOS_DIR
 from ..error import fail
 
 COMMAND_SECTIONS = {
@@ -79,11 +79,18 @@ def main():
         print("fix: run telos <command>, one of the commands above", file=sys.stderr)
         return 1
     args = parser.parse_args()
-    if args.command != "init" and not (
-        Path(CONFIG_PATH).exists() or Path(LEGACY_CONFIG_PATH).exists()
-    ):
-        # board/ or spec/telos.md: made before the config existed, so `init` would redo the interview
-        if Path("board").exists() or Path("spec/telos.md").exists():
+    # the telos 0.5.0 config; the new layout wins when both exist
+    old_config = ".telos.yaml"
+    if Path(old_config).exists() and not Path(CONFIG_PATH).exists():
+        fail(
+            f"{os.path.join(os.getcwd(), old_config)} is the telos 0.5.0 layout, no longer supported",
+            f"move its keys into {CONFIG_PATH} (agent, env, skills, archive) and "
+            f"{PROJECTS_PATH} (<name>: {{repo, branch, mode}}, "
+            "default project named main), move clones to projects/<name>/, then run telos update",
+        )
+    if args.command != "init" and not Path(CONFIG_PATH).exists():
+        # board/: made before the config existed, so `init` would redo the interview
+        if Path("board").exists():
             hint = f"mkdir -p {TELOS_DIR} && touch {CONFIG_PATH} && telos update"
         else:
             hint = "telos init"
