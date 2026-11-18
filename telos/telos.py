@@ -17,10 +17,14 @@ from .board import (
 from .config import (
     CONFIG_DEFAULT,
     CONFIG_PATH,
+    GLOBAL_CONFIG_PATH,
     PROJECTS_DIR,
     PROJECTS_PATH,
     TELOS_DIR,
     Config,
+    changed,
+    deep_merge,
+    drop_missing,
     PROJECT_DEFAULT,
     Projects,
     SkillSettings,
@@ -55,7 +59,7 @@ class Telos:
     def load_yaml(file: str):
         """The round-trip document of YAML file `file`: None when it is
         missing or empty; fails unless the top level is a mapping."""
-        path = Path(file)
+        path = Path(file).expanduser()
         if not path.exists():
             return None
         try:
@@ -84,25 +88,46 @@ class Telos:
             )
         return loaded
 
+    @staticmethod
+    def config_sections(file: str, loaded) -> dict:
+        """The sections of config document `loaded` from `file`, an empty
+        section as {}; fails unless each section is a mapping."""
+        sections = {}
+        for section, values in (loaded or {}).items():
+            if values is not None and not isinstance(values, dict):
+                fail(
+                    f"{file}: {section} must be a mapping, got {values!r}",
+                    f"edit {section} in {file}",
+                )
+            sections[section] = values or {}
+        return sections
+
     def __init__(self, agents: dict | None = None):
         """`agents` (name -> Agent) is the seam tests replace with fakes."""
         self.agents = AGENTS if agents is None else agents
         self.loaded = self.load_yaml(CONFIG_PATH)
-        # a hand-written config may leave out sections or keys: defaults fill them in
-        self.config = deepcopy(CONFIG_DEFAULT)
-        for section, values in (self.loaded or {}).items():
-            if values is not None and not isinstance(values, dict):
-                fail(
-                    f"{CONFIG_PATH}: {section} must be a mapping, got {values!r}",
-                    f"edit {section} in {CONFIG_PATH}",
-                )
-            self.config[section] = {**self.config.get(section, {}), **(values or {})}
+        local = self.config_sections(CONFIG_PATH, self.loaded)
+        user = self.config_sections(GLOBAL_CONFIG_PATH, self.load_yaml(GLOBAL_CONFIG_PATH))
+        if "project" in user:
+            fail(
+                f"{GLOBAL_CONFIG_PATH}: project is not allowed, projects are per workspace",
+                f"delete project from {GLOBAL_CONFIG_PATH} and add the projects with telos project add",
+            )
+        # the legacy `agent.model` is the claude model of its own file, so a
+        # local legacy model still beats a global agent.claude.model
+        user = deep_merge({"agent": {}}, user)
+        local = deep_merge({"agent": {}}, local)
+        migrate_agent_model(user)
+        migrate_agent_model(local)
+        # defaults < ~/.telos.yml < .telos/config.yml, local wins per leaf key
+        self.config = deep_merge(deep_merge(CONFIG_DEFAULT, user), local)
+        # what save() writes back: the local file, defaults filled in, no global values
+        self.local_config = deep_merge(CONFIG_DEFAULT, local)
+        self.initial_config = deepcopy(self.config)
         self.loaded_projects = self.load_yaml(PROJECTS_PATH)
         projects = self.config["project"] = dict(self.loaded_projects or {})
         # the default project always exists
         projects.setdefault(DEFAULT_PROJECT, {})
-        # the legacy `agent.model` is the claude model
-        migrate_agent_model(self.config)
         for name, values in projects.items():
             if values is not None and not isinstance(values, dict):
                 fail(
@@ -166,7 +191,10 @@ class Telos:
         return configured or agent_model
 
     def save(self):
-        config = dict(self.config)
+        # only what a command changed goes on top: global values stay out, and so
+        # does a value a command sets to what it already is (from ~/.telos.yml)
+        config = deep_merge(self.local_config, changed(self.config, self.initial_config))
+        drop_missing(config, self.config)
         # agent stanzas with no fields would only add noise to the YAML
         config["agent"] = {
             key: value for key, value in config["agent"].items() if value != {}

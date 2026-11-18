@@ -7,7 +7,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from telos_loader import InTempDir, InTelosDir, make_src, make_task_dir
+from telos_loader import InTempDir, InTelosDir, load_yaml, make_src, make_task_dir
 from telos.config import CONFIG_PATH, PROJECTS_PATH
 from telos.telos import Telos, sandbox_prefix
 
@@ -333,6 +333,100 @@ class TestConfigShape(InTelosDir):
     def test_empty_section_and_project_still_load(self):
         Path(PROJECTS_PATH).write_text("api:\n")
         self.load("agent:\n")
+
+
+class TestGlobalConfig(InTelosDir):
+    def write_global(self, text):
+        Path(os.environ["HOME"], ".telos.yml").write_text(text)
+
+    def test_no_global_file_keeps_the_config(self):
+        Path(CONFIG_PATH).write_text("skills:\n  plan:\n    model: opus\n")
+        assert Telos().config == {
+            "agent": {},
+            "env": {},
+            "skills": {"plan": {"model": "opus"}},
+            "archive": {"compact": True, "compact_on_accept": False, "keep": True},
+            "project": {"main": {}},
+        }
+
+    def test_global_value_applies_when_local_leaves_it_out(self):
+        self.write_global("skills:\n  plan:\n    model: opus\n")
+        Path(CONFIG_PATH).write_text("skills: {}\n")
+        assert Telos().model("plan") == "opus"
+
+    def test_local_leaf_wins_and_global_siblings_survive(self):
+        self.write_global("agent:\n  claude:\n    model: opus\n    cli: g\n")
+        Path(CONFIG_PATH).write_text("agent:\n  claude:\n    cli: x\n")
+        assert Telos().config["agent"]["claude"] == {"model": "opus", "cli": "x"}
+
+    def test_local_legacy_model_beats_global_claude_model(self):
+        self.write_global("agent:\n  claude:\n    model: opus\n")
+        Path(CONFIG_PATH).write_text("agent:\n  model: haiku\n")
+        assert Telos().model("plan") == "haiku"
+
+    def test_save_does_not_copy_global_values(self):
+        self.write_global(
+            "agent:\n  model: legacy\n  copilot:\n    model: m\n"
+            "skills:\n  plan:\n    model: opus\narchive:\n  keep: false\n"
+        )
+        telos = Telos()
+        telos.config["agent"]["default"] = "claude"
+        telos.save()
+        # what init writes today, plus the changed key
+        assert load_yaml(Path(CONFIG_PATH).read_text()) == {
+            "agent": {"default": "claude"},
+            "env": {},
+            "skills": {},
+            "archive": {"compact": True, "compact_on_accept": False, "keep": True},
+        }
+
+    def test_save_skips_a_value_set_to_its_global_value(self):
+        self.write_global("agent:\n  default: copilot\n")
+        telos = Telos()
+        telos.config["agent"]["default"] = "copilot"
+        telos.save()
+        assert load_yaml(Path(CONFIG_PATH).read_text())["agent"] == {}
+
+    def test_save_drops_a_deleted_key(self):
+        Path(CONFIG_PATH).write_text("env:\n  A: b\n  C: d\n")
+        telos = Telos()
+        del telos.config["env"]["A"]
+        telos.save()
+        assert load_yaml(Path(CONFIG_PATH).read_text())["env"] == {"C": "d"}
+
+    def test_save_with_global_keeps_local_comments(self):
+        self.write_global("skills:\n  plan:\n    model: opus\n")
+        text = "# mine\nskills:\n  ready:\n    model: haiku  # fast\n"
+        Path(CONFIG_PATH).write_text(text)
+        Telos().save()
+        saved = Path(CONFIG_PATH).read_text()
+        assert saved.startswith(text) and "opus" not in saved
+
+    def test_invalid_yaml_names_the_global_file(self):
+        self.write_global("agent: [\n")
+        self.assert_error(Telos, "~/.telos.yml is not valid YAML", "~/.telos.yml")
+
+    def test_duplicate_key_names_the_global_file(self):
+        self.write_global("skills: {}\nskills: {}\n")
+        self.assert_error(Telos, "~/.telos.yml: ", "merge the duplicate entries in ~/.telos.yml")
+
+    def test_list_top_level_names_the_global_file(self):
+        self.write_global("- a\n")
+        self.assert_error(Telos, "~/.telos.yml: top level", "~/.telos.yml")
+
+    def test_scalar_section_names_the_global_file(self):
+        self.write_global("skills: opus\n")
+        self.assert_error(
+            Telos, "~/.telos.yml: skills must be a mapping", "edit skills in ~/.telos.yml"
+        )
+
+    def test_project_in_global_file_exits(self):
+        self.write_global("project:\n  api: {}\n")
+        self.assert_error(Telos, "~/.telos.yml: project is not allowed", "~/.telos.yml")
+
+    def test_empty_global_file_changes_nothing(self):
+        self.write_global("")
+        assert Telos().config["skills"] == {}
 
 
 class TestProjectsDir(InTelosDir):

@@ -1,11 +1,39 @@
 import contextlib
 import io
+import unittest
 from pathlib import Path
 from unittest import mock
 
 from telos_loader import load_yaml, InTempDir, InTelosDir
-from telos.config import CONFIG_PATH, PROJECTS_PATH
+from telos.config import CONFIG_PATH, PROJECTS_PATH, changed, deep_merge
 from telos.telos import Telos
+
+
+class TestDeepMerge(unittest.TestCase):
+    def test_nested_dicts_merge_and_base_is_not_mutated(self):
+        base = {"agent": {"claude": {"model": "opus", "cli": "c"}}, "env": {}}
+        merged = deep_merge(base, {"agent": {"claude": {"cli": "x"}}})
+        assert merged == {"agent": {"claude": {"model": "opus", "cli": "x"}}, "env": {}}
+        merged["agent"]["claude"]["model"] = "changed"
+        assert base["agent"]["claude"] == {"model": "opus", "cli": "c"}
+
+    def test_non_dict_replaces_dict(self):
+        assert deep_merge({"a": {"b": 1}}, {"a": 2}) == {"a": 2}
+
+
+class TestChanged(unittest.TestCase):
+    def test_reports_new_and_modified_keys_only(self):
+        initial = {"agent": {"claude": {"model": "opus"}, "default": "claude"}, "env": {}}
+        config = {
+            "agent": {"claude": {"model": "haiku"}, "default": "claude", "copilot": {}},
+            "env": {},
+        }
+        assert changed(config, initial) == {
+            "agent": {"claude": {"model": "haiku"}, "copilot": {}},
+        }
+
+    def test_unchanged_config_is_empty(self):
+        assert changed({"a": {"b": 1}}, {"a": {"b": 1}}) == {}
 
 
 class TestConfig(InTelosDir):

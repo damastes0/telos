@@ -6,6 +6,10 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unversioned]
 
 ### Added
+- `~/.telos.yml`: optional global settings (`agent`, `env`, `skills`, `archive`) for every workspace.
+  `.telos/config.yml` is deep merged on top and wins per key; `telos init`, `update` and `project`
+  never copy global values into it. A local `agent.<name>` stanza now merges key by key with the
+  global and default values instead of replacing them.
 - `board/ideas/` is its own stage before `propose`: `telos idea` writes there, and `telos update`
   moves idea-only directories out of `board/propose/` (refusing on a name clash).
 - `telos apply [<slug>]` and the `board/manual/` stage: the task leaves the run flow,

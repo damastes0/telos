@@ -57,6 +57,10 @@ telos reject [<reason>]           # abort that merge and send the task back to r
 
 Every command except `init` needs a `.telos/config.yml` in the current directory (an empty one is fine) and exits 1 without it; `-h` always works.
 Settings (`agent`, `env`, `skills`, `archive`) live in `.telos/config.yml`, the projects in `.telos/projects.yml`.
+An optional `~/.telos.yml` holds the same settings for all your workspaces: telos reads it first, then `.telos/config.yml`, deep merged, the local file winning per key.
+A key written in the local file shadows the global one, for example the `archive` defaults that `telos init` writes; delete the local key to let the global value apply.
+telos never copies global values into `.telos/config.yml`.
+Projects are per workspace only: `~/.telos.yml` must not have `project`.
 
 ## Task files
 

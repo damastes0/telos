@@ -6,6 +6,7 @@ import os
 import subprocess
 import tempfile
 import unittest
+import unittest.mock
 from pathlib import Path
 
 from ruamel.yaml import YAML
@@ -32,6 +33,10 @@ class InTempDir(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.addCleanup(os.chdir, os.getcwd())
         os.chdir(tmp.name)
+        # a real ~/.telos.yml must not leak into the tests
+        home = unittest.mock.patch.dict(os.environ, {"HOME": tmp.name})
+        home.start()
+        self.addCleanup(home.stop)
 
     def assert_error(self, call, what, fix):
         """`call()` exits 1 with an `error:` line holding `what` and a `fix:`

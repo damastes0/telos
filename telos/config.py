@@ -1,4 +1,5 @@
 import os
+from copy import deepcopy
 from dataclasses import dataclass, field
 import shutil
 import subprocess
@@ -16,6 +17,7 @@ from .vcs import Vcs
 
 TELOS_DIR = ".telos"
 CONFIG_PATH = ".telos/config.yml"
+GLOBAL_CONFIG_PATH = "~/.telos.yml"
 PROJECTS_PATH = ".telos/projects.yml"
 PROJECTS_DIR = "projects"
 PROJECT_DEFAULT = {"repo": "", "branch": "develop", "mode": "rw"}
@@ -102,6 +104,43 @@ class Config:
                 for n, v in mappings("project").items()
             },
         )
+
+
+def deep_merge(base: dict, over: dict) -> dict:
+    """A new dict of `base` with `over` on top: nested dicts merge key by key,
+    `over` wins for every other value."""
+    merged = deepcopy(dict(base))
+    for key, value in over.items():
+        if isinstance(value, dict) and isinstance(merged.get(key), dict):
+            merged[key] = deep_merge(merged[key], value)
+        else:
+            merged[key] = deepcopy(value)
+    return merged
+
+
+def changed(config: dict, initial: dict) -> dict:
+    """The keys of `config` that are new or differ from `initial`, nested
+    dicts compared key by key."""
+    # a deleted key is not reported: drop_missing() handles deletions
+    diff = {}
+    for key, value in config.items():
+        before = initial.get(key)
+        if isinstance(value, dict) and isinstance(before, dict):
+            nested = changed(value, before)
+            if nested:
+                diff[key] = nested
+        elif key not in initial or before != value:
+            diff[key] = value
+    return diff
+
+
+def drop_missing(target: dict, current: dict) -> None:
+    """Delete from `target`, in place, every key that `current` no longer has."""
+    for key in [key for key in target if key not in current]:
+        del target[key]
+    for key, value in target.items():
+        if isinstance(value, dict) and isinstance(current[key], dict):
+            drop_missing(value, current[key])
 
 
 def migrate_agent_model(config: dict) -> None:
