@@ -52,7 +52,7 @@ class TestDeferredCompact(InTempDir):
     def test_compact_one_run_clears_markers(self):
         t = self.archive_deferred("x", "y")
         code, calls = self.compact(t)
-        assert code == 0 and calls == [("telos-compact", "spec/features")]
+        assert code == 0 and calls == [("telos-compact", "spec/features/main")]
         for name in "xy":
             assert Path(BOARD_ARCHIVE_DIR, name).is_dir()
             assert not Path(BOARD_ARCHIVE_DIR, name, COMPACT_PENDING_MARKER).exists()
@@ -123,4 +123,26 @@ class TestCompactFeaturesDir(InTempDir):
 
         with mock.patch.object(Telos, "run_skill", fake_skill):
             self.assertTrue(common.compact_task(Telos(), Task(str(path))))
-        self.assertEqual(seen["target"], "spec/lib/features")
+        self.assertEqual(seen["target"], "spec/features/lib")
+
+    def test_old_layout_fails_with_fix(self):
+        Path("spec/features").mkdir(parents=True)
+        Path("spec/features/a.md").write_text("# a\n")
+        Path("board/archive/A").mkdir(parents=True)
+        Path("board/archive/A", COMPACT_PENDING_MARKER).touch()
+        with self.assertRaises(SystemExit) as raised:
+            with contextlib.redirect_stderr(io.StringIO()) as err:
+                compact.cmd_compact(SimpleNamespace())
+        self.assertEqual(raised.exception.code, 1)
+        self.assertIn("spec/features/ holds feature files directly", err.getvalue())
+        self.assertIn("fix: mkdir spec/features/main && git mv spec/features/*.md spec/features/main/", err.getvalue())
+
+    def test_old_layout_fails_compact_task(self):
+        Path("spec/features").mkdir(parents=True)
+        Path("spec/features/a.md").write_text("# a\n")
+        path = make_task("done", "t")
+        with self.assertRaises(SystemExit) as raised:
+            with contextlib.redirect_stderr(io.StringIO()) as err:
+                common.compact_task(Telos(), Task(str(path)))
+        self.assertEqual(raised.exception.code, 1)
+        self.assertIn("fix: mkdir spec/features/main", err.getvalue())

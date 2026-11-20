@@ -10,12 +10,12 @@ from telos.board import BOARD_ARCHIVE_DIR
 from telos.task import Task
 from telos.cli import merge
 from telos.cli.common import COMPACT_PENDING_MARKER, MERGED_MARKER
-from telos.telos import SPEC_DIR, Telos
+from telos.telos import Telos
 
 
 def write_feature(self, name, *args, **kwargs):
     """Stand-in for run_skill("telos-compact", ...): writes a feature file."""
-    Path(SPEC_DIR, "features", "f.md").write_text(f"# f\n\n- from {args[0]}\n")
+    Path(args[-1], "f.md").write_text(f"# f\n\n- from {args[0]}\n")
 
 
 class TestMergeArchive(InTempDir):
@@ -36,8 +36,8 @@ class TestMergeArchive(InTempDir):
 
     def test_compact_writes_feature_and_archives(self):
         code, calls = self.run_done({"compact_on_accept": True})
-        assert code == 0 and calls == [("telos-compact", "x", "spec/features")]
-        assert "from x" in Path("spec/features/f.md").read_text()
+        assert code == 0 and calls == [("telos-compact", "x", "spec/features/main")]
+        assert "from x" in Path("spec/features/main/f.md").read_text()
         assert Path("board/archive/x").is_dir()
 
     def test_keep_false_deletes(self):

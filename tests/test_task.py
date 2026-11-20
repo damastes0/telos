@@ -9,13 +9,13 @@ from telos_loader import InTempDir, git, make_src, make_task
 from telos.board import BOARD_ARCHIVE_DIR, build_plan
 from telos.cli import accept, common, merge, reject
 from telos.task import Task
-from telos.telos import SPEC_DIR, Telos
+from telos.telos import Telos
 from telos.vcs import Vcs
 
 
 def write_feature(self, name, *args, **kwargs):
     """Stand-in for run_skill("telos-compact", ...): writes a feature file."""
-    Path(SPEC_DIR, "features", "f.md").write_text(f"# f\n\n- from {args[0]}\n")
+    Path(args[-1], "f.md").write_text(f"# f\n\n- from {args[0]}\n")
 
 
 class TestTask(InTempDir):

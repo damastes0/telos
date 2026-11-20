@@ -1,9 +1,6 @@
-import os
-import shutil
-from ..task import DEFAULT_PROJECT
 from ..config import project_path
 from ..error import fail
-from ..telos import SPEC_DIR, Telos
+from ..telos import Telos
 from .menu import ask_yes
 
 
@@ -15,11 +12,8 @@ def cmd_project(args):
             fail(f"project name {name} is taken", f"telos project add {args.url} --name <other-name>")
         while telos.projects.taken(name):
             name = input(f"Project name `{name}` is taken, enter another: ").strip()
-        first_extra_rw = not args.ro and not telos.projects.has_extra_rw()
         telos.projects.add(name, args.url, args.branch, ro=args.ro)
         telos.save()
-        if first_extra_rw:
-            split_features(telos)
         print(f"added project {name} ({telos.projects[name]['mode']})")
     elif args.action == "remove":
         try:
@@ -39,17 +33,6 @@ def cmd_project(args):
         for name, project in telos.settings.projects.items():
             print(f"{name}  {project.repo}  {project.branch}  {project.mode}")
     return 0
-
-
-def split_features(telos: "Telos") -> None:
-    """Move spec/features to spec/main/features when the first extra rw project is added."""
-    old = os.path.join(SPEC_DIR, "features")
-    new = os.path.join(SPEC_DIR, DEFAULT_PROJECT, "features")
-    if not os.path.isdir(old) or os.path.exists(new):
-        return
-    os.makedirs(os.path.dirname(new), exist_ok=True)
-    shutil.move(old, new)
-    print(f"moved {old}/ to {new}/, commit the move")
 
 
 def add_parser(sub):

@@ -136,30 +136,14 @@ class TestProjectFeatures(InTempDir):
     def setUp(self):
         super().setUp()
         make_src()
-        Path("spec/features").mkdir(parents=True)
-        Path("spec/features/a.md").write_text("# a\n")
 
-    def test_first_rw_add_moves_features(self):
+    def test_main_only_uses_features_main(self):
+        self.assertEqual(common.features_dir(Telos(), "main"), "spec/features/main")
+
+    def test_extra_project_uses_its_own_dir(self):
         run("project", "add", make_remote("lib"))
-        self.assertFalse(Path("spec/features").exists())
-        self.assertTrue(Path("spec/main/features/a.md").is_file())
-
-    def test_ro_add_and_second_rw_add_do_not_move(self):
-        run("project", "add", "--ro", make_remote("docs"))
-        self.assertTrue(Path("spec/features/a.md").is_file())
-        run("project", "add", make_remote("lib"))
-        Path("spec/main/features/b.md").write_text("# b\n")
-        run("project", "add", make_remote("other"))
-        self.assertEqual(sorted(os.listdir("spec/main/features")), ["a.md", "b.md"])
-        self.assertFalse(Path("spec/features").exists())
-
-    def test_main_only_keeps_features(self):
-        self.assertEqual(common.features_dir(Telos(), "main"), "spec/features")
-
-    def test_split_survives_project_removal(self):
-        run("project", "add", make_remote("lib"))
-        run("project", "remove", "lib", answers=["y"])
-        self.assertEqual(common.features_dir(Telos(), "main"), "spec/main/features")
+        self.assertEqual(common.features_dir(Telos(), "main"), "spec/features/main")
+        self.assertEqual(common.features_dir(Telos(), "lib"), "spec/features/lib")
 
 
 def make_repo(name):

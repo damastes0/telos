@@ -20,8 +20,14 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   without a merge in progress it shows a menu of `board/manual`.
 
 ### Changed
-- The default project is `main`, not `src`: `projects/main/`, `spec/main/features/`, and a task without
-  `project.md` targets `main`.
+- The default project is `main`, not `src`: `projects/main/` and a task without `project.md`
+  targets `main`.
+- Feature specs always live in `spec/features/<project>/`, for any number of projects.
+  `telos project add` no longer moves `spec/features/` to `spec/main/features/`.
+  `telos compact` and archive compaction fail while `spec/features/` holds flat `*.md` files.
+  Move existing workspaces by hand, then run `telos update`:
+  - flat `spec/features/*.md`: `mkdir spec/features/main && git mv spec/features/*.md spec/features/main/`
+  - `spec/<project>/features/`: `git mv spec/<project>/features spec/features/<project>` for each project
 - Every project clone lives in `projects/<name>/` (was `./<name>/`, `src/` for the default one):
   `telos init`, `telos project add` and `telos project remove` use it, and `projects/` is
   gitignored.

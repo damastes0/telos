@@ -134,12 +134,18 @@ def add_agents(telos: "Telos", agents: list[str]) -> None:
 
 
 def features_dir(telos: "Telos", project: str) -> str:
-    """spec/<project>/features once a second rw project exists or that directory
-    already exists (the split survives a project removal), else spec/features."""
-    split = os.path.join(SPEC_DIR, project, "features")
-    if telos.projects.has_extra_rw() or os.path.isdir(split):
-        return split
-    return os.path.join(SPEC_DIR, "features")
+    """spec/features/<project>, for any number of projects."""
+    return os.path.join(SPEC_DIR, "features", project)
+
+
+def check_features_layout() -> None:
+    old = os.path.join(SPEC_DIR, "features")
+    if any(Path(old).glob("*.md")):
+        fail(
+            f"{old}/ holds feature files directly (old layout)",
+            f"mkdir {old}/main && git mv {old}/*.md {old}/main/",
+            f"feature files now live in {old}/<project>/",
+        )
 
 
 def check_not_in(verb: str, task: Task, names: list[str], target: str) -> None:
@@ -322,6 +328,7 @@ def sync_src(telos: "Telos", task: Task, base: str) -> bool:
 
 def run_compaction(telos: "Telos", project: str, what: str, *skill_args: str) -> bool:
     """Run telos-compact on the project's features dir; False when the agent run fails."""
+    check_features_layout()
     target = features_dir(telos, project)
     os.makedirs(target, exist_ok=True)
 

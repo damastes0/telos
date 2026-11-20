@@ -182,14 +182,6 @@ class Projects(dict):
             branch = Vcs(path).git("rev-parse", "--abbrev-ref", "HEAD").stdout.strip()
         self[name] = {"repo": url, "branch": branch, "mode": "ro" if ro else "rw"}
 
-    def has_extra_rw(self) -> bool:
-        """True when a writable project besides `main` exists."""
-        return any(
-            project["mode"] == "rw"
-            for name, project in self.items()
-            if name != DEFAULT_PROJECT
-        )
-
     def check_removable(self, name: str) -> None:
         """Raise ValueError unless `name` is a project nothing targets."""
         if name == DEFAULT_PROJECT or name not in self:
