@@ -31,18 +31,16 @@ The plan splits the task into subtasks, orders them by dependency and gives each
 {% import "skills/definitions.md" as d with context -%}
 {{ d.slug() }}
 {{ d.task_dir() }}
-- `<task dir>` in this skill - `{{ board_propose_dir }}/<slug>`
+{{ d.task_dir_plan() }}
 {{ d.description() }}
-- `<plan>` - `<task dir>/plan.md`, the execution plan
-- `<unit>` - one piece of work that can be built, reviewed or shipped independently.
-  Each `<unit>` becomes one subtask.
-- `<subtask dir>` - `{{ board_backlog_dir }}/<slug>`, with the `<slug>` of the subtask
-- `<raw idea>` - a slug that is only in `{{ board_ideas_dir }}`, or a task without `<description>`
-- `<leftover files>` - the files in `<task dir>` other than `idea.md`, `description.md`, `type.md` and `plan.md`.
-  They show that the task was revisited and not proposed again.
-- `<batch mode>` - the mode when the argument is two or more slugs
-- `<batch>` - the tasks of `<batch mode>`, the named slugs
-- `<touched files>` - the `src/...` paths that the steps of one subtask `implementation.md` touch
+{{ d.plan() }}
+{{ d.unit() }}
+{{ d.subtask_dir() }}
+{{ d.raw_idea() }}
+{{ d.leftover_files() }}
+{{ d.batch_mode() }}
+{{ d.batch() }}
+{{ d.touched_files() }}
 {{ d.question_block() }}
 {{ d.adjust_dialog() }}
 

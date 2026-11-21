@@ -26,10 +26,14 @@ The next `telos run` picks up a fixed task again.
 {% import "skills/definitions.md" as d with context -%}
 {{ d.slug() }}
 {{ d.task_dir() }}
-- `<task dir>` in this skill - `{{ board_dir }}/<board>/<slug>` with `<board>` one of `ready`, `inprogress` or `review`
+{{ d.task_dir_unblock() }}
 {{ d.description() }}
 {{ d.implementation() }}
 {{ d.dependencies() }}
+{{ d.task_project() }}
+{{ d.global_rules() }}
+{{ d.project_name() }}
+{{ d.project_rules() }}
 {{ d.rules() }}
 {{ d.clone() }}
 {{ d.blocked_file() }}

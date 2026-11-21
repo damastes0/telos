@@ -7,11 +7,16 @@ You resolve one conflicted commit.
 {% import "skills/definitions.md" as d with context -%}
 {{ d.slug() }}
 {{ d.task_dir() }}
-- `<task dir>` in this skill - `{{ board_dir }}/<board>/<slug>`, where `<board>` is the board that holds the task now
-- `<base>` - the second argument, the branch that the task is rebased onto
+{{ d.task_dir_rebase() }}
+{{ d.base() }}
 {{ d.description() }}
 {{ d.implementation() }}
 {{ d.dependencies() }}
+{{ d.task_project() }}
+{{ d.global_rules() }}
+{{ d.project_name() }}
+{{ d.project_rules() }}
+{{ d.rules() }}
 {{ d.clone() }}
 {{ d.next_file() }}
 {{ d.blocked_file() }}
@@ -36,9 +41,8 @@ Follow these rules in every step:
 
 - Work only in `<clone>`.
   Never change or check code in the top-level `{{ src_dir }}`.
-- `<task dir>/project.md` names the project of the task.
-  The project is `main` when that file is missing.
-  Never edit an `ro` project.
+- Never edit an `ro` project.
+- Follow `<rules>`.
 - Do not commit.
   Do not push.
   telos does both once the task is in `{{ board_done_dir }}`.

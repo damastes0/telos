@@ -19,13 +19,13 @@ It does not interview the user.
 ## Definitions
 {% import "skills/definitions.md" as d with context -%}
 {{ d.slug() }}
-- `<destination directory>` - `{{ board_ideas_dir }}/<slug>`
-- `<idea file>` - `./{{ board_ideas_dir }}/<slug>/idea.md`
+{{ d.destination_directory() }}
+{{ d.idea_file() }}
 {{ d.input() }}
-- `<input>` without `/telos-idea` - the message that asked to capture an idea
-- `<empty input>` - `<input>` that is empty or names nothing to add, change or try
-- `<distinct ideas>` - ideas you can do each one without the other
-- `<same topic>` - two ideas are on the same topic when they change the same feature, command or file
+{{ d.input_idea() }}
+{{ d.empty_input() }}
+{{ d.distinct_ideas() }}
+{{ d.same_topic() }}
 
 ## Output
 Write `<idea file>` in this format:

@@ -182,6 +182,8 @@ class Telos:
         variables = {
             # the default project's clone in the workspace
             "src_dir": os.path.join(PROJECTS_DIR, DEFAULT_PROJECT),
+            "projects_dir": PROJECTS_DIR,
+            "projects_file": PROJECTS_PATH,
             # the clone inside a task dir
             "clone_dir": SRC_DIR,
             "spec_dir": SPEC_DIR,

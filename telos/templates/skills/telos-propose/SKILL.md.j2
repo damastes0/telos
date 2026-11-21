@@ -41,18 +41,20 @@ Poke holes in an idea until it breaks or survives, before anyone builds it.
 {% import "skills/definitions.md" as d with context -%}
 {{ d.slug() }}
 {{ d.input() }}
-- `<existing idea>` - an idea in `{{ board_ideas_dir }}/<slug>/idea.md`
-- `<revisited task>` - a task in `{{ board_propose_dir }}/<slug>/` that already has `description.md`.
-  It was proposed before and came back, for example through `telos revisit`.
-- `<fresh description>` - `<input>` that is neither an `<existing idea>` slug nor a `<revisited task>` slug
+{{ d.global_rules() }}
+{{ d.task_project() }}
+{{ d.task_project_propose() }}
+{{ d.project_name() }}
+{{ d.project_rules() }}
+{{ d.existing_idea() }}
+{{ d.revisited_task() }}
+{{ d.fresh_description() }}
 {{ d.task_dir() }}
-- `<task dir>` in this skill - `{{ board_ideas_dir }}/<slug>` for an `<existing idea>`,
-  `{{ board_propose_dir }}/<slug>` for the other cases
-- `<backlog dir>` - `{{ board_backlog_dir }}/<slug>`
-- `<planned task>` - the files in the "Planned task" part of the Output section
-- `<small task>` - a task whose plan is one unit
-- `<big task>` - a task whose plan splits into two or more units.
-  Use the split rule of `telos-plan`: pieces that can be built, reviewed or shipped independently, or more than one project.
+{{ d.task_dir_propose() }}
+{{ d.backlog_dir() }}
+{{ d.planned_task() }}
+{{ d.small_task() }}
+{{ d.big_task() }}
 {{ d.question_block() }}
 {{ d.adjust_dialog() }}
 
@@ -145,7 +147,7 @@ Run one command per Bash call. Write files with Write, not shell redirects.
    3. Ask the user what should change.
    4. Run the next steps with those files as hints.
       Do not ask what they already answer.
-3. If `{{ spec_dir }}/rules.md` exists, read it.
+3. If `<global rules>` exists, read it.
    If the idea contradicts a rule, say so before you press on:
    "*This idea would violate <rule>. The rule says <why>. Refine the idea or revisit the rule (`telos rules`)?*"
    The user decides.
@@ -171,6 +173,9 @@ Run one command per Bash call. Write files with Write, not shell redirects.
    7. Run `telos project` to list the workspace projects and their modes.
       Each task changes exactly one project.
       A `ro` project is read-only.
+      Once `<task project>` is picked, read the `<project rules>` of `<task project>` if that file exists.
+      Check the idea against those rules as in step 3.
+      For a rule of that file, name `telos rules <task project>` instead of `telos rules`.
    8. The agent that does the task can change only its clone `<task dir>/{{ clone_dir }}`.
       The top-level `{{ src_dir }}`, `{{ spec_dir }}`, `AGENTS.md` and `.claude/` are read-only to it.
       A generated file outside the clone changes through its source in `{{ src_dir }}`.

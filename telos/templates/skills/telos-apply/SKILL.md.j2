@@ -26,14 +26,18 @@ You are the Implementer of one urgent task, and a subagent is the Reviewer.
 {% import "skills/definitions.md" as d with context -%}
 {{ d.slug() }}
 {{ d.task_dir() }}
-- `<task dir>` in this skill - `{{ board_manual_dir }}/<slug>`
+{{ d.task_dir_apply() }}
 {{ d.description() }}
 {{ d.implementation() }}
 {{ d.dependencies() }}
+{{ d.task_project() }}
+{{ d.global_rules() }}
+{{ d.project_name() }}
+{{ d.project_rules() }}
 {{ d.rules() }}
 {{ d.next_file() }}
 {{ d.blocked_file() }}
-- `<findings>` - the numbered list of problems in the reply of the Reviewer
+{{ d.findings() }}
 {{ d.question_block() }}
 {{ d.adjust_dialog() }}
 
@@ -55,9 +59,7 @@ Follow these rules in every step:
 
 - Work directly in the `{{ src_dir }}` of the project of the task, on its current branch.
   There is no task clone.
-- `<task dir>/project.md` names the project of the task.
-  The project is `main` when that file is missing.
-  Never edit an `ro` project.
+- Never edit an `ro` project.
 - Do not commit.
   Do not push.
   The user commits.
@@ -89,7 +91,10 @@ Follow these rules in every step:
    When you come back from step 5, fix every one of the `<findings>` instead.
    Run the checks and tests of the project where they exist.
 4. Spawn one subagent with the Agent tool to review the work in a fresh session.
-   Give it only `<slug>` and these instructions:
+   The subagent does not see the Definitions, so give it the rules paths instead of `<rules>`.
+   The rules paths are the `<global rules>` path and the `<project rules>` path of `<task project>`.
+   Leave out the `<project rules>` path when that file does not exist.
+   Give it only `<slug>`, the rules paths and these instructions:
    - Read `<description>`, `<implementation>`, `<rules>` and the changes in `{{ src_dir }}`.
      `git status` and `git diff` show the changes.
      Read nothing else.

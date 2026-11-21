@@ -84,6 +84,14 @@ class TestUpdate(InTempDir):
                 assert definition(text, term) is None, (path.name, term)
             assert "# Blocked: <short title>" not in text, path
 
+    def test_definitions_sections_only_call_macros(self):
+        for path in Path(TEMPLATES_DIR, "skills").glob("**/*.md.j2"):
+            text = path.read_text()
+            assert "\n## Definitions\n" in text, path
+            section = text.split("\n## Definitions\n")[1].split("\n## ")[0]
+            for line in section.strip().splitlines():
+                assert line.startswith(("{% import", "{{ d.")), (path, line)
+
     def test_definitions_render_in_every_skill_that_imports_them(self):
         Telos().update()
         text = Path(SKILLS_DIR, "telos-apply", "SKILL.md").read_text()

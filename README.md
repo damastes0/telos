@@ -41,6 +41,8 @@ telos park [<slug>]               # move a task and every task depending on it t
 telos revisit [<slug>]            # move a task (also a parked one: to board/propose, or board/ideas when it has no description.md) and the tasks depending on it back to board/propose, deleting their src clones and branches (y/N first); subtasks of one proposal merge back into it
 telos tree                        # show task dependencies across done/manual/review/inprogress/ready/backlog/propose/ideas (propose tasks tagged proposed/revisited); with two or more `rw` projects, tree and menu rows name the task's project, e.g. `slug  [P1 feature api]`
 telos status                      # count tasks per stage (and parked) and check every rw project
+telos rules                       # agent session on the global rules in spec/rules.md; it may also edit any rw project's spec/projects/<name>.md
+telos rules <project>             # agent session on one rw project's rules in spec/projects/<project>.md (created on approval when missing); an unknown or ro project exits 1; agents working a task follow spec/rules.md plus its project's file
 telos project                     # list projects: name, repo, branch, mode
 telos project add <url> [<branch>] [--ro] [--name <name>]   # clone a project into projects/<name>/; --ro pins the branch or tag; --name sets the name and never prompts (exits 1 if taken)
 telos project remove <name>       # delete a project's clone and config entry, refused while a task targets it

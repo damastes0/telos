@@ -14,11 +14,9 @@ allowed-tools: >-
 {{ d.slug() }}
 {{ d.task_dir() }}
 {{ d.blocked_file() }}
-- `<stage>` - `inprogress`, `review` or `rebase`
-- `<stage session>` - a session whose first argument is a `<stage>`, with more arguments after it.
-  `telos run` or `telos apply` starts it.
-- `<launcher>` - a session that is not a `<stage session>`.
-  It starts `telos run <slug>`, waits for it and reports what happens next.
+{{ d.stage() }}
+{{ d.stage_session() }}
+{{ d.launcher() }}
 
 ## Output
 

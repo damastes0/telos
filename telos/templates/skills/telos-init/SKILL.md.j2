@@ -19,15 +19,15 @@ allowed-tools: >-
 
 Someone has an idea and an empty repository.
 You run a guided interview with one question at a time.
-The interview produces `<north star>`, `<rules>` and `<architecture>`.
+The interview produces `<north star>`, `<global rules>` and `<architecture>`.
 
 ## Definitions
 {% import "skills/definitions.md" as d with context -%}
 {{ d.slug() }}
-{{ d.rules() }}
-- `<north star>` - `{{ spec_dir }}/north_star.md`, the summary of the business conversation
-- `<architecture>` - `{{ spec_dir }}/architecture.md`, the agreed architecture and shape of the project
-- `<seed idea>` - `{{ board_ideas_dir }}/<slug>/idea.md`, one idea that bootstraps the project
+{{ d.global_rules() }}
+{{ d.north_star() }}
+{{ d.architecture() }}
+{{ d.seed_idea() }}
 {{ d.question_block() }}
 
 ## Output
@@ -40,9 +40,9 @@ Keep every file short.
 
 Write the summary of the business conversation.
 It holds the idea, problem, users, goals, out of scope, success metric, and timeline or milestones.
-At the end, point to `<rules>` as the general project rules.
+At the end, point to `<global rules>` as the general project rules.
 
-### `<rules>`
+### `<global rules>`
 
 Write the general project rules and the open questions.
 
@@ -66,7 +66,7 @@ Run one command per Bash call. Write files with Write, not shell redirects.
 1. Send your first message before any question.
    Say in at most 2 sentences what this conversation will do.
    Then show the current project state:
-   - `<north star>`, `<architecture>` and `<rules>`: each one is **missing**, **empty** or **filled**.
+   - `<north star>`, `<architecture>` and `<global rules>`: each one is **missing**, **empty** or **filled**.
      Add a one-line gist when it is filled.
    - `{{ src_dir }}`: an empty repo, or the stack and layout of the cloned repo.
    - The workspace projects from `telos project`.
@@ -89,7 +89,7 @@ Run one command per Bash call. Write files with Write, not shell redirects.
       Do not invent the answer.
 3. Stop asking as soon as you can write the spec files honestly.
    That is when the picture is clear or the user says "enough".
-   Every question still unanswered becomes an open question in `<rules>`.
+   Every question still unanswered becomes an open question in `<global rules>`.
 4. Show a short business requirements summary in chat.
    It holds the idea, problem, users, goals, out of scope, timeline or milestones, and success metric.
    It becomes `<north star>`.
@@ -103,7 +103,7 @@ Run one command per Bash call. Write files with Write, not shell redirects.
    - **C) Other**
    ```
 
-5. If the answer is A, write `<north star>`, `<rules>` and `<architecture>` in the Output format.
+5. If the answer is A, write `<north star>`, `<global rules>` and `<architecture>` in the Output format.
 6. Write the `<seed idea>` files in the Output format.
    - When `{{ src_dir }}` is empty or holds only a README, always add a `project_hello_world` idea.
      It asks for one entry point that prints or serves hello world.

@@ -31,16 +31,17 @@ An agent follows these steps while it does the actual work.
 {% import "skills/definitions.md" as d with context -%}
 {{ d.slug() }}
 {{ d.task_dir() }}
-- `<task dir>` in this skill - `{{ board_backlog_dir }}/<slug>`
+{{ d.task_dir_ready() }}
 {{ d.description() }}
 {{ d.implementation() }}
 {{ d.dependencies() }}
 {{ d.clone() }}
-- `<batch mode>` - the mode when the argument is two or more slugs, or `all`.
-  `all` is a reserved slug and never a task name.
-- `<batch>` - the tasks of `<batch mode>`: the named slugs, or every task in `{{ board_backlog_dir }}` for `all`
-- `<touched files>` - the `src/...` paths that the steps of one `implementation.md` touch
-- `<later boards>` - `{{ board_ready_dir }}`, `{{ board_inprogress_dir }}`, `{{ board_review_dir }}` and `{{ board_done_dir }}`
+{{ d.batch_mode() }}
+{{ d.batch_mode_ready() }}
+{{ d.batch() }}
+{{ d.batch_ready() }}
+{{ d.touched_files() }}
+{{ d.later_boards() }}
 {{ d.question_block() }}
 
 ## Output

@@ -1,15 +1,19 @@
 ---
 name: telos-rules
-description: Discuss and maintain the project rules in {{ spec_dir }}/rules.md, auditing them against the code. Use when the user runs `telos rules`, or asks to add, change, cut or audit project rules.
+description: Discuss and maintain the global rules in {{ spec_dir }}/rules.md and the per-project rules in {{ spec_dir }}/projects/<project name>.md, auditing them against the code. Use when the user runs `telos rules [<project>]`, or asks to add, change, cut or audit project rules.
 allowed-tools: >-
    Read({{ spec_dir }}/**)
-   Read({{ src_dir }}/**)
-   Glob({{ src_dir }}/**)
-   Grep({{ src_dir }}/**)
+   Read({{ projects_file }})
+   Glob({{ spec_dir }}/projects/*.md)
+   Read({{ projects_dir }}/**)
+   Glob({{ projects_dir }}/**)
+   Grep({{ projects_dir }}/**)
    Edit({{ spec_dir }}/rules.md)
    Write({{ spec_dir }}/rules.md)
-   Bash(ls {{ src_dir }}/*)
-   Bash(grep -rn * {{ src_dir }}/*)
+   Edit({{ spec_dir }}/projects/*.md)
+   Write({{ spec_dir }}/projects/*.md)
+   Bash(ls {{ projects_dir }}/*)
+   Bash(grep -rn * {{ projects_dir }}/*)
 ---
 
 # Telos Rules
@@ -18,14 +22,23 @@ You discuss the project rules with the user and keep them current.
 
 ## Definitions
 {% import "skills/definitions.md" as d with context -%}
-{{ d.rules() }}
-- `<draft>` - the planned changes to `<rules>`, shown as a diff before you write anything
+{{ d.global_rules() }}
+{{ d.target_project() }}
+{{ d.project_name() }}
+{{ d.project_name_rules() }}
+{{ d.project_rules() }}
+{{ d.project_code() }}
+{{ d.draft() }}
 {{ d.question_block() }}
 
 ## Output
 
-Write only `<rules>`.
+With `<target project>`, write only the `<project rules>` of `<target project>`.
+Without `<target project>`, write `<global rules>` and the `<project rules>` of any `rw` project.
+Never write the `<project rules>` of an `ro` project.
 Never change `{{ spec_dir }}/north_star.md` or `{{ spec_dir }}/architecture.md`.
+
+Use the same format in every rules file:
 
 1. Make every rule concrete and checkable: it names a file, a command or a behavior.
 2. Keep every rule short.
@@ -36,23 +49,38 @@ Never change `{{ spec_dir }}/north_star.md` or `{{ spec_dir }}/architecture.md`.
 
 Run one command per Bash call. Write files with Write, not shell redirects.
 
-1. Read `<rules>`, `{{ spec_dir }}/north_star.md` and the layout of `{{ src_dir }}`.
-   If `<rules>` does not exist, say so and offer to create it.
-2. Show the rules as a numbered list.
+1. Read the one argument as `<target project>`.
+   The argument can be missing.
+   `{{ projects_file }}` lists the projects and their mode, `rw` or `ro`.
+   If `<target project>` is given and `{{ projects_file }}` does not list it as `rw`, say so.
+   Then list the `rw` projects and stop.
+2. If `<target project>` is given, read `<global rules>` for context only.
+   Read `<project rules>` and the layout of `<project code>`.
+   If `<project rules>` does not exist, say so and offer to create it.
+3. If `<target project>` is missing, read `<global rules>`, `{{ spec_dir }}/north_star.md` and the layout of `{{ src_dir }}`.
+   Also read every existing `<project rules>` file in `{{ spec_dir }}/projects/`.
+   If `<global rules>` does not exist, say so and offer to create it.
+4. Show the rules as a numbered list, grouped by file.
    Then ask what the user wants: add, change or cut a rule.
-3. Hold an open session with one `<question block>` at a time.
+5. Hold an open session with one `<question block>` at a time.
    Write nothing until the user approves the `<draft>`.
-   - **Audit as you go:** check every rule the user touches against `{{ src_dir }}`.
+   - **Audit as you go:** check every rule the user touches against the code of its project.
+     The code of `<global rules>` is `{{ src_dir }}`, and the code of `<project rules>` is `<project code>`.
      Flag a rule that names a missing file or command.
      Flag a rule that is too vague to check.
      Offer a rewrite or a cut.
      Show what you found in the code and let the user confirm.
    - **Add:** ask what file, command or behavior the rule guards.
      Ask for its one-line *Why*.
+     Without `<target project>`, ask which file the rule goes into.
    - **Change or cut:** the user picks the rule.
      Ask what is wrong with it, then offer the rewrite.
    - **Conflicts:** when two rules contradict, ask which one wins.
-4. Show the `<draft>`, then present this `<question block>`:
+   - **Duplicates:** flag a project rule that repeats or contradicts a rule in `<global rules>`.
+     Offer to cut it or to rewrite it.
+6. Show the `<draft>`.
+   Name the target file of each change in the `<draft>`.
+   Then present this `<question block>`:
 
    ```
    ❓ **Write the rules from this draft?**
@@ -62,5 +90,5 @@ Run one command per Bash call. Write files with Write, not shell redirects.
    - **C) Other**
    ```
 
-5. If the answer is A, write `<rules>` in the Output format.
-   Then report that `<rules>` changed.
+7. If the answer is A, write each target file of the `<draft>` in the Output format.
+   Then report which files changed.

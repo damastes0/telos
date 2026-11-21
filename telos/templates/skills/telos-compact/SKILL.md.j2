@@ -24,26 +24,18 @@ The spec then holds the current requirements of each component.
 ## Definitions
 {% import "skills/definitions.md" as d with context -%}
 {{ d.slug() }}
-- `<features dir>` - the last argument.
-  It contains a `/`.
-  If no argument is given, it is `{{ spec_dir }}/features/main`.
-- `<task>` - the first argument, when telos passes two arguments.
-  It is a task slug and never contains a `/`.
-- `<batch mode>` - the mode when telos passes only `<features dir>` and no `<task>`.
-- `<project>` - the project of `<features dir>`.
-  It is `<name>` when `<features dir>` is `{{ spec_dir }}/features/<name>`.
-- `<pending tasks>` - every `{{ board_dir }}/archive/<slug>/` that holds a `compact_pending` file and belongs to `<project>`.
-  A task belongs to `<project>` when its `project.md` names `<project>`.
-  A task without `project.md` belongs to `main`.
-- `<tasks>` - `<task>` outside `<batch mode>`.
-  In `<batch mode>` it is `<pending tasks>`.
+{{ d.features_dir() }}
+{{ d.task() }}
+{{ d.pending_mode() }}
+{{ d.project_name() }}
+{{ d.project_name_compact() }}
+{{ d.pending_tasks() }}
+{{ d.tasks() }}
 {{ d.task_dir() }}
-- `<task dir>` in this skill - `{{ board_done_dir }}/<task>/` outside `<batch mode>`.
-  In `<batch mode>` it is `{{ board_dir }}/archive/<slug>/`.
-- `<feature>` - the name of one capability the user sees, with lowercase `a-z`, `0-9` and `_` only.
-- `<feature file>` - `<features dir>/<feature>.md`
-- `<current src>` - the top-level `{{ src_dir }}` directory.
-  You read it and never change it.
+{{ d.task_dir_compact() }}
+{{ d.feature() }}
+{{ d.feature_file() }}
+{{ d.current_src() }}
 
 ## Output
 Write each `<feature file>` in this format:
@@ -77,8 +69,8 @@ Run one command per Bash call. Write files with Write, not shell redirects.
 
 1. If `<task>` is given and `<task dir>` does not exist, tell the user.
    Then stop.
-2. In `<batch mode>`, run `ls -d {{ board_dir }}/archive/*/compact_pending` with the Bash tool.
-   Keep the tasks that belong to `<project>` as `<pending tasks>`.
+2. In `<pending mode>`, run `ls -d {{ board_dir }}/archive/*/compact_pending` with the Bash tool.
+   Keep the tasks that belong to `<project name>` as `<pending tasks>`.
    If `<pending tasks>` is empty, tell the user.
    Then stop.
 3. Read `description.md` and `implementation.md` in the `<task dir>` of each of `<tasks>`.
