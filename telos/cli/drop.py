@@ -29,7 +29,9 @@ def drop_task(telos: "Telos", task: Task, board: Board) -> int:
 
 def cmd_drop(args):
     telos = Telos()
-    board, task = pick_task(droppable_boards(telos), args.slug or "", "telos drop <slug>")
+    board, task = pick_task(
+        droppable_boards(telos), args.slug or "", "telos drop <slug>", telos.projects.several_rw
+    )
     return drop_task(telos, task, board)
 
 

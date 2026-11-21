@@ -61,7 +61,7 @@ def cmd_apply(args):
 
     slug = args.slug or ""
     if not slug:
-        if (slug := apply_menu(boards)) is None:
+        if (slug := apply_menu(boards, telos.projects.several_rw)) is None:
             no_selection("telos apply <slug>")
 
     found = find_task(boards, slug)

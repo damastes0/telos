@@ -1,8 +1,10 @@
 import contextlib
 import io
+from pathlib import Path
 
 from telos_loader import InTempDir, make_task
-from telos.task import BLOCKED_FILE, DESCRIPTION_FILE
+from telos.config import PROJECTS_PATH
+from telos.task import BLOCKED_FILE, DESCRIPTION_FILE, PROJECT_FILE
 from telos.cli import tree
 
 
@@ -108,4 +110,34 @@ class TestTree(InTempDir):
             "propose\n"
             "    again (revisited)\n"
             "    ready (proposed)\n"
+        )
+
+
+class TestTreeProjects(InTempDir):
+    def setUp(self):
+        super().setUp()
+        Path(".telos").mkdir()
+        api = make_task("backlog", "api_task", type="feature", priority=1)
+        (api / PROJECT_FILE).write_text("api\n")
+        proposal = make_task("propose", "idea_task", type="feature")
+        (proposal / DESCRIPTION_FILE).write_text("# Idea\n")
+
+    def test_two_rw_projects_name_the_project(self):
+        Path(PROJECTS_PATH).write_text("main: {}\napi: {}\n")
+        assert tree_output() == (
+            "backlog\n"
+            "    api_task  [P1 feature api]\n"
+            "\n"
+            "propose\n"
+            "    idea_task  [feature] (proposed)\n"
+        )
+
+    def test_one_rw_project_keeps_rows(self):
+        Path(PROJECTS_PATH).write_text("main: {}\napi: {mode: ro}\n")
+        assert tree_output() == (
+            "backlog\n"
+            "    api_task  [P1 feature]\n"
+            "\n"
+            "propose\n"
+            "    idea_task  [feature] (proposed)\n"
         )

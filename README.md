@@ -39,7 +39,7 @@ telos ready [<slug> | all]        # check the plan and dependencies of a backlog
 telos drop [<slug>]               # move a task (also a parked one) and every task depending on it to board/dropped ("won't do"), after a y/N prompt
 telos park [<slug>]               # move a task and every task depending on it to board/parked ("maybe later"), deleting their src clones and branches (y/N first); gone from tree, plan, run and the stage menus
 telos revisit [<slug>]            # move a task (also a parked one: to board/propose, or board/ideas when it has no description.md) and the tasks depending on it back to board/propose, deleting their src clones and branches (y/N first); subtasks of one proposal merge back into it
-telos tree                        # show task dependencies across done/manual/review/inprogress/ready/backlog/propose/ideas (propose tasks tagged proposed/revisited)
+telos tree                        # show task dependencies across done/manual/review/inprogress/ready/backlog/propose/ideas (propose tasks tagged proposed/revisited); with two or more `rw` projects, tree and menu rows name the task's project, e.g. `slug  [P1 feature api]`
 telos status                      # count tasks per stage (and parked) and check every rw project
 telos project                     # list projects: name, repo, branch, mode
 telos project add <url> [<branch>] [--ro] [--name <name>]   # clone a project into projects/<name>/; --ro pins the branch or tag; --name sets the name and never prompts (exits 1 if taken)

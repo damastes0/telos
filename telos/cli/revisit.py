@@ -40,6 +40,7 @@ def cmd_revisit(args):
 
     slug = args.slug
     if not slug:
+        show_project = telos.projects.several_rw
         entries = []
         for board in boards + [parked]:
             entries += [(board, t) for t in menu_order(board.tasks())]
@@ -51,7 +52,7 @@ def cmd_revisit(args):
             "Choose a task to revisit",
             allow_none=True,
             labels=[
-                f"{menu_label(t)}  ({'parked' if b is parked else b.name})"
+                f"{menu_label(t, show_project)}  ({'parked' if b is parked else b.name})"
                 for b, t in entries
             ],
         )

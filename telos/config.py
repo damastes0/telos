@@ -157,6 +157,10 @@ class Projects(dict):
         super().__init__(projects)
         self.telos = telos
 
+    @property
+    def several_rw(self) -> bool:
+        return sum(project["mode"] == "rw" for project in self.values()) > 1
+
     @staticmethod
     def default_name(url: str) -> str:
         return os.path.basename(url.rstrip("/")).removesuffix(".git")

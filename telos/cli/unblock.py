@@ -17,6 +17,7 @@ def cmd_unblock(args):
             tasks=[task for _, task in blocked],
             prompt="Choose a task to unblock",
             allow_none=True,
+            show_project=telos.projects.several_rw,
         )
         if name is None:
             return 0

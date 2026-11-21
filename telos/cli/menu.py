@@ -149,33 +149,39 @@ def menu_order(tasks: list[Task]) -> list[Task]:
     return sorted(tasks, key=lambda task: (*rank(task), task.name))
 
 
-def task_details(task: Task) -> str:
-    """Priority and type as `P1 feature`; absent parts are left out."""
+def task_details(task: Task, show_project: bool = False) -> str:
+    """Priority, type and project as `P1 feature api`; absent parts are left out."""
     details = []
     if task.priority is not None:
         details.append(f"P{task.priority}")
     if task.type:
         details.append(task.type)
+    if show_project and task.named_project:
+        details.append(task.named_project)
     return " ".join(details)
 
 
-def menu_label(task: Task) -> str:
-    """Readable pick-menu entry: `dict_cli  [P1 feature]`; absent parts are left out."""
+def menu_label(task: Task, show_project: bool = False) -> str:
+    """Readable pick-menu entry: `dict_cli  [P1 feature api]`; absent parts are left out."""
     name = task.name
-    details = task_details(task)
+    details = task_details(task, show_project)
     return f"{name}  [{details}]" if details else name
 
 
-def proposal_menu(tasks: list[Task]) -> tuple[list[Task], list[str]]:
+def proposal_menu(
+    tasks: list[Task], show_project: bool = False
+) -> tuple[list[Task], list[str]]:
     """Proposals in menu order, revisited last, with `(state)` labels."""
     states = ["proposed", "revisited"]
     ordered = sorted(menu_order(tasks), key=lambda t: states.index(t.proposal_state))
-    labels = [f"{menu_label(t)}  ({t.proposal_state})" for t in ordered]
+    labels = [f"{menu_label(t, show_project)}  ({t.proposal_state})" for t in ordered]
     return ordered, labels
 
 
 def sectioned_menu(
-    sections: list[tuple[str, list[Task], Callable[[Task], str]]], none_label: str
+    sections: list[tuple[str, list[Task], Callable[[Task], str]]],
+    none_label: str,
+    show_project: bool = False,
 ) -> str | None:
     """Numbered pick over headed sections of (header, tasks, tag of a task):
     the chosen slug, or None for `none_label` (default `0`). Empty sections
@@ -190,7 +196,7 @@ def sectioned_menu(
         for task in menu_order(tasks):
             slugs.append(task.name)
             row_slug[len(rows)] = task.name
-            rows.append((f"{menu_label(task)}{tag(task)}", True))
+            rows.append((f"{menu_label(task, show_project)}{tag(task)}", True))
     if not slugs:
         return None
     if is_tty():
@@ -216,7 +222,9 @@ def sectioned_menu(
         print(f"Invalid choice, enter a number between 0 and {len(slugs)}.")
 
 
-def propose_menu(ideas: list[Task], proposals: list[Task]) -> str | None:
+def propose_menu(
+    ideas: list[Task], proposals: list[Task], show_project: bool = False
+) -> str | None:
     """Two-section pick for `telos propose`: the chosen slug, or None for
     "create new task" (default `0`). Empty sections are left out; with both
     empty nothing is asked."""
@@ -229,15 +237,17 @@ def propose_menu(ideas: list[Task], proposals: list[Task]) -> str | None:
             ("update proposed tasks", proposals, revisited_tag),
         ],
         "create new task",
+        show_project,
     )
 
 
-def apply_menu(boards: list[Board]) -> str | None:
+def apply_menu(boards: list[Board], show_project: bool = False) -> str | None:
     """Pick for `telos apply`: a section per board, the board's name as header.
     Returns the chosen slug, or None for "none" (default `0`)."""
     return sectioned_menu(
         [(board.name, board.tasks(), lambda task: "") for board in boards],
         "none",
+        show_project,
     )
 
 
@@ -248,6 +258,7 @@ def choose_task(
     allow_none: bool = False,
     default: str | None = None,
     tasks: list[Task] | None = None,
+    show_project: bool = False,
 ) -> str | None:
     ordered = menu_order(board.tasks() if tasks is None else tasks)
     return select_menu(
@@ -255,7 +266,7 @@ def choose_task(
         prompt,
         allow_none=allow_none,
         default=default,
-        labels=[menu_label(task) for task in ordered],
+        labels=[menu_label(task, show_project) for task in ordered],
     )
 
 

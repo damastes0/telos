@@ -12,7 +12,9 @@ from .common import (
 
 def cmd_merge(args):
     telos = Telos()
-    name = args.task or choose_task(telos.board.done, allow_none=True)
+    name = args.task or choose_task(
+        telos.board.done, allow_none=True, show_project=telos.projects.several_rw
+    )
     if not name:
         return 0
     task = get_task(telos.board.done, name)

@@ -35,6 +35,7 @@ def cmd_accept(args):
             telos.board.manual,
             prompt="Choose a manual task to archive",
             allow_none=True,
+            show_project=telos.projects.several_rw,
         )
         return accept_manual(telos, name) if name else 0
 

@@ -17,7 +17,9 @@ def cmd_propose(args):
         else:
             print("new task from description")
     else:
-        slug = propose_menu(board.ideas.tasks(), board.propose.proposals())
+        slug = propose_menu(
+            board.ideas.tasks(), board.propose.proposals(), telos.projects.several_rw
+        )
 
     if slug is None:
         # the description comes from the user only: an empty editor cancels, the agent never invents one

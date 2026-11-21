@@ -67,11 +67,13 @@ def find_task(boards: list[Board], slug: str) -> tuple[Board, Task] | None:
     return None
 
 
-def pick_task(boards: list[Board], slug: str, retry: str) -> tuple[Board, Task]:
+def pick_task(
+    boards: list[Board], slug: str, retry: str, show_project: bool = False
+) -> tuple[Board, Task]:
     """The task `slug` on `boards`, picked from a menu when `slug` is empty."""
     if not slug:
         tasks = [task for board in boards for task in board.tasks()]
-        if (slug := choose_task(tasks=tasks, allow_none=True)) is None:
+        if (slug := choose_task(tasks=tasks, allow_none=True, show_project=show_project)) is None:
             no_selection(retry)
 
     found = find_task(boards, slug)
@@ -83,12 +85,13 @@ def pick_task(boards: list[Board], slug: str, retry: str) -> tuple[Board, Task]:
 def print_dependency_tree(
     dependencies_tree: dict[str, dict[str, dict[str, str]]],
     tasks: dict[str, Task],
+    show_project: bool = False,
 ) -> None:
     def sorted_slugs(slugs):
         return [task.name for task in menu_order([tasks[slug] for slug in slugs])]
 
     def print_tree(board_name, task_name, shown_board, prefix):
-        details = task_details(tasks[task_name])
+        details = task_details(tasks[task_name], show_project)
         details = f"  [{details}]" if details else ""
         board = f" [{board_name}]" if board_name != shown_board else ""
         blocked = " (blocked)" if tasks[task_name].is_blocked else ""

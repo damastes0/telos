@@ -19,7 +19,9 @@ def park_task(telos: "Telos", task: Task, board: Board) -> int:
 
 def cmd_park(args):
     telos = Telos()
-    board, task = pick_task(all_boards(telos), args.slug or "", "telos park <slug>")
+    board, task = pick_task(
+        all_boards(telos), args.slug or "", "telos park <slug>", telos.projects.several_rw
+    )
     return park_task(telos, task, board)
 
 

@@ -1,9 +1,12 @@
 import contextlib
 import io
+from pathlib import Path
 from unittest import mock
 
 from telos_loader import InTempDir, make_task
-from telos.task import Task
+from telos.config import PROJECTS_PATH
+from telos.task import DESCRIPTION_FILE, PROJECT_FILE, Task
+from telos.telos import Telos
 from telos.cli import menu
 from telos.cli.menu import menu_label, menu_order, multi_select_menu, pick_rows, say, sectioned_menu, select_menu
 
@@ -36,6 +39,25 @@ class TestMenu(InTempDir):
         assert labels["zeta"] == "zeta"
         assert labels["typed_only"] == "typed_only  [bug]"
         assert labels["bug_fix"] == "bug_fix  [P1 bug]"
+
+    def test_label_names_project_with_several_rw_projects(self):
+        Path(".telos").mkdir()
+        api = make_task("backlog", "api_task", type="feature", priority=1)
+        (api / PROJECT_FILE).write_text("api\n")
+        proposal = make_task("propose", "idea_task", type="feature")
+        (proposal / DESCRIPTION_FILE).write_text("# Idea\n")
+        api_task, idea_task = Task(str(api)), Task(str(proposal))
+
+        Path(PROJECTS_PATH).write_text("main: {}\napi: {}\n")
+        several_rw = Telos().projects.several_rw
+        assert several_rw
+        assert menu_label(api_task, several_rw) == "api_task  [P1 feature api]"
+        assert menu_label(idea_task, several_rw) == "idea_task  [feature]"
+
+        Path(PROJECTS_PATH).write_text("main: {}\napi: {mode: ro}\n")
+        several_rw = Telos().projects.several_rw
+        assert not several_rw
+        assert menu_label(api_task, several_rw) == "api_task  [P1 feature]"
 
 
 class TestSelectMenu(InTempDir):

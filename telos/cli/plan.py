@@ -16,7 +16,7 @@ def cmd_plan(args):
 
     slugs = [text] if text else []
     if not slugs:
-        ordered, labels = proposal_menu(propose.proposals())
+        ordered, labels = proposal_menu(propose.proposals(), telos.projects.several_rw)
         slugs = multi_select_menu([t.name for t in ordered], "Choose tasks", labels)
         if not slugs:
             no_selection("telos plan <slug>")

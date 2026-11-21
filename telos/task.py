@@ -51,7 +51,11 @@ class Task:
     @cached_property
     def project(self) -> str:
         """The project this task changes; `main` when project.md is missing."""
-        return self._read(PROJECT_FILE).strip() or DEFAULT_PROJECT
+        return self.named_project or DEFAULT_PROJECT
+
+    @cached_property
+    def named_project(self) -> str | None:
+        return self._read(PROJECT_FILE).strip() or None
 
     def exists(self) -> bool:
         return os.path.isdir(self.path)
