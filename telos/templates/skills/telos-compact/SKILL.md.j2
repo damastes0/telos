@@ -1,7 +1,7 @@
 ---
 name: telos-compact
 description: >-
-   Fold the requirements of one finished task into a feature file in the project features directory.
+   Fold the requirements of finished tasks into feature files, and keep the north star, architecture and rules current.
    Use when telos archives a task from {{ board_done_dir }}, or runs `telos compact` or `telos merge`.
 allowed-tools: >-
    Bash(ls -d {{ board_dir }}/archive/*/compact_pending)
@@ -13,6 +13,9 @@ allowed-tools: >-
    Read({{ spec_dir }}/**)
    Glob({{ src_dir }}/**)
    Grep({{ src_dir }}/**)
+   Read({{ projects_dir }}/**)
+   Glob({{ projects_dir }}/**)
+   Grep({{ projects_dir }}/**)
    Edit({{ spec_dir }}/**)
    Write({{ spec_dir }}/**)
 ---
@@ -20,6 +23,7 @@ allowed-tools: >-
 # Telos Compact
 This skill records what finished tasks established in feature files.
 The spec then holds the current requirements of each component.
+It also keeps the north star, architecture and rules current.
 
 ## Definitions
 {% import "skills/definitions.md" as d with context -%}
@@ -36,6 +40,16 @@ The spec then holds the current requirements of each component.
 {{ d.feature() }}
 {{ d.feature_file() }}
 {{ d.current_src() }}
+{{ d.north_star() }}
+{{ d.architecture() }}
+{{ d.spec_line() }}
+{{ d.global_rules() }}
+{{ d.project_rules() }}
+{{ d.project_code() }}
+{{ d.spec_changes() }}
+{{ d.outdated_rule() }}
+{{ d.rule_break() }}
+{{ d.question_block() }}
 
 ## Output
 Write each `<feature file>` in this format:
@@ -62,6 +76,11 @@ Write each `<feature file>` in this format:
 8. Do not use idioms, slang or jargon.
 9. Keep every sentence to 20 words or fewer.
 
+### Spec changes
+Write the approved `<spec changes>` into `<north star>`, `<architecture>`, `<global rules>` or the `<project rules>` of `<project name>`.
+Keep the format of each file.
+Change only the statements in the approved `<spec changes>`.
+
 ## Steps
 
 Use only the tools in `allowed-tools`.
@@ -83,11 +102,46 @@ Run one command per Bash call. Write files with Write, not shell redirects.
    Rewrite requirements that changed.
    Drop requirements that `<current src>` no longer meets.
    Add the slugs of `<tasks>` to `## Sources`.
-8. Print the path of every `<feature file>` you created or updated.
-9. Stop.
-   Write only the `<feature file>` files that `<tasks>` touch.
-   Do not commit.
-   Do not move the task.
-   Do not write `next`.
-   Do not delete `compact_pending`.
-   telos does these steps.
+8. Collect every `<spec line>` from the `description.md` of each of `<tasks>`.
+   Each `<spec line>` names a file, an old statement and a new statement.
+   Skip the `<spec line>` when the file already holds the new statement.
+   Otherwise, if the file holds the old statement, propose to replace it with the new statement.
+   If the file holds neither statement, propose the closest edit that states the new statement.
+9. Check the statements in `<north star>`, `<architecture>`, `<global rules>` and the `<project rules>` of `<project name>` against `<project code>`.
+   Check only the statements about the capabilities that `<tasks>` changed.
+   Propose a fix for each statement in `<north star>` or `<architecture>` that contradicts `<project code>`.
+   Propose a fix for each `<outdated rule>`.
+   Never propose a rule change for a `<rule break>`.
+   Keep each `<rule break>` for step 12.
+10. If step 8 and step 9 found no `<spec changes>`, go to step 12.
+    Otherwise show one diff of all `<spec changes>`.
+    Name the target file of each change.
+    Then ask this `<question block>`:
+
+    ```
+    ❓ **Write these spec changes?**
+
+    - **A) Write them** ➡️ *recommended*
+    - **B) Change them first**
+    - **C) Skip them**
+    ```
+
+11. If the answer is A or yes, write the `<spec changes>` in the Output format with the Edit tool.
+    Create a missing `<north star>`, `<architecture>`, `<global rules>` or `<project rules>` file with the Write tool.
+    Then go to step 12.
+    If the answer is B, ask what to change.
+    Apply the changes the user asks for to the diff.
+    Then go back to step 10.
+    If the answer is C, write none of the `<spec changes>`.
+    Then go to step 12.
+    If the answer is anything else, ask again.
+12. Print the path of every `<feature file>` you created or updated.
+    Print the path of every file you changed with the `<spec changes>`.
+    Print every `<rule break>` from step 9.
+13. Stop.
+    Write only the `<feature file>` files that `<tasks>` touch and the approved `<spec changes>`.
+    Do not commit.
+    Do not move the task.
+    Do not write `next`.
+    Do not delete `compact_pending`.
+    telos does these steps.

@@ -19,6 +19,10 @@ allowed-tools: >-
    Edit({{ board_propose_dir }}/**)
    Edit({{ board_ideas_dir }}/**)
    Edit({{ board_backlog_dir }}/**)
+   Write({{ spec_dir }}/rules.md)
+   Edit({{ spec_dir }}/rules.md)
+   Write({{ spec_dir }}/projects/**)
+   Edit({{ spec_dir }}/projects/**)
    Bash(telos project)
    Bash(mkdir -p {{ board_propose_dir }}/*)
    Bash(mkdir -p {{ board_backlog_dir }}/*)
@@ -46,11 +50,15 @@ Poke holes in an idea until it breaks or survives, before anyone builds it.
 {{ d.task_project_propose() }}
 {{ d.project_name() }}
 {{ d.project_rules() }}
+{{ d.north_star() }}
+{{ d.architecture() }}
+{{ d.spec_line() }}
 {{ d.existing_idea() }}
 {{ d.revisited_task() }}
 {{ d.fresh_description() }}
 {{ d.task_dir() }}
 {{ d.task_dir_propose() }}
+{{ d.description() }}
 {{ d.backlog_dir() }}
 {{ d.planned_task() }}
 {{ d.small_task() }}
@@ -77,8 +85,9 @@ An `<existing idea>` keeps its `idea.md`.
 <the cut-down scope that still tests the claim>
 
 ## Affects
-<existing data or installs in the old state, callers, edge inputs, docs and rules to update>
+<existing data or installs in the old state, callers, edge inputs, docs to update>
 <each backed by a `src` finding or the user's answer>
+<one `<spec line>` per approved change to `<north star>` or `<architecture>`>
 <for brand-new behavior: `none, new behavior`>
 
 ## Out of scope
@@ -147,10 +156,23 @@ Run one command per Bash call. Write files with Write, not shell redirects.
    3. Ask the user what should change.
    4. Run the next steps with those files as hints.
       Do not ask what they already answer.
-3. If `<global rules>` exists, read it.
-   If the idea contradicts a rule, say so before you press on:
-   "*This idea would violate <rule>. The rule says <why>. Refine the idea or revisit the rule (`telos rules`)?*"
-   The user decides.
+3. Read `<global rules>`, `<north star>` and `<architecture>` where they exist.
+   If the idea contradicts a rule of `<global rules>`, name the rule and its *Why*.
+   If the idea needs a new rule in `<global rules>`, say so.
+   In both cases, show the rule change as a diff before you press on.
+   Then ask this `<question block>`:
+
+   ```
+   ❓ **This idea needs a rule change: <rule>. Change the rules as shown?**
+
+   - **A) Yes, change the rules**
+   - **B) No, refine the idea** ➡️ *recommended*
+   ```
+
+   If the answer is A, write the rule change to `<global rules>` right away.
+   The agent that does the task follows the rules, so the change cannot wait.
+   If the answer is B, refine the idea instead.
+   If neither case applies, go on to step 4.
 4. Press the idea until you can write `description.md` without guessing.
    Follow the preparation rules:
    1. Ask one `<question block>` at a time.
@@ -175,7 +197,9 @@ Run one command per Bash call. Write files with Write, not shell redirects.
       A `ro` project is read-only.
       Once `<task project>` is picked, read the `<project rules>` of `<task project>` if that file exists.
       Check the idea against those rules as in step 3.
-      For a rule of that file, name `telos rules <task project>` instead of `telos rules`.
+      Write an approved change to a rule of that file to the `<project rules>` of `<task project>`.
+      Write an approved new rule that applies only to `<task project>` there too.
+      Create that file with Write when it is missing.
    8. The agent that does the task can change only its clone `<task dir>/{{ clone_dir }}`.
       The top-level `{{ src_dir }}`, `{{ spec_dir }}`, `AGENTS.md` and `.claude/` are read-only to it.
       A generated file outside the clone changes through its source in `{{ src_dir }}`.
@@ -190,10 +214,30 @@ Run one command per Bash call. Write files with Write, not shell redirects.
      Check existing data or installs in the old state.
      Check every caller of the changed code: commands, skills, agents, hooks and tests.
      Check edge inputs, for example empty input and `-h`.
-     Check the docs and rules to update.
+     Check the docs to update.
+     Handle a needed rule change as in step 3, never in **Affects**.
      First search `{{ src_dir }}` alone: grep for callers, old-state data, docs and rules.
      Show what you found.
      Ask only about the gaps the code cannot settle.
+   - What it changes in `<north star>` or `<architecture>`.
+     Check whether the idea changes or contradicts a statement in `<north star>` or `<architecture>`.
+     If it does not, go on.
+     Skip a change that `<description>` already records as a `<spec line>`.
+     Keep each `<spec line>` of a `<revisited task>` unless the user drops it.
+     For each other change, show the old statement and the new statement as a diff.
+     Then ask this `<question block>`:
+
+     ```
+     ❓ **This idea changes <file>: <old statement> -> <new statement>. Record the change?**
+
+     - **A) Yes, record the change** ➡️ *recommended*
+     - **B) No, keep the statement**
+     ```
+
+     If the answer is A, record the change in **Affects** as a `<spec line>`.
+     If the answer is B, refine the idea so that it fits the statement.
+     Never write `<north star>` or `<architecture>`.
+     `telos-compact` writes them when the task is archived.
 6. Write `description.md` and `type.md` in `<task dir>` right away, in the Output format.
    - If the task is a `<revisited task>`, overwrite `description.md` and `type.md`.
      Delete every other file in `<task dir>`, including `subtasks/` and `archived.md`, except `idea.md`.

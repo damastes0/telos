@@ -207,6 +207,23 @@
 - `<architecture>` - `{{ spec_dir }}/architecture.md`, the agreed architecture and shape of the project
 {%- endmacro %}
 
+{% macro spec_line() -%}
+- `<spec line>` - a line `spec: north_star.md|architecture.md: <old statement> -> <new statement>` in the **Affects** of a `description.md`.
+  It records an approved change to `<north star>` or `<architecture>`.
+{%- endmacro %}
+
+{% macro spec_changes() -%}
+- `<spec changes>` - the proposed changes to `<north star>`, `<architecture>`, `<global rules>` and `<project rules>`
+{%- endmacro %}
+
+{% macro outdated_rule() -%}
+- `<outdated rule>` - a rule that names a path, file or command that no longer exists in the workspace
+{%- endmacro %}
+
+{% macro rule_break() -%}
+- `<rule break>` - code in `<project code>` that breaks a rule of `<global rules>` or `<project rules>`
+{%- endmacro %}
+
 {% macro seed_idea() -%}
 - `<seed idea>` - `{{ board_ideas_dir }}/<slug>/idea.md`, one idea that bootstraps the project
 {%- endmacro %}

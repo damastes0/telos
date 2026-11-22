@@ -11,6 +11,10 @@ allowed-tools: >-
    Write({{ board_backlog_dir }}/**)
    Edit({{ board_propose_dir }}/**)
    Edit({{ board_backlog_dir }}/**)
+   Write({{ spec_dir }}/rules.md)
+   Edit({{ spec_dir }}/rules.md)
+   Write({{ spec_dir }}/projects/**)
+   Edit({{ spec_dir }}/projects/**)
    Bash(telos project)
    Bash(ls -d {{ board_dir }}/*)
    Bash(ls {{ board_propose_dir }}/*)
@@ -41,6 +45,12 @@ The plan splits the task into subtasks, orders them by dependency and gives each
 {{ d.batch_mode() }}
 {{ d.batch() }}
 {{ d.touched_files() }}
+{{ d.global_rules() }}
+{{ d.project_name() }}
+{{ d.project_rules() }}
+{{ d.north_star() }}
+{{ d.architecture() }}
+{{ d.spec_line() }}
 {{ d.question_block() }}
 {{ d.adjust_dialog() }}
 
@@ -74,6 +84,9 @@ Write these files for each subtask:
 ```
 
 - `description.md` holds `<description>`, narrowed to the scope of that subtask.
+  Copy every `<spec line>` of `<description>` into the **Affects** of the subtask that implements it.
+  If several subtasks implement it, copy it only into the last of them in dependency order.
+  If no subtask implements it, copy it into the first subtask.
 - `type.md` holds one of `security`, `bug`, `performance`, `test`, `refactor`, `feature`, `docs`.
   Carry it over from `<task dir>/type.md` unless the subtask differs.
 - `priority.md` holds the priority number.
@@ -137,16 +150,51 @@ Run one command per Bash call. Write files with Write, not shell redirects.
 
    If the answer is A or empty, stop without writing anything.
    If the answer is B, read all `<leftover files>` as input for the plan.
-5. Decide whether the task is one `<unit>` or several.
-   Split only when the pieces can be built, reviewed or shipped independently.
-   Do not split for the sake of splitting.
-   Split vertically, not horizontally:
-   - A `<unit>` cuts through every layer the feature touches, for example db model, service, api and ui.
-   - A `<unit>` delivers a small piece of working, testable functionality.
-   - Never make one `<unit>` per layer.
-     A change that needs a db model, a service, an api and a web view is one vertical slice.
-   - Order the slices so that each one adds functionality on top of the last.
-   - Think about what a user or caller can now do, not about which layer was touched.
+5. Check the rules, `<north star>` and `<architecture>` before you split the task.
+   1. Read `<global rules>`, `<north star>` and `<architecture>` where they exist.
+      If the task contradicts a rule of `<global rules>`, name the rule and its *Why*.
+      If the task needs a new rule in `<global rules>`, say so.
+      In both cases, show the rule change as a diff.
+      Then ask this `<question block>`:
+
+      ```
+      ❓ **This task needs a rule change: <rule>. Change the rules as shown?**
+
+      - **A) Yes, change the rules**
+      - **B) No, adjust the scope of the task** ➡️ *recommended*
+      ```
+
+      If the answer is A, write the rule change to `<global rules>` right away.
+      The agent that does the task follows the rules, so the change cannot wait.
+      If the answer is B, adjust the scope of the task so that it follows the rules.
+      If neither case applies, go on.
+   2. Check whether the task changes or contradicts a statement in `<north star>` or `<architecture>`.
+      If it does not, go on.
+      Skip a change that `<description>` already records as a `<spec line>`.
+      For each other change, show the old and new statement as a diff.
+      Then ask this `<question block>`:
+
+      ```
+      ❓ **This task changes <file>: <old statement> -> <new statement>. Record the change?**
+
+      - **A) Yes, record the change** ➡️ *recommended*
+      - **B) No, keep the statement**
+      ```
+
+      If the answer is A, record the change in the **Affects** of `<description>` as a `<spec line>`.
+      If the answer is B, adjust the scope of the task so that it fits the statement.
+      Never write `<north star>` or `<architecture>`.
+      `telos-compact` writes them when the task is archived.
+   3. Decide whether the task is one `<unit>` or several.
+      Split only when the pieces can be built, reviewed or shipped independently.
+      Do not split for the sake of splitting.
+      Split vertically, not horizontally:
+      - A `<unit>` cuts through every layer the feature touches, for example db model, service, api and ui.
+      - A `<unit>` delivers a small piece of working, testable functionality.
+      - Never make one `<unit>` per layer.
+        A change that needs a db model, a service, an api and a web view is one vertical slice.
+      - Order the slices so that each one adds functionality on top of the last.
+      - Think about what a user or caller can now do, not about which layer was touched.
 6. For each `<unit>`, decide these values:
    - **priority** - `0`, `1`, `2` or `3`, where `0` is the highest.
      Ask if it is not obvious from `<description>`.
@@ -157,6 +205,10 @@ Run one command per Bash call. Write files with Write, not shell redirects.
    - **project** - the one project the `<unit>` changes.
      It must be an `rw` project, never an `ro` one.
      `telos project` lists the projects with their modes.
+     Check the `<unit>` against the `<project rules>` of that project as in step 5.1.
+     Write an approved change to a rule of that file to those `<project rules>`.
+     Write an approved new rule that applies only to that project there too.
+     Create that file with Write when it is missing.
      A `<unit>` changes exactly one project.
      So split a proposal that touches several projects into one `<unit>` per project.
      Put dependencies between those units, with the `<unit>` that provides an API or contract first.
@@ -208,6 +260,11 @@ Ask for a single adjustment at the end.
      Where it is unsure, it writes its best guess and returns the open question.
      That covers the priority of a `<unit>`.
      Each open question names its task and its options, with the recommended one.
+   - It never writes `<global rules>` or `<project rules>`.
+     It returns each proposed rule change as an open question, with its diff.
+     It also returns each proposed `<spec line>` as an open question.
+     It never adds a new `<spec line>`.
+     It still copies every `<spec line>` of `<description>` into the subtasks.
    - It never moves or removes anything.
      It never runs single-task step 11 or 12.
    - It overwrites files from an earlier run and never reuses them.
@@ -247,6 +304,14 @@ Ask for a single adjustment at the end.
 5. List every fix you made in batch step 3.
    Then ask the open questions of the subagents, one `<question block>` at a time.
    Apply each answer to the plan it belongs to.
+   Write an approved rule change yourself.
+   Write it to `<global rules>`, or to the `<project rules>` of the project in the `project.md` of the subtask.
+   Create that `<project rules>` file with Write when it is missing.
+   Add an approved `<spec line>` to the **Affects** of the `<description>` of that plan.
+   Add it to the `origin/<slug>/description.md` copies of that plan too, where they exist.
+   Then copy it into the subtasks as the Output section says.
+   If the user rejects a `<spec line>`, adjust that plan so that it fits the statement.
+   If the user rejects a rule change, adjust that plan so that it follows the rules.
    Repeat batch steps 3 and 4 on every plan that an answer changed.
 6. Show every passing plan, with the dependencies added and their shared files.
    Then present the `<adjust dialog>` once for the whole batch.
