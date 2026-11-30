@@ -20,6 +20,13 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   without a merge in progress it shows a menu of `board/manual`.
 
 ### Changed
+- The `telos ready` menu lists "all tasks" first, above a blank line, when the backlog has two or
+  more tasks; picking it readies every backlog task in one session, like `telos ready all`. The
+  cursor and the typed default still pick the first task; without a terminal it is entry `0`.
+- The `telos propose` and `telos apply` menus list "create new task" / "none" first, above a blank
+  line, and the arrow-key cursor starts on it.
+- The `telos merge` menu lists the done tasks dependencies first, then by priority, type and name,
+  and ends each row that still has dependencies in `board/done` with `(after: <dep>, ...)`.
 - The default project is `main`, not `src`: `projects/main/` and a task without `project.md`
   targets `main`.
 - Feature specs always live in `spec/features/<project>/`, for any number of projects.

@@ -8,7 +8,7 @@ from unittest import mock
 from telos_loader import InTempDir, make_src, make_task
 from telos.board import BOARD_ARCHIVE_DIR
 from telos.task import Task
-from telos.cli import merge
+from telos.cli import menu, merge
 from telos.cli.common import COMPACT_PENDING_MARKER, MERGED_MARKER
 from telos.telos import Telos
 
@@ -107,3 +107,25 @@ class TestMerge(InTempDir):
         assert Path(BOARD_ARCHIVE_DIR, "A").is_dir()
         assert not Path("board/ready/A").exists()
         assert not Path("board/done/B/dependencies.md").exists()
+
+    def test_menu_lists_dependencies_first_with_after_suffix(self):
+        make_task("done", "urgent", priority=0, dependencies=["base", "elsewhere"])
+        make_task("done", "base", priority=2)
+        make_task("done", "loose", priority=1)
+        out = io.StringIO()
+        with (
+            mock.patch.object(menu, "is_tty", return_value=False),
+            mock.patch("builtins.input", return_value="4"),
+            contextlib.redirect_stdout(out),
+        ):
+            code = merge.cmd_merge(SimpleNamespace(task=None))
+
+        assert code == 0
+        lines = [line.strip() for line in out.getvalue().splitlines() if line.startswith("  ")]
+        assert lines == [
+            "1. loose  [P1]",
+            "2. base  [P2]",
+            "3. urgent  [P0]  (after: base)",
+            "4. None",
+        ]
+        assert Path("board/done/urgent").is_dir()

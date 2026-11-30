@@ -119,7 +119,7 @@ class TestPropose(InTempDir):
         assert "  1. abc" in out and "  2. foo" in out
         assert "abc  (revisited)" not in out
         assert "  4. xyz  (revisited)" in out and "bar  (" not in out
-        assert "  0. create new task" in out
+        assert "  0. create new task\n\nwork on idea:" in out
 
     def test_menu_default_creates_new_task(self):
         self.make("ideas", "abc", "idea.md")

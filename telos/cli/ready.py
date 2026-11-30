@@ -49,7 +49,9 @@ def cmd_ready(args):
         return 0
     show_project = telos.projects.several_rw
     labels = [menu_label(task, show_project) for task in tasks]
-    slugs = multi_select_menu([task.name for task in tasks], "Choose tasks", labels)
+    slugs = multi_select_menu(
+        [task.name for task in tasks], "Choose tasks", labels, all_label="all tasks"
+    )
     if not slugs:
         return 0
     return run_add(slugs)

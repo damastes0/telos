@@ -226,7 +226,7 @@ class TestApply(InTempDir):
             self.assert_error(lambda: apply.cmd_apply(SimpleNamespace(slug="")), "no task selected", "telos apply")
         text = out.getvalue()
         assert text.index("review:") < text.index("  1. rev") < text.index("ready:") < text.index("backlog:")
-        assert "  0. none" in text
+        assert "  0. none\n\nreview:" in text
         assert Path("board/review/rev").is_dir()
 
     def test_menu_picks_a_task_in_its_board(self):

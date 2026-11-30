@@ -1,7 +1,7 @@
 import os
 from ..error import fail
 from ..telos import Telos
-from .menu import choose_task
+from .menu import MergeMenu
 from .common import (
     MERGED_MARKER,
     archive_task,
@@ -12,9 +12,10 @@ from .common import (
 
 def cmd_merge(args):
     telos = Telos()
-    name = args.task or choose_task(
-        telos.board.done, allow_none=True, show_project=telos.projects.several_rw
-    )
+    name = args.task
+    if not name:
+        menu = MergeMenu(telos.board.done.tasks(), show_project=telos.projects.several_rw)
+        name = menu.choose()
     if not name:
         return 0
     task = get_task(telos.board.done, name)

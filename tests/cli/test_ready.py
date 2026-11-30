@@ -57,13 +57,27 @@ class TestAdd(InTelosDir):
     def test_menu_offers_backlog_tasks_only(self):
         seen = []
 
-        def fake_menu(options, prompt, labels):
+        def fake_menu(options, prompt, labels, all_label):
             seen.extend(options)
+            seen.append(all_label)
             return []
 
         with mock.patch.object(ready, "multi_select_menu", fake_menu):
             assert self.ready(self.recorder([])) == 0
-        assert seen == ["a", "b"]
+        assert seen == ["a", "b", "all tasks"]
+
+    def test_menu_all_entry_runs_one_session(self):
+        calls = []
+        with mock.patch.object(ready, "multi_select_menu", return_value=["a", "b"]) as menu:
+            assert self.ready(self.recorder(calls)) == 0
+        assert menu.call_args.kwargs["all_label"] == "all tasks"
+        assert calls == [("telos-ready", "a", "b")]
+
+    def test_menu_all_entry_without_tty_runs_every_task(self):
+        calls = []
+        with mock.patch("telos.cli.menu.is_tty", return_value=False):
+            assert self.ready(self.recorder(calls), answer="0") == 0
+        assert calls == [("telos-ready", "a", "b")]
 
     def test_all_runs_one_session(self):
         calls = []
