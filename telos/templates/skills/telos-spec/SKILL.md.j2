@@ -1,0 +1,133 @@
+---
+name: telos-spec
+description: Rethink the north star in {{ spec_dir }}/north_star.md and the architecture in {{ spec_dir }}/architecture.md, checking architecture statements against the code. Use when the user runs `telos spec [north_star|architecture]`, or asks to rethink, update or audit the north star or the architecture.
+allowed-tools: >-
+   Read({{ spec_dir }}/**)
+   Read({{ projects_file }})
+   Read({{ board_dir }}/**/description.md)
+   Glob({{ board_dir }}/*/*/description.md)
+   Grep({{ board_dir }}/**/description.md)
+   Read({{ projects_dir }}/**)
+   Glob({{ projects_dir }}/**)
+   Grep({{ projects_dir }}/**)
+   Edit({{ spec_dir }}/north_star.md)
+   Write({{ spec_dir }}/north_star.md)
+   Edit({{ spec_dir }}/architecture.md)
+   Write({{ spec_dir }}/architecture.md)
+   Bash(ls {{ projects_dir }}/*)
+   Bash(grep -rn * {{ projects_dir }}/*)
+---
+
+# Telos Spec
+
+You rethink the north star and the architecture with the user and keep them current.
+
+## Definitions
+{% import "skills/definitions.md" as d with context -%}
+{{ d.spec_target() }}
+{{ d.north_star() }}
+{{ d.architecture() }}
+{{ d.spec_files() }}
+{{ d.global_rules() }}
+{{ d.project_name() }}
+{{ d.project_name_spec() }}
+{{ d.project_code() }}
+{{ d.open_tasks() }}
+{{ d.spec_line() }}
+{{ d.draft() }}
+{{ d.draft_spec() }}
+{{ d.question_block() }}
+
+## Output
+
+Write only `<spec files>`, and only the approved `<draft>`.
+Never write `<global rules>` or any file in `{{ spec_dir }}/projects/`.
+Never write any file in `{{ board_dir }}`.
+Never rewrite a whole file that the user did not approve as a whole.
+
+Use the same format in every `<spec files>` file:
+
+1. Keep the headings that the file already has.
+2. Keep every statement short.
+3. In `<architecture>`, make every statement concrete: it names a file, a directory, a command or a component.
+
+When a change needs a rule change, end the session with this line:
+
+```
+next: telos rules
+```
+
+## Steps
+
+Run one command per Bash call. Write files with Write, not shell redirects.
+
+1. Read the one argument as `<spec target>`.
+   The argument can be missing.
+   If the argument is given and is neither `north_star` nor `architecture`, say so and stop.
+2. Read `<spec files>`.
+   Read `<global rules>` for context only.
+   Read `{{ projects_file }}`.
+   It lists the projects and their mode, `rw` or `ro`.
+   Read the layout of `<project code>` of every `rw` project.
+3. If a file of `<spec files>` does not exist, say so.
+   Then offer to create it.
+   If the user accepts, the new file starts empty, and its whole content goes into the `<draft>`.
+   You write it only in step 8, like every other change.
+   If the user declines, drop that file from `<spec files>`.
+   If `<spec files>` is then empty, say so and stop.
+4. Find every `<spec line>` in the `description.md` of `<open tasks>`.
+   Use only a `<spec line>` that names a file of `<spec files>`.
+   If no `<spec line>` names a file of `<spec files>`, go to step 5.
+   For each such `<spec line>`, show its task, its old statement and its new statement.
+   Then present this `<question block>`:
+
+   ```
+   ❓ **Fold this spec line into the spec now?**: <task>: <old statement> -> <new statement>
+
+   - **A) Yes, fold it into the draft** ➡️ *recommended*
+   - **B) No, leave it for telos compact**
+   - **C) Other**
+   ```
+
+   If the answer is A and the `<spec line>` names `<architecture>`, check the new statement against the code first.
+   Use the "Check against the code" rule of step 6.
+   If the answer is A, add the new statement to the `<draft>`.
+   If the answer is B, leave the `<spec line>` for `telos compact` and add nothing to the `<draft>`.
+   If the answer is C, ask what the user wants for this `<spec line>`, then do that.
+   In every case, leave the `<spec line>` in its task.
+   After a fold, `telos compact` skips the line, because the file then holds the new statement.
+5. Show `<spec files>` as a numbered list of statements, grouped by file.
+   Then ask what the user wants: rethink, add, change or cut a statement.
+6. Hold an open session with one `<question block>` at a time.
+   Write nothing until the user approves the `<draft>`.
+   - **Rethink:** ask what changed since the file was written.
+     Offer the statements that the change makes wrong.
+   - **Add:** ask what the statement says and which section it goes into.
+   - **Change or cut:** the user picks the statement.
+     Ask what is wrong with it, then offer the rewrite or the cut.
+   - **Check against the code:** check every architecture statement the user touches against `<project code>` of the `rw` projects.
+     Flag a statement that names a missing file, directory, command or component.
+     Flag a statement that the code contradicts.
+     Show what you found in the code and let the user confirm.
+   - **Conflicts:** when two statements contradict, ask which one wins.
+   - **Rules:** when a change needs a rule change, note it for step 9.
+     If the user drops that change later, drop the note too.
+     Do not change any rules file.
+7. Show the `<draft>`.
+   Show one diff per file of `<spec files>`.
+   Then present this `<question block>`:
+
+   ```
+   ❓ **Write the spec from this draft?**
+
+   - **A) Yes, write it** ➡️ *recommended*
+   - **B) No, I want changes first**
+   - **C) Other**
+   ```
+
+   If the answer is B or C, go back to step 6.
+8. If the answer is A, write each file of the `<draft>` in the Output format.
+   Write only the changes in the `<draft>`.
+   Then report which files changed.
+9. If a rule change is still noted, end with the line `next: telos rules`.
+   If no rule change is noted, end after the report of step 8.

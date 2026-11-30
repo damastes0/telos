@@ -9,7 +9,7 @@ from ..config import CONFIG_PATH, PROJECTS_PATH, TELOS_DIR
 from ..error import fail
 
 COMMAND_SECTIONS = {
-    "project setup": ["init", "update", "rules", "project"],
+    "project setup": ["init", "update", "rules", "spec", "project"],
     "task definition": ["idea", "propose", "plan"],
     "manual deployment": ["apply"],
     "automated deployment": ["ready", "run", "unblock", "merge", "accept", "reject"],

@@ -43,6 +43,8 @@ telos tree                        # show task dependencies across done/manual/re
 telos status                      # count tasks per stage (and parked) and check every rw project
 telos rules                       # agent session on the global rules in spec/rules.md; it may also edit any rw project's spec/projects/<name>.md
 telos rules <project>             # agent session on one rw project's rules in spec/projects/<project>.md (created on approval when missing); an unknown or ro project exits 1; agents working a task follow spec/rules.md plus its project's file
+telos spec                        # agent session that rethinks spec/north_star.md and spec/architecture.md: one question at a time, architecture statements checked against the rw projects' code, open tasks' `spec:` lines offered for folding in now, files written only from a diff you approve; never touches rules (a needed rule change ends with `next: telos rules`)
+telos spec <file>                 # the same session on one file: north_star or architecture (created on approval when missing); any other value exits 1
 telos project                     # list projects: name, repo, branch, mode
 telos project add <url> [<branch>] [--ro] [--name <name>]   # clone a project into projects/<name>/; --ro pins the branch or tag; --name sets the name and never prompts (exits 1 if taken)
 telos project remove <name>       # delete a project's clone and config entry, refused while a task targets it

@@ -6,98 +6,46 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unversioned]
 
 ### Added
-- `~/.telos.yml`: optional global settings (`agent`, `env`, `skills`, `archive`) for every workspace.
-  `.telos/config.yml` is deep merged on top and wins per key; `telos init`, `update` and `project`
-  never copy global values into it. A local `agent.<name>` stanza now merges key by key with the
-  global and default values instead of replacing them.
-- `board/ideas/` is its own stage before `propose`: `telos idea` writes there, and `telos update`
-  moves idea-only directories out of `board/propose/` (refusing on a name clash).
-- `telos apply [<slug>]` and the `board/manual/` stage: the task leaves the run flow,
-  the new `telos-apply` skill implements and self-reviews it in one session (no `review.md` or
-  `evidence.md` kept), the clone's diff is applied to the project and the clone is removed.
-- `telos accept <slug>`: archives a manual task. Uncommitted changes stay in the project and it
-  tells you to commit them yourself, so several tasks can share one commit. Without a slug and
-  without a merge in progress it shows a menu of `board/manual`.
+- `~/.telos.yml`: global settings for every workspace; `.telos/config.yml` overrides them per key.
+- `board/ideas/` stage before `propose`; `telos idea` writes there.
+- `telos apply` and `board/manual/`: implement and self-review a task in one session, then apply
+  its diff to the project.
+- `telos accept <slug>` archives a manual task and leaves its changes for you to commit.
+- `telos spec [north_star|architecture]` and the `telos-spec` skill: rethink the north star and
+  architecture one question at a time, checked against the code, written only from an approved diff.
 
 ### Changed
-- The `telos ready` menu lists "all tasks" first, above a blank line, when the backlog has two or
-  more tasks; picking it readies every backlog task in one session, like `telos ready all`. The
-  cursor and the typed default still pick the first task; without a terminal it is entry `0`.
-- The `telos propose` and `telos apply` menus list "create new task" / "none" first, above a blank
-  line, and the arrow-key cursor starts on it.
-- The `telos merge` menu lists the done tasks dependencies first, then by priority, type and name,
-  and ends each row that still has dependencies in `board/done` with `(after: <dep>, ...)`.
-- The default project is `main`, not `src`: `projects/main/` and a task without `project.md`
-  targets `main`.
-- Feature specs always live in `spec/features/<project>/`, for any number of projects.
-  `telos project add` no longer moves `spec/features/` to `spec/main/features/`.
-  `telos compact` and archive compaction fail while `spec/features/` holds flat `*.md` files.
-  Move existing workspaces by hand, then run `telos update`:
-  - flat `spec/features/*.md`: `mkdir spec/features/main && git mv spec/features/*.md spec/features/main/`
-  - `spec/<project>/features/`: `git mv spec/<project>/features spec/features/<project>` for each project
-- Every project clone lives in `projects/<name>/` (was `./<name>/`, `src/` for the default one):
-  `telos init`, `telos project add` and `telos project remove` use it, and `projects/` is
-  gitignored.
-- `.telos.yaml` is split into `.telos/config.yml` (`agent`, `env`, `skills`, `archive`) and
-  `.telos/projects.yml` (a `<name>: {repo, branch, mode}` map). `telos init` writes the new files.
-- The stages of `telos run` (inprogress, review, rebase) run unattended: each is a headless agent
-  session started inside `bwrap`, for claude and copilot alike. It can write only inside the task
-  directory (clone included), the temp directory and the agent's own state; reads and the network
-  stay open, and no setting widens this. `telos run` needs bubblewrap on PATH and exits with an
-  error without it (macOS is not supported). `/telos-run` in chat works with these sessions. Every
-  other skill stays an interactive session.
-- `telos ready` without a slug is a multi-select menu (space ticks) and the "All" row is gone.
-  Two or more ticked tasks, or `telos ready all`, run one session with one subagent per task in
-  parallel; the session checks every plan, asks the open questions and asks one approval for the batch.
-- `telos plan` with two or more ticked tasks runs one session with one subagent per task in
-  parallel; the session checks every plan, asks the open questions and shows one adjust dialog for
-  the batch. A failed task stays in `board/propose/`.
-- `telos-rebase`, `telos-inprogress` and `telos-review` are no longer skills: their instructions are
-  references of `telos-run`, which `telos run` and `telos apply` start as `/telos-run <stage> <task>`.
-  Per-stage `skills.<stage>` agent and model config is unchanged. Run `telos update` to drop the old skills.
-- `telos propose` plans a small task into `board/backlog/` in the same session (with its
-  `implementation.md`); a task that would split still waits for `telos plan`. `telos plan` and
-  `telos ready` accept only task slugs: text naming no task is an error (the description chain is
-  removed).
-- `telos --help` no longer prints the happy path; see the README.
-- The board stage `todo` is renamed `ready`: tasks move to `board/ready/` (the stage name in help
-  text, errors, skills and the spec is `ready`). Run `telos update` to migrate existing projects;
-  it moves `board/todo/` tasks to `board/ready/` and refuses, moving nothing, on a name clash.
-- `telos propose` finds ideas in `board/ideas/` and proposals in `board/propose/`; the bare menu has
-  "work on idea" and "update proposed tasks" sections with "create new task" as default `0`. An
-  idea moves to `board/propose/` only once the skill wrote its `description.md`.
+- `.telos.yaml` is split into `.telos/config.yml` and `.telos/projects.yml`.
+- Project clones live in `projects/<name>/`; the default project is `main`, not `src`.
+- Feature specs always live in `spec/features/<project>/`. Move existing ones by hand, then run
+  `telos update`.
+- The `todo` stage is renamed `ready`; `telos update` migrates existing boards.
+- `telos run` stages run as headless agent sessions in a `bwrap` sandbox; bubblewrap is required
+  (macOS is not supported).
+- `telos-rebase`, `telos-inprogress` and `telos-review` are now part of the `telos-run` skill.
+- `telos propose` plans small tasks straight into the backlog; `telos plan` and `telos ready`
+  accept only task slugs.
+- `telos plan` and `telos ready` can work several tasks in one session, one subagent per task.
+- Menus: "create new task" / "none" / "all tasks" come first; `telos ready` is a multi-select;
+  `telos merge` lists tasks in dependency order.
+- `telos --help` no longer prints the happy path.
 
 ### Removed
-- Experts: `telos experts` and the `telos-experts-*` skills are gone, and `telos init`,
-  `telos propose` and `telos rules` no longer run an expert step (`telos init` is a plain project
-  interview). An existing `spec/experts.md` and `spec/experts/` stay in place and are ignored.
-- `spec/steps/<step>.md` hooks are no longer supported; migrate their instructions into `spec/rules.md` or a project skill.
-- The per-agent sandbox settings (Claude `--settings` and `--allowedTools`, Copilot `--sandbox`),
-  `sandbox.allow` in `.telos.yaml` (ignored now) and `telos run -i`.
-- Upgrading a 0.5.0 workspace (`.telos.yaml`, `./<name>/` clones, `src` project) is manual; telos
-  stops with an error that lists the steps.
-- `telos unready` and `telos next`, with no alias. Instead of `unready`, use `telos revisit <task>` (it sends the task to propose and deletes its clone and branch); instead of `next`, run `telos run`, which prints the task it picks.
-- `spec/telos.md` and `AGENTS.md` are no longer rendered by `telos init` or `telos update`; the
-  skills and the README carry what they held. Existing installs keep theirs: delete `spec/telos.md`
-  and the "read `spec/telos.md`" line in `AGENTS.md` by hand.
+- Experts (`telos experts`, `telos-experts-*` skills and the expert steps).
+- `spec/steps/<step>.md` hooks; move them into `spec/rules.md` or a project skill.
+- Per-agent sandbox settings, `sandbox.allow` and `telos run -i`.
+- `telos unready` (use `telos revisit`) and `telos next` (use `telos run`).
+- `spec/telos.md` and `AGENTS.md` are no longer rendered.
+- Automatic upgrade of 0.5.0 workspaces; telos lists the manual steps.
 
 ### Fixed
 - `telos project remove` is refused while a parked task targets the project.
-- The stage sandbox mounts the clone's `.git/hooks` and `.git/config` read-only, so a hook or git
-  config entry written by a stage agent is never run by telos outside the sandbox.
-- A git identity set only in the workspace repo's config is now used for every commit telos makes
-  (`telos run`, `rebase --continue`), not only for the agent: it is exported once at start, and a
-  `GIT_AUTHOR_*` / `GIT_COMMITTER_*` set in the shell still wins.
-- Compaction keeps writing to `spec/<project>/features` after the extra `rw` project is removed,
-  instead of starting a new `spec/features`.
-- telos commits the task clone's work before syncing it with the base branch. A conflict between
-  uncommitted work and a moved base used to leave `<<<<<<<` markers in the files and skip the
-  `rebase` stage; it now stops the rebase on a commit and runs that stage.
-- `telos apply` refuses a task whose dependency still has an unmerged branch (`fix: telos merge
-  <dependency>`). It used to land the dependency's unreviewed commits in the project.
-- `telos merge` archives a done task that has no commit in its clone, without asking. It used to
-  send the task back to `board/ready`, which looped on the next `telos run` and broke `telos tree`
-  for every done task depending on it.
+- The stage sandbox keeps the clone's git hooks and config read-only.
+- A git identity set in the workspace repo is used for every commit telos makes.
+- Uncommitted work is committed before syncing with the base branch, so conflicts go to `rebase`
+  instead of leaving markers in files.
+- `telos apply` refuses a task whose dependency is not merged yet.
+- `telos merge` archives a done task with no commits instead of sending it back to `ready`.
 
 ## [0.5.0]
 

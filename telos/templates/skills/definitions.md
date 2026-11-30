@@ -378,3 +378,24 @@
 {% macro task_dir_unblock() -%}
 - `<task dir>` in this skill - `{{ board_dir }}/<board>/<slug>` with `<board>` one of `ready`, `inprogress` or `review`
 {%- endmacro %}
+
+{% macro spec_target() -%}
+- `<spec target>` - the one argument, `north_star` or `architecture`, if given
+{%- endmacro %}
+
+{% macro spec_files() -%}
+- `<spec files>` - the files this session discusses.
+  They are `<north star>` for `north_star`, `<architecture>` for `architecture`, and both when `<spec target>` is missing.
+{%- endmacro %}
+
+{% macro open_tasks() -%}
+- `<open tasks>` - the tasks in every stage of `{{ board_dir }}` except `archive` and `dropped`
+{%- endmacro %}
+
+{% macro project_name_spec() -%}
+- `<project name>` in this skill - any `rw` project
+{%- endmacro %}
+
+{% macro draft_spec() -%}
+- `<draft>` in this skill - the planned changes to `<spec files>`, shown as one diff per file before you write anything
+{%- endmacro %}
