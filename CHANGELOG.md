@@ -7,6 +7,8 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- Telos is released under the MIT license.
+
 #### Board
 - Tasks move through the `board/` stages ideas, propose, backlog, ready, inprogress, review and
   done; `board/manual/` holds tasks worked by hand, outside that flow. Dropped, parked and

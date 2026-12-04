@@ -258,3 +258,7 @@ python -m unittest discover -s tests
 ```
 
 See [CHANGELOG.md](CHANGELOG.md) for what each release contains.
+
+## License
+
+MIT, see [LICENSE](LICENSE).
