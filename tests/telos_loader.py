@@ -31,9 +31,18 @@ class InTempDir(unittest.TestCase):
         self.addCleanup(os.chdir, os.getcwd())
         os.chdir(tmp.name)
         # a real ~/.telos.yml must not leak into the tests
-        home = unittest.mock.patch.dict(os.environ, {"HOME": tmp.name})
-        home.start()
-        self.addCleanup(home.stop)
+        environment = unittest.mock.patch.dict(
+            os.environ,
+            {
+                "HOME": tmp.name,
+                "GIT_AUTHOR_NAME": "t",
+                "GIT_AUTHOR_EMAIL": "t@t",
+                "GIT_COMMITTER_NAME": "t",
+                "GIT_COMMITTER_EMAIL": "t@t",
+            },
+        )
+        environment.start()
+        self.addCleanup(environment.stop)
 
     def assert_error(self, call, what, fix):
         """`call()` exits 1 with an `error:` line holding `what` and a `fix:`
