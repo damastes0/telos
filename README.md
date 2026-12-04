@@ -5,20 +5,75 @@ loose on your system or your branch.
 
 ## Why telos
 
-Prompting an agent ad hoc goes wrong in familiar ways: it drifts off scope, forgets what you
-decided last session, and hands you changes nobody planned or reviewed. Telos puts a task board,
-kept in git, between you and the agent.
+### Why it was built
 
-- **Sandboxed unattended runs.** `telos run` locks each agent session in a
-  [sandbox](#sandbox), so it cannot change files all over your system while you are away.
-- **You decide what lands.** `telos run` builds each task in its own clone, on its own branch.
-  It reaches your branch only when you merge and accept it.
+Prompting an agent ad hoc goes wrong in familiar ways: it drifts off scope, forgets what you
+decided last session, and hands you changes nobody planned or reviewed. Keeping the work in an
+issue tracker instead means copying it into the agent by hand.
+
+Spec-driven tools help, but most of them keep the spec and the plan inside the code repository,
+and assume a product lives in one repository. Real products rarely do: a change to one feature
+often touches the web app, the backend and the API at once.
+
+Telos puts a task board and a spec, kept in their own git repository, between you and the agent.
+It plans work across every repository of your product and lets the agent build it one reviewed
+task at a time.
+
+### Why use it
+
+**One board for the whole product**
+
+- **Many projects, one board.** Add every repository of your product with `telos project add`.
+  A single proposal can describe a change that spans the web page, the backend and the API.
+- **Planning splits work per project.** `telos plan` turns that proposal into one task per
+  project, each changing exactly one repository, and orders them so the task that provides an
+  API or contract lands first.
+- **Read-only reference projects.** Add a repository with `--ro` to give the agent its code as
+  context, such as a shared library or another team's service. Telos never changes a read-only
+  project, at any stage.
+
+**Planning that stays out of your code**
+
+- **The spec is not in your repository.** The board, the spec and the plans live in the
+  workspace, its own git repository. Your project repositories hold only code, and your team
+  shares the plans through git as usual.
+- **North star, architecture and rules shape every task.** `spec/north_star.md` says what the
+  product is for and what it will not do, `spec/architecture.md` how it is built, and
+  `spec/rules.md` plus `spec/projects/<name>.md` the rules for all projects or one. Each
+  proposal, plan and review is checked against them, and `telos spec` and `telos rules` keep
+  them current.
+- **Memory that outlasts a session.** Finished tasks are folded into the feature specs in
+  `spec/features/<project>/`, so the next task starts from the current, code-verified
+  requirements instead of a pile of old task histories.
+
+**Structured tasks, not prompts**
+
+- **Every task is fully described.** Each has a description, a type (`feature`, `bug`,
+  `security`, `performance`, `refactor`, `test` or `docs`), a priority from 0 to 3, its target
+  project, its dependencies and its implementation steps.
+- **A dependency tree between tasks.** Tasks run in dependency order, a task builds on the
+  branch of the one it depends on, and `telos tree` shows the whole tree. Dropping, parking or
+  revisiting a task carries its dependents with it.
+- **Ideas for later.** `telos idea` drops a thought into `board/ideas/` in seconds, without
+  discussion. Shape it into a task with `telos propose` when you are ready.
 - **Plan, build, review.** You shape and plan a task with the agent first. Then one session
   implements it and a fresh one reviews it.
+
+**Two ways to build**
+
+- **Unattended, in a sandbox.** `telos run` works the queue on its own, each task in its own
+  clone and branch, with every agent session locked in a [sandbox](#sandbox).
+- **Directly in your repository.** `telos apply` implements and reviews one planned task right in
+  your project checkout, with you in the session, and leaves the changes uncommitted. If you do
+  not want unattended runs, use telos like any other spec-driven tool and still get the board,
+  the plans and the spec.
+
+**You stay in control**
+
+- **You decide what lands.** A task built by `telos run` reaches your branch only when you merge
+  and accept it, after reading the final diff.
 - **Conflicts surface early.** A finished task that clashes with another unmerged one goes back
   into the queue instead of surprising you at merge time.
-- **Memory that outlasts a session.** Your goals, architecture, rules and feature specs live in
-  `spec/`, and finished tasks are folded back into them.
 - **Just files in git.** No server, no issue tracker, no telemetry. The board is markdown you can
   read, diff and share with your team.
 - **Your agent, your models.** Use Claude Code, Copilot or both, and pick the model for each step.
