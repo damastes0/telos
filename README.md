@@ -3,6 +3,10 @@
 Let an AI coding agent (Claude Code or Copilot) work through your backlog, without letting it
 loose on your system or your branch.
 
+> **Status: 0.1.0, experimental.** Telos is used by its author on their own projects. Expect
+> breaking changes between 0.x versions; the [CHANGELOG](CHANGELOG.md) lists a migration line for
+> each one. Unattended runs (`telos run`) need Linux or WSL.
+
 ## Why telos
 
 ### Why it was built
@@ -94,9 +98,17 @@ task at a time.
 
 ## Install
 
-You need Python 3.11+, git, and `claude` or `copilot` on your `PATH`. Telos runs on Linux, macOS
-and Windows through WSL. `telos run`, and a rebase during `telos apply`, also need bubblewrap, so
-they do not work on macOS (Debian/Ubuntu: `sudo apt install bubblewrap`).
+You need Python 3.11+, git, and `claude` or `copilot` on your `PATH`.
+
+| Platform | Planning and `telos apply` | Unattended `telos run` |
+|---|---|---|
+| Linux | yes | yes, with bubblewrap |
+| Windows through WSL | yes | yes, with bubblewrap |
+| macOS | yes, but a rebase during `apply` fails | no |
+| Native Windows | no | no |
+
+`telos run`, and a rebase during `telos apply`, need bubblewrap (Debian/Ubuntu:
+`sudo apt install bubblewrap`).
 
 From a checkout of this repository:
 
@@ -121,6 +133,27 @@ telos accept                      # commit it, or: telos reject "<reason>"
 ```
 
 Urgent task? `telos apply` builds a planned task right away, with you in the session.
+
+## How it works
+
+A task is a directory of markdown files that moves through the board stages:
+
+```text
+ideas → propose → backlog → ready → inprogress → review → done → archive
+                                ↘ manual (telos apply)  ↘ parked, dropped
+```
+
+The workspace holds everything telos needs; your project repositories hold only code:
+
+```text
+workspace/
+├── .telos/config.yml       # agents, models, env, archive settings
+├── .telos/projects.yml     # the projects and their branches
+├── .claude/skills/         # the telos skills, refreshed by `telos update`
+├── spec/                   # north star, architecture, rules, feature specs
+├── board/<stage>/<task>/   # description.md, implementation.md, review and blocked notes
+└── projects/<name>/        # a clone of each project repository
+```
 
 ## Commands
 
@@ -179,6 +212,13 @@ can **write** only to:
 
 Everything else is read-only, and so are the git hooks and git config of the task's clone, because
 telos runs git there outside the sandbox. Reading files and using the network are not restricted.
+
+The agent runs there without permission prompts (`--dangerously-skip-permissions` for Claude
+Code, `--allow-all` for Copilot), so the sandbox is the only guard.
+
+**Risk:** the sandbox limits writes, not reads or network. An unattended agent can read any file
+your user can, such as `~/.ssh` or `~/.aws`, and send it over the network. Run `telos run` as a
+user without secrets you cannot afford to expose.
 
 Known limits: the sandbox does not protect the agent's global settings, hooks and skills, which
 live in its writable state. An agent could also get around the read-only git hooks and config by
