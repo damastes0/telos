@@ -21,6 +21,20 @@ task at a time.
 
 ### Why use it
 
+**A guided start, for new and existing projects**
+
+- **Init sets the direction.** `telos init` walks you through the project one question at a
+  time. It collects the goals, discusses the architecture, and sets the rules for developing and
+  maintaining the project. It writes them to `spec/` and then seeds up to five ideas you can
+  turn into your first tasks right away.
+- **Not only for green-field projects.** Add telos to a project at any point in its life. During
+  init the agent reads the existing code for its stack, structure and conventions, asks you to
+  confirm what it found, and records the current state. Then you keep working on the project
+  with telos from where it is.
+- **Easy to leave.** Telos adds nothing to your project repository: no config, no spec, no board.
+  All of it lives outside the project, in the workspace. To stop using telos, stop running it.
+  Your repository holds only the code you accepted.
+
 **One board for the whole product**
 
 - **Many projects, one board.** Add every repository of your product with `telos project add`.
