@@ -116,6 +116,20 @@ class TestPlan(InTempDir):
                 "telos plan <slug>",
             )
 
+    def test_empty_propose_has_nothing_to_plan(self):
+        code, calls, out = self.backlog([], {})
+        assert code == 0
+        assert calls == []
+        assert out == "nothing to plan\n"
+
+    def test_backlog_task_points_to_revisit(self):
+        make_task("backlog", "planned")
+        self.assert_error(
+            lambda: plan.cmd_plan(SimpleNamespace(slug=["planned"])),
+            "planned is already planned in board/backlog",
+            "telos revisit planned",
+        )
+
     def test_plan_refuses_a_raw_idea(self):
         make_task("ideas", "raw")
         Path("board/ideas/raw/idea.md").write_text("an idea\n")

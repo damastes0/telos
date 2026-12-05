@@ -55,6 +55,8 @@ def pick_rows(
     With `multi`, space ticks rows and enter returns the ticked ones in order
     (the cursor row when none is ticked); otherwise enter returns the cursor row."""
     selectable = [i for i, (_, ok) in enumerate(rows) if ok]
+    if not selectable:
+        return None
     pos = selectable.index(start) if start in selectable else 0
     ticked: set[int] = set()
     hint = "↑/↓ move, enter confirm, esc cancel"

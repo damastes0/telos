@@ -92,7 +92,7 @@ Run one command per Bash call. Write files with Write, not shell redirects.
    Also check that every `src/...` path in it exists, or a step creates it.
    If the check fails, report the problem and stop.
    The task stays in `{{ board_backlog_dir }}`.
-   Give the hint `telos plan <slug>`.
+   Give the hint `telos revisit <slug>` then `telos plan <slug>`.
 4. Stack the task on tasks that change the same file.
    1. List the `<touched files>` of the `<implementation>`.
    2. Check the boards with separate `ls -d` commands, never in a chain or with `cd`.
@@ -163,7 +163,7 @@ Ask for a single approval at the end.
    - It never moves anything.
    - It never writes or edits an existing `implementation.md`.
      It only reads it for the checks of single-task steps 3 and 4.
-     If the check of single-task step 3 fails, it reports the task as `failed` with the hint `telos plan <slug>`.
+     If the check of single-task step 3 fails, it reports the task as `failed` with the hint `telos revisit <slug>` then `telos plan <slug>`.
    - If it cannot write a plan at all, it reports the task as `failed`.
      It then writes no `implementation.md`.
    - Spawn all subagents in parallel, as multiple Agent calls in a single message.
@@ -183,7 +183,7 @@ Ask for a single approval at the end.
    Fix a wrong path only in a plan written in this session.
    Never rewrite a plan beyond the fix.
    Never fix anything inside an `implementation.md` that existed before the session.
-   A failed Grounding check on such a plan marks the task as `failed` with the hint `telos plan <slug>`.
+   A failed Grounding check on such a plan marks the task as `failed` with the hint `telos revisit <slug>` then `telos plan <slug>`.
    So does a step in such a plan that touches files outside the project of the task.
    Fixes to `dependencies.md` stay allowed.
    Ask the user about every scope overlap with one `<question block>`.

@@ -163,6 +163,12 @@ class TestUpdate(InTempDir):
         assert "overwrites an" not in text
         assert "{{" not in text
 
+    def test_update_writes_ready_hint_that_revisits_before_planning(self):
+        Telos().update()
+        text = Path(SKILLS_DIR, "telos-ready", "SKILL.md").read_text()
+        assert text.count("hint `telos revisit <slug>` then `telos plan <slug>`") == 3
+        assert "hint `telos plan <slug>`" not in text
+
 
 class TestUpdateRendersNoTelosSpecOrAgentsMd(InTempDir):
     def test_update_writes_neither_spec_telos_nor_agents_md(self):
