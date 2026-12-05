@@ -140,8 +140,14 @@ A task is a directory of markdown files that moves through the board stages:
 
 ```text
 ideas → propose → backlog → ready → inprogress → review → done → archive
-                                ↘ manual (telos apply)  ↘ parked, dropped
+                     ↑          ↘ manual (telos apply)  ↘ parked, dropped
+                     └──────────────┘ telos ready <task>
 ```
+
+To hand a task you started with `telos apply` to `telos run`, use `telos ready <task>`. It moves
+the task to backlog and then readies it like any other. The uncommitted changes in your project
+are left alone and do not reach the task's clone: commit, stash or discard them before
+`telos merge`.
 
 The workspace holds everything telos needs; your project repositories hold only code:
 
@@ -176,7 +182,7 @@ telos propose [<slug> | <text>]   # describe a task; small ones are planned righ
 telos plan [<slug>]               # plan proposed tasks into the backlog, splitting big ones
 
 # build and ship
-telos ready [<slug> | all]        # check backlog tasks and queue them
+telos ready [<slug> | all]        # check backlog tasks (or one manual task) and queue them
 telos run [-f] [<task>]           # work the queue unattended; -f retries blocked tasks
 /telos-run <task>                 # the same for one task, from the agent chat
 telos blocked                     # list blocked tasks and how to unblock them

@@ -234,7 +234,10 @@ def check_target(telos: "Telos", task: Task, verb: str) -> tuple[str, str] | Non
 
 
 def settle_steps(
-    telos: "Telos", project: str = DEFAULT_PROJECT, allow_ready: bool = False
+    telos: "Telos",
+    project: str = DEFAULT_PROJECT,
+    allow_ready: bool = False,
+    allow_dirty: bool = False,
 ) -> list[str]:
     """What the user has to do before a project's clone is settled, one hint
     per issue."""
@@ -252,7 +255,7 @@ def settle_steps(
             f"{merging.name} is being merged in {repo.path}/: run `telos accept` "
             'or `telos reject "<reason>"`'
         )
-    elif not repo.is_clean():
+    elif not allow_dirty and not repo.is_clean():
         steps.append(f"commit or discard the uncommitted changes in {repo.path}/")
 
     active = active_boards(telos)

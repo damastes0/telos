@@ -1,3 +1,4 @@
+import glob
 import os
 from functools import cached_property
 from pathlib import Path
@@ -75,6 +76,15 @@ class Task:
     @property
     def is_blocked(self) -> bool:
         return os.path.isfile(self.blocked_md)
+
+    def set_blocked_aside(self) -> None:
+        number = len(glob.glob(os.path.join(self.path, "blocked_*.md")))
+        while os.path.exists(self._numbered_blocked_md(number)):
+            number += 1
+        os.rename(self.blocked_md, self._numbered_blocked_md(number))
+
+    def _numbered_blocked_md(self, number: int) -> str:
+        return os.path.join(self.path, f"blocked_{number}.md")
 
     @property
     def has_implementation(self) -> bool:

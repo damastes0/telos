@@ -206,6 +206,24 @@ class TestTask(InTempDir):
         assert not Vcs("task").exists()
 
 
+class TestSetBlockedAside(InTempDir):
+    def setUp(self):
+        super().setUp()
+        self.path = make_task("ready", "x")
+        (self.path / "blocked.md").write_text("new\n")
+
+    def test_first_note_is_numbered_zero(self):
+        Task(str(self.path)).set_blocked_aside()
+        assert not (self.path / "blocked.md").exists()
+        assert (self.path / "blocked_0.md").read_text() == "new\n"
+
+    def test_never_overwrites_a_note_after_a_gap_in_the_numbers(self):
+        (self.path / "blocked_1.md").write_text("old\n")
+        Task(str(self.path)).set_blocked_aside()
+        assert (self.path / "blocked_1.md").read_text() == "old\n"
+        assert (self.path / "blocked_2.md").read_text() == "new\n"
+
+
 class TestTaskMetadata(InTempDir):
     def test_reads_metadata_files(self):
         path = make_task("ready", "x", type="bug", priority=2)

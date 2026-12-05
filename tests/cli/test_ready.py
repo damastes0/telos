@@ -4,7 +4,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
 
-from telos_loader import InTelosDir, make_task_dir
+from telos_loader import InTelosDir, git, make_src, make_task, make_task_dir
 from telos.cli import ready
 from telos.config import PROJECTS_PATH
 from telos.telos import Telos
@@ -168,3 +168,107 @@ class TestAdd(InTelosDir):
                 "cannot move a new task to ready",
                 "commit src",
             )
+
+
+class TestManual(InTelosDir):
+    def setUp(self):
+        super().setUp()
+        Telos().update()
+        make_src()
+        self.task = make_task("manual", "m")
+        self.wip = Path("projects/main/wip.txt")
+        self.wip.write_text("wip\n")
+        self.calls = []
+        self.out = io.StringIO()
+
+    def ready(self, slug="m", result=0):
+        def fake_run_skill(telos, name, *slugs, **kwargs):
+            self.calls.append((name, *slugs))
+            return result
+
+        with mock.patch.object(Telos, "run_skill", fake_run_skill), \
+            contextlib.redirect_stdout(self.out):
+            return ready.cmd_ready(SimpleNamespace(slug=[slug]))
+
+    def two_projects(self, name, mode):
+        Path(PROJECTS_PATH).write_text(
+            "main:\n  branch: develop\n  mode: rw\n  repo: ''\n"
+            f"{name}:\n  branch: develop\n  mode: {mode}\n  repo: {name}\n"
+        )
+
+    def unmerged_branch(self, repo, branch):
+        git(repo, "checkout", "-q", "-b", branch)
+        git(repo, "commit", "-q", "--allow-empty", "-m", "work")
+        git(repo, "checkout", "-q", "develop")
+
+    def assert_refused(self, what, fix):
+        self.assert_error(self.ready, what, fix)
+        assert self.task.is_dir()
+        assert not Path("board/backlog/m").exists()
+        assert self.calls == []
+
+    def test_dirty_manual_task_moves_to_backlog_and_runs_skill(self):
+        assert self.ready(result=3) == 3
+        assert self.calls == [("telos-ready", "m")]
+        assert Path("board/backlog/m").is_dir()
+        assert not self.task.exists()
+        assert "m: manual -> backlog" in self.out.getvalue()
+        assert self.wip.read_text() == "wip\n"
+        assert git("projects/main", "status", "--porcelain") == "?? wip.txt\n"
+        assert git("projects/main", "stash", "list") == ""
+
+    def test_dirty_project_is_reported_as_left_alone(self):
+        self.ready()
+        lines = self.out.getvalue().splitlines()
+        line = next(line for line in lines if "left alone" in line)
+        assert "projects/main/" in line
+        assert "commit, stash or discard them before telos merge" in line
+
+    def test_clean_project_is_not_reported(self):
+        self.wip.unlink()
+        self.ready()
+        assert "left alone" not in self.out.getvalue()
+
+    def test_blocked_note_is_set_aside(self):
+        (self.task / "blocked_0.md").write_text("old\n")
+        (self.task / "blocked.md").write_text("new\n")
+        self.ready()
+        moved = Path("board/backlog/m")
+        assert not (moved / "blocked.md").exists()
+        assert (moved / "blocked_0.md").read_text() == "old\n"
+        assert (moved / "blocked_1.md").read_text() == "new\n"
+
+    def test_unmerged_branch_in_another_project_refuses(self):
+        self.two_projects("other", "rw")
+        make_src("projects/other")
+        self.unmerged_branch("projects/other", "feat")
+        self.assert_refused("cannot move a new task to ready", "branch feat")
+
+    def test_unmerged_branch_in_own_project_refuses(self):
+        self.unmerged_branch("projects/main", "feat")
+        self.assert_refused("cannot move a new task to ready", "branch feat")
+
+    def test_dirty_other_project_refuses(self):
+        self.two_projects("other", "rw")
+        make_src("projects/other")
+        Path("projects/other/wip.txt").write_text("wip\n")
+        self.assert_refused(
+            "cannot move a new task to ready", "uncommitted changes in projects/other/"
+        )
+
+    def test_read_only_target_refuses(self):
+        self.wip.unlink()
+        self.two_projects("lib", "ro")
+        (self.task / "project.md").write_text("lib\n")
+        self.assert_refused(
+            "cannot ready m: project lib is read-only", "edit board/manual/m/project.md"
+        )
+
+    def test_dirty_tree_still_refuses_a_backlog_task(self):
+        make_task("backlog", "b")
+        self.assert_error(
+            lambda: self.ready("b"),
+            "cannot move a new task to ready",
+            "uncommitted changes in projects/main/",
+        )
+        assert self.calls == []
