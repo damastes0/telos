@@ -262,8 +262,16 @@
 - `<batch>` - the tasks of `<batch mode>`, the named slugs
 {%- endmacro %}
 
+{% macro plan_path() -%}
+- `<plan path>` - a file named in `implementation.md` as `{{ clone_dir }}/<path>`, relative to the task dir.
+  `<path>` is relative to the root of the project of the task.
+  Never name a file of that project as `{{ projects_dir }}/<name>/...` or as a bare path.
+  A read-only context file outside that project keeps its path from the workspace root, for example `{{ spec_dir }}/rules.md`.
+  A `<plan path>` exists when `<path>` exists in `{{ projects_dir }}/<name>`, with `<name>` the project of the task.
+{%- endmacro %}
+
 {% macro touched_files() -%}
-- `<touched files>` - the `src/...` paths that the steps of one `implementation.md` touch
+- `<touched files>` - the `<plan path>`s that the steps of one `implementation.md` touch
 {%- endmacro %}
 
 {% macro task_project_propose() -%}

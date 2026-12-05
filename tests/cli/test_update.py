@@ -151,6 +151,30 @@ class TestUpdate(InTempDir):
         assert mine.exists()
         assert Path(SKILLS_DIR, "telos-idea", "SKILL.md").exists()
 
+    def test_planning_skills_carry_the_plan_path_rule(self):
+        rules = {
+            "telos-propose": (
+                "Name every file in the steps and Notes of `implementation.md` as a `<plan path>`.",
+                "Name every file of `<task project>` in its steps and Notes as a `<plan path>`.",
+            ),
+            "telos-plan": (
+                "Name every file of the subtask's project in the steps and Notes as a `<plan path>`.",
+                "Grounding: every file of the subtask's project in an `implementation.md` is a `<plan path>`.",
+            ),
+            "telos-ready": (
+                "Name every file of the project of the task in the steps and Notes as a `<plan path>`.",
+                "A file of the task's project in any form other than `<plan path>` fails the check.",
+                "Grounding: every file of the task's project in `implementation.md` is a `<plan path>`.",
+            ),
+        }
+        Telos().update()
+        for name, sentences in rules.items():
+            text = Path(SKILLS_DIR, name, "SKILL.md").read_text()
+            assert "`src/<path>`" in definition(text, "plan path"), name
+            for sentence in sentences:
+                assert sentence in text, (name, sentence)
+            assert "{{" not in text, name
+
     def test_update_writes_add_overlap_rule(self):
         Telos().update()
         text = Path(SKILLS_DIR, "telos-ready", "SKILL.md").read_text()

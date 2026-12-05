@@ -40,6 +40,7 @@ An agent follows these steps while it does the actual work.
 {{ d.batch_mode_ready() }}
 {{ d.batch() }}
 {{ d.batch_ready() }}
+{{ d.plan_path() }}
 {{ d.touched_files() }}
 {{ d.later_boards() }}
 {{ d.question_block() }}
@@ -68,7 +69,9 @@ edge cases, things to avoid>
 3. For a `main` task, every file a step touches must be inside `<clone>`.
    The top-level `{{ src_dir }}`, `{{ spec_dir }}`, `AGENTS.md` and `.claude/` are read-only to the agent.
    A step that changes one of them blocks the task.
-4. Change a file generated from `{{ src_dir }}`, for example by `telos update`, only through its source in `<clone>`.
+4. Name every file of the project of the task in the steps and Notes as a `<plan path>`.
+   Only a read-only context file outside that project is not a `<plan path>`.
+5. Change a file generated from `{{ src_dir }}`, for example by `telos update`, only through its source in `<clone>`.
    Never change the generated copy.
 
 ### `<dependencies>`
@@ -88,8 +91,9 @@ Run one command per Bash call. Write files with Write, not shell redirects.
    Never ask something that they already answer.
 3. Write `<implementation>` in the Output format only if it is missing.
    If it exists, never write or edit it.
-   Check an existing plan against Output rules 2 and 3.
-   Also check that every `src/...` path in it exists, or a step creates it.
+   Check an existing plan against Output rules 2, 3 and 4.
+   A file of the task's project in any form other than `<plan path>` fails the check.
+   A `<plan path>` that does not exist, and that no step creates, also fails the check.
    If the check fails, report the problem and stop.
    The task stays in `{{ board_backlog_dir }}`.
    Give the hint `telos revisit <slug>` then `telos plan <slug>`.
@@ -178,7 +182,8 @@ Ask for a single approval at the end.
      No dependency points to a task in `{{ board_propose_dir }}` or `{{ board_ideas_dir }}`.
      No dependency cycle exists.
    - Overlap: no two tasks of the batch describe the same change by their `description.md`.
-   - Grounding: every `src/...` path in `implementation.md` exists, or a step creates it.
+   - Grounding: every file of the task's project in `implementation.md` is a `<plan path>`.
+     Each `<plan path>` exists, or a step creates it.
    Fix each mechanical failure in place, for example a bad dependency line.
    Fix a wrong path only in a plan written in this session.
    Never rewrite a plan beyond the fix.
