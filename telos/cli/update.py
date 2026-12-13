@@ -1,15 +1,24 @@
-from ..agents import Agents
-from ..telos import Telos
-from .common import add_agents
+import sys
+from pathlib import Path
+
+from ..config_check import ConfigCheck
+from ..telos import TEMPLATES_DIR, Telos
+
+RUN_STAGES = ["inprogress", "review", "rebase"]
 
 
 def cmd_update(args):
     telos = Telos()
-    detected = Agents().detect()
-    add_agents(telos, detected)
-    if detected and not telos.config["agent"].get("default"):
-        telos.config["agent"]["default"] = detected[0]
-    telos.save()
+    templates = Path(TEMPLATES_DIR, "skills").glob("telos-*")
+    skill_names = [path.name.removeprefix("telos-") for path in templates]
+    check = ConfigCheck(
+        telos.loaded or {},
+        telos.settings,
+        list(telos.agents),
+        skill_names + RUN_STAGES,
+    )
+    for warning in check.warnings():
+        print(warning, file=sys.stderr)
     return telos.update()
 
 

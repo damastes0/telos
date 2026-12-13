@@ -169,7 +169,7 @@ Run them from the workspace. Leave out a task name or text, and most commands op
 ```bash
 # set up
 telos init [<repo> [<branch>]]    # create config, spec and skills; optionally clone <repo>
-telos update                      # refresh the skills, for example after upgrading telos
+telos update                      # refresh the skills after an upgrade
 telos project                     # list projects
 telos project add <url> [<branch>] [--ro] [--name <name>]   # add a repo; --ro: read-only
 telos project remove <name>       # delete a project's clone and config entry
