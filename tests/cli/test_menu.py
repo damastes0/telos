@@ -182,6 +182,12 @@ class TestPickRows(InTempDir):
     def test_cancel(self):
         assert _pick(["down", "cancel"], ROWS) is None
 
+    def test_nothing_selectable_reads_no_key(self):
+        for rows in ([], [("head", False), ("", False)]):
+            with mock.patch.object(menu, "read_key", return_value="cancel") as read_key:
+                assert pick_rows(rows, multi=True) is None
+            read_key.assert_not_called()
+
     def test_multi_ticks_in_menu_order(self):
         keys = ["down", "down", "space", "up", "up", "space", "enter"]
         assert _pick(keys, ROWS, multi=True) == [1, 3]

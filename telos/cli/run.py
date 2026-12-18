@@ -1,4 +1,3 @@
-import glob
 import os
 import subprocess
 from collections import Counter
@@ -105,11 +104,7 @@ def run_task(
                 f"(run telos unblock {task.name}, or telos run -f)",
             )
             return False
-        old = len(glob.glob(os.path.join(task.path, "blocked_*.md")))
-        # a deleted note leaves a gap in the numbers: never overwrite a later one
-        while os.path.exists(os.path.join(task.path, f"blocked_{old}.md")):
-            old += 1
-        os.rename(task.blocked_md, os.path.join(task.path, f"blocked_{old}.md"))
+        task.set_blocked_aside()
 
     if problem := check_target(telos, task, "run"):
         report(*problem)

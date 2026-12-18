@@ -44,6 +44,7 @@ The plan splits the task into subtasks, orders them by dependency and gives each
 {{ d.leftover_files() }}
 {{ d.batch_mode() }}
 {{ d.batch() }}
+{{ d.plan_path() }}
 {{ d.touched_files() }}
 {{ d.global_rules() }}
 {{ d.project_name() }}
@@ -98,6 +99,8 @@ Write these files for each subtask:
   Never write it empty or with `none`.
 - `implementation.md` holds the implementation steps for that subtask.
   Read them from its description and the code in `{{ src_dir }}`.
+  Name every file of the subtask's project in the steps and Notes as a `<plan path>`.
+  Only a read-only context file outside that project is not a `<plan path>`.
   Use this format:
 
   ```markdown
@@ -282,7 +285,8 @@ Ask for a single adjustment at the end.
    3. Dependencies: every slug in `dependencies.md` names an existing task or a subtask of the batch.
       No dependency cycle exists.
    4. Overlap: no two plans cover the same work, by comparing their `description.md` files.
-   5. Grounding: every `src/...` path in the steps of an `implementation.md` exists, or a step creates it.
+   5. Grounding: every file of the subtask's project in an `implementation.md` is a `<plan path>`.
+      Each `<plan path>` exists, or a step creates it.
    Fix each mechanical failure in place: a slug clash, a missing file or a bad dependency line.
    Fix a slug clash like this.
    Two subagents with one slug wrote into the same `<subtask dir>`, so the files of one plan are already overwritten.

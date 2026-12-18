@@ -1,14 +1,16 @@
+import contextlib
+import io
 import re
 from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
 
-from telos_loader import dump_yaml, load_yaml, InTempDir
+from telos_loader import InTelosDir, InTempDir
 from telos.agents import Agents
 from telos.cli import update
 from telos import telos as telos_module
 from telos.task import TYPES
-from telos.config import CONFIG_PATH
+from telos.config import CONFIG_PATH, PROJECTS_PATH
 from telos.telos import SKILLS_DIR, TEMPLATES, TEMPLATES_DIR, Telos
 
 
@@ -151,6 +153,30 @@ class TestUpdate(InTempDir):
         assert mine.exists()
         assert Path(SKILLS_DIR, "telos-idea", "SKILL.md").exists()
 
+    def test_planning_skills_carry_the_plan_path_rule(self):
+        rules = {
+            "telos-propose": (
+                "Name every file in the steps and Notes of `implementation.md` as a `<plan path>`.",
+                "Name every file of `<task project>` in its steps and Notes as a `<plan path>`.",
+            ),
+            "telos-plan": (
+                "Name every file of the subtask's project in the steps and Notes as a `<plan path>`.",
+                "Grounding: every file of the subtask's project in an `implementation.md` is a `<plan path>`.",
+            ),
+            "telos-ready": (
+                "Name every file of the project of the task in the steps and Notes as a `<plan path>`.",
+                "A file of the task's project in any form other than `<plan path>` fails the check.",
+                "Grounding: every file of the task's project in `implementation.md` is a `<plan path>`.",
+            ),
+        }
+        Telos().update()
+        for name, sentences in rules.items():
+            text = Path(SKILLS_DIR, name, "SKILL.md").read_text()
+            assert "`src/<path>`" in definition(text, "plan path"), name
+            for sentence in sentences:
+                assert sentence in text, (name, sentence)
+            assert "{{" not in text, name
+
     def test_update_writes_add_overlap_rule(self):
         Telos().update()
         text = Path(SKILLS_DIR, "telos-ready", "SKILL.md").read_text()
@@ -162,6 +188,12 @@ class TestUpdate(InTempDir):
         assert "only if it is missing" in text
         assert "overwrites an" not in text
         assert "{{" not in text
+
+    def test_update_writes_ready_hint_that_revisits_before_planning(self):
+        Telos().update()
+        text = Path(SKILLS_DIR, "telos-ready", "SKILL.md").read_text()
+        assert text.count("hint `telos revisit <slug>` then `telos plan <slug>`") == 3
+        assert "hint `telos plan <slug>`" not in text
 
 
 class TestUpdateRendersNoTelosSpecOrAgentsMd(InTempDir):
@@ -177,19 +209,79 @@ class TestUpdateRendersNoTelosSpecOrAgentsMd(InTempDir):
         assert Path("AGENTS.md").read_bytes() == original
 
 
-class TestUpdateAgents(InTempDir):
-    def test_update_adds_detected_agents_and_keeps_default(self):
-        both = ["claude", "copilot"]
-        with mock.patch.object(Agents, "detect", return_value=both):
-            update.cmd_update(SimpleNamespace())
-            assert Telos().config["agent"]["default"] == "claude"
-            config = load_yaml(Path(CONFIG_PATH).read_text())
-            assert config["agent"]["claude"]["cli"] == "claude"
-            assert config["agent"]["copilot"]["cli"] == "copilot"
-            config["agent"]["default"] = "copilot"
-            Path(CONFIG_PATH).write_text(dump_yaml(config))
-            update.cmd_update(SimpleNamespace())
-        assert Telos().config["agent"]["default"] == "copilot"
+class TestUpdateKeepsConfig(InTelosDir):
+    def test_update_leaves_config_files_unchanged(self):
+        config = b"# my agents\nagent:\n  claude: {model: opus}   # the big one\n"
+        projects = b"# my repos\nmain:\n    branch: trunk\n"
+        Path(CONFIG_PATH).write_bytes(config)
+        Path(PROJECTS_PATH).write_bytes(projects)
+        with mock.patch.object(Agents, "detect", return_value=["claude", "copilot"]):
+            assert update.cmd_update(SimpleNamespace()) == 0
+        assert Path(CONFIG_PATH).read_bytes() == config
+        assert Path(PROJECTS_PATH).read_bytes() == projects
+
+
+class TestUpdateConfigWarnings(InTelosDir):
+    def update_stderr(self, config, on_path=True):
+        Path(CONFIG_PATH).write_text(config)
+        err = io.StringIO()
+        which = mock.patch("shutil.which", return_value="/bin/agent" if on_path else None)
+        with which, contextlib.redirect_stderr(err):
+            assert update.cmd_update(SimpleNamespace()) == 0
+        return err.getvalue()
+
+    def assert_warning(self, config, key, on_path=True):
+        lines = self.update_stderr(config, on_path).splitlines()
+        assert len(lines) == 2, lines
+        assert lines[0].startswith("warning:"), lines
+        assert CONFIG_PATH in lines[0] and key in lines[0], lines
+        assert lines[1].startswith("fix:"), lines
+
+    def test_unknown_section(self):
+        self.assert_warning("agents:\n  default: claude\n", "agents")
+
+    def test_unknown_archive_key(self):
+        self.assert_warning("archive:\n  kep: true\n", "archive.kep")
+
+    def test_unknown_agent_key(self):
+        self.assert_warning("agent:\n  claude:\n    modle: opus\n", "agent.claude.modle")
+
+    def test_unknown_agent_name(self):
+        self.assert_warning("agent:\n  claud:\n    model: opus\n", "agent.claud")
+
+    def test_unknown_skill_name(self):
+        self.assert_warning("skills:\n  reddy:\n    model: opus\n", "skills.reddy")
+
+    def test_unknown_skill_key(self):
+        self.assert_warning("skills:\n  ready:\n    modle: opus\n", "skills.ready.modle")
+
+    def test_default_agent_is_unknown(self):
+        self.assert_warning("agent:\n  default: gemini\n", "agent.default")
+
+    def test_skill_agent_is_unknown(self):
+        self.assert_warning("skills:\n  ready:\n    agent: gemini\n", "skills.ready.agent")
+
+    def test_agent_cli_is_not_on_path(self):
+        self.assert_warning("agent:\n  default: copilot\n", "agent.default", on_path=False)
+
+    def test_clean_config_prints_no_warning(self):
+        config = (
+            "agent:\n  default: claude\n  model: opus\n  copilot: {cli: copilot}\n"
+            "env:\n  CACHE_DIR: /tmp/cache\n"
+            "skills:\n  run: {model: opus}\n  rebase: {agent: copilot}\n"
+            "archive:\n  keep: false\n"
+        )
+        assert self.update_stderr(config) == ""
+
+
+class TestUpdateWithoutConfig(InTempDir):
+    def test_missing_config_prints_no_warning_and_stays_missing(self):
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            assert update.cmd_update(SimpleNamespace()) == 0
+        assert err.getvalue() == ""
+        assert not Path(CONFIG_PATH).exists()
+        assert not Path(PROJECTS_PATH).exists()
 
 
 class TestMigrateIdeas(InTempDir):

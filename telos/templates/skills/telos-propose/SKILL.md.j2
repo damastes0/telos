@@ -61,6 +61,7 @@ Poke holes in an idea until it breaks or survives, before anyone builds it.
 {{ d.description() }}
 {{ d.backlog_dir() }}
 {{ d.planned_task() }}
+{{ d.plan_path() }}
 {{ d.small_task() }}
 {{ d.big_task() }}
 {{ d.question_block() }}
@@ -114,6 +115,8 @@ The type names are:
 Write a planned task in `<backlog dir>`.
 It holds `description.md`, `type.md`, `priority.md`, `project.md` and `implementation.md`.
 `project.md` names an `rw` project.
+Name every file in the steps and Notes of `implementation.md` as a `<plan path>`.
+Only a read-only context file outside the project of the task is not a `<plan path>`.
 `implementation.md` has this format:
 
 ```markdown
@@ -250,6 +253,7 @@ Run one command per Bash call. Write files with Write, not shell redirects.
      2. Write the `<planned task>` files from the Output section in `<backlog dir>`.
         Ask for the priority only when it is not obvious.
         Keep `implementation.md` simple: plain ordered steps and the files to touch.
+        Name every file of `<task project>` in its steps and Notes as a `<plan path>`.
         Do not split the task.
         Do not write `plan.md`.
         Do not analyze dependencies against other board tasks.
